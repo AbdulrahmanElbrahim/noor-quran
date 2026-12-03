@@ -229,7 +229,8 @@
     prayer: 'مواقيت الصلاة والقبلة — نور القرآن',
     azkar: 'الأذكار والأدعية اليومية — نور القرآن',
     tasbih: 'السبحة الإلكترونية — نور القرآن',
-    account: 'حسابي وتقدم القراءة — نور القرآن'
+    account: 'حسابي وتقدم القراءة — نور القرآن',
+    download: 'تحميل تطبيق نور القرآن — نور القرآن'
   };
 
   /* ------------------------- الحالة ------------------------- */
@@ -440,7 +441,7 @@
 
   /* ------------------------- التنقل ------------------------- */
 
-  const PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'tasbih', 'account'];
+  const PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'tasbih', 'account', 'download'];
 
   function showPage(page) {
     if (PAGES.indexOf(page) === -1) page = 'home';
@@ -461,17 +462,22 @@
 
     if (page === 'quran') {
       syncSurahHeader(state.surah);
-      renderSurahList();
+      const list = $('#surahList');
+      if (!list || list.dataset.q !== state.surahQuery || !list.children.length) renderSurahList();
       if (window.QURAN_TEXT) renderVerses();
       else ensureQuran().then(renderVerses).catch(() => {});
     }
     if (page === 'prayer') ensurePrayer(false);
     if (page === 'azkar') {
-      renderAzkarTabs();
-      renderAzkar();
+      const tabs = $('#azkarTabs');
+      const box = $('#azkarList');
+      const cat = activeAzkarCat();
+      if (!tabs || tabs.dataset.cat !== state.azkarCat) renderAzkarTabs();
+      if (!box || (cat && box.dataset.cat !== cat.id)) renderAzkar();
     }
     if (page === 'tasbih') renderTasbih();
     if (page === 'account') renderAccount();
+    if (page === 'download') refreshInstallHint();
     if (page !== 'quran' && !surahAudio.paused) surahAudio.pause();
   }
 
@@ -1041,6 +1047,9 @@
   /* ------------------------- المصحف ------------------------- */
 
   const surahAudio = $('#surahAudio');
+  const AUDIO_CACHE = 'noor-audio-v1';
+  const AUDIO_KEEP = 3;
+  let surahBlobUrl = null;
 
   function reciterHasSurah(rec, n) {
     if (!rec) return false;
@@ -1070,6 +1079,195 @@
 
   function surahFileName(n) {
     return String(n).padStart(3, '0') + '.mp3';
+  }
+
+  function surahNetworkSrc(n) {
+    const rec = RECITERS[state.reciter];
+    return rec ? rec.server + surahFileName(n) : '';
+  }
+
+  function releaseSurahBlob() {
+    if (surahBlobUrl) {
+      URL.revokeObjectURL(surahBlobUrl);
+      surahBlobUrl = null;
+    }
+  }
+
+  async function openAudioCache() {
+    if (!('caches' in window) || !/^https?:$/.test(location.protocol)) return null;
+    try {
+      return await caches.open(AUDIO_CACHE);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function playCachedSurah(n, keepPlaying) {
+    if (!surahAudio) return false;
+    const src = surahNetworkSrc(n);
+    if (!src) return false;
+    const cache = await openAudioCache();
+    if (!cache) return false;
+    let res = null;
+    try {
+      res = await cache.match(src);
+    } catch (e) {
+      return false;
+    }
+    if (!res) return false;
+    let blob = null;
+    try {
+      blob = await res.blob();
+    } catch (e) {
+      return false;
+    }
+    const keepTime = isFinite(surahAudio.currentTime) ? surahAudio.currentTime : 0;
+    releaseSurahBlob();
+    surahBlobUrl = URL.createObjectURL(blob);
+    surahAudio.src = surahBlobUrl;
+    surahAudio.dataset.cached = '1';
+    if (keepTime > 0.5) {
+      surahAudio.addEventListener(
+        'loadedmetadata',
+        () => {
+          try {
+            surahAudio.currentTime = keepTime;
+          } catch (e) {
+            /* قد تقصّ المنصة المدة */
+          }
+        },
+        { once: true }
+      );
+    }
+    if (keepPlaying) {
+      const p = surahAudio.play();
+      if (p && p.catch) p.catch(() => {});
+    }
+    return true;
+  }
+
+  async function updateCacheBtn() {
+    const btn = $('#surahCacheBtn');
+    if (!btn) return;
+    if (btn.classList.contains('is-busy')) return;
+    const rec = RECITERS[state.reciter];
+    const available = rec && reciterHasSurah(rec, state.surah);
+    const supported = 'caches' in window && /^https?:$/.test(location.protocol);
+    btn.disabled = !available || !supported;
+    if (!available || !supported) {
+      btn.classList.remove('is-cached', 'is-busy');
+      btn.setAttribute('aria-pressed', 'false');
+      return;
+    }
+    let cached = false;
+    const cache = await openAudioCache();
+    if (cache) {
+      try {
+        cached = !!(await cache.match(surahNetworkSrc(state.surah)));
+      } catch (e) {
+        cached = false;
+      }
+    }
+    btn.classList.toggle('is-cached', cached);
+    btn.setAttribute('aria-pressed', cached ? 'true' : 'false');
+    btn.setAttribute('aria-label', cached ? 'السورة محفوظة للاستماع دون إنترنت — اضغط للحذف' : 'حفظ السورة للاستماع دون إنترنت');
+    btn.title = cached ? 'السورة محفوظة — تعمل دون إنترنت (اضغط للحذف)' : 'حفظ السورة للاستماع دون إنترنت';
+  }
+
+  async function trimAudioCache(cache) {
+    let keys = [];
+    try {
+      keys = await cache.keys();
+    } catch (e) {
+      return;
+    }
+    for (let i = 0; i < keys.length - AUDIO_KEEP; i++) {
+      try {
+        await cache.delete(keys[i]);
+      } catch (e) {
+        /* تجاهل */
+      }
+    }
+  }
+
+  async function toggleSurahCache() {
+    const btn = $('#surahCacheBtn');
+    const rec = RECITERS[state.reciter];
+    const n = state.surah;
+    const src = surahNetworkSrc(n);
+    if (!btn || !src || !rec || !reciterHasSurah(rec, n)) return;
+    const cache = await openAudioCache();
+    if (!cache) {
+      toast('حفظ السور غير مدعوم في هذا المتصفح');
+      return;
+    }
+    let existing = null;
+    try {
+      existing = await cache.match(src);
+    } catch (e) {
+      existing = null;
+    }
+    if (existing) {
+      try {
+        await cache.delete(src);
+      } catch (e) {
+        /* تجاهل */
+      }
+      toast('حُذف الحفظ — السورة تُشغَّل الآن عبر الإنترنت');
+      updateCacheBtn();
+      return;
+    }
+    if (!navigator.onLine) {
+      toast('يلزم اتصال بالإنترنت لحفظ السورة للاستماع دون إنترنت');
+      return;
+    }
+    const meta = SURAH_META[n - 1];
+    btn.classList.add('is-busy');
+    btn.disabled = true;
+    toast('جارٍ حفظ «سورة ' + (meta ? meta.name : n) + '» للاستماع دون إنترنت…', 5000);
+    try {
+      const res = await fetch(src);
+      if (!res.ok) throw new Error('http ' + res.status);
+      const blob = await res.blob();
+      if (blob.size > 45 * 1024 * 1024) throw new Error('large');
+      await cache.put(
+        src,
+        new Response(blob, {
+          headers: {
+            'Content-Type': 'audio/mpeg',
+            'Content-Length': String(blob.size),
+            'X-Noor-Cached': String(Date.now())
+          }
+        })
+      );
+      await trimAudioCache(cache);
+      toast('تم حفظ السورة — يمكنك الاستماع إليها دون إنترنت');
+    } catch (e) {
+      toast('تعذر حفظ السورة — تحقق من الاتصال وحاول مجددًا');
+    } finally {
+      btn.classList.remove('is-busy');
+      btn.disabled = false;
+      updateCacheBtn();
+    }
+  }
+
+  function syncOnlineState() {
+    const flag = $('#offlineFlag');
+    const off = !navigator.onLine;
+    if (flag) flag.hidden = !off;
+    document.body.classList.toggle('is-offline', off);
+  }
+
+  function initOfflineMode() {
+    syncOnlineState();
+    window.addEventListener('offline', () => {
+      syncOnlineState();
+      toast('انقطع الإنترنت — الموقع يظل مفتوحًا والتلاوات المحفوظة تعمل', 4500);
+    });
+    window.addEventListener('online', () => {
+      syncOnlineState();
+      toast('عاد الاتصال بالإنترنت');
+    });
   }
 
   function syncSurahHeader(n) {
@@ -1110,7 +1308,7 @@
     nameEl.textContent = 'سورة ' + meta.name + ' — ' + rec.name;
   }
 
-  function prepareSurahAudio(n) {
+  async function prepareSurahAudio(n) {
     const rec = RECITERS[state.reciter];
     if (!rec || !surahAudio) return;
     const playBtn = $('#surahAudioPlay');
@@ -1126,6 +1324,9 @@
     }
     if (!available) {
       if (!surahAudio.paused) surahAudio.pause();
+      releaseSurahBlob();
+      surahAudio.dataset.netSrc = '';
+      delete surahAudio.dataset.cached;
       surahAudio.removeAttribute('src');
       surahAudio.load();
       const seek = $('#surahSeek');
@@ -1133,17 +1334,29 @@
       const time = $('#surahTime');
       if (time) time.textContent = '00:00';
       syncSurahAudioName();
+      updateCacheBtn();
       return;
     }
     const src = rec.server + surahFileName(n);
-    if (surahAudio.getAttribute('src') !== src) {
-      surahAudio.src = src;
+    const changed = surahAudio.dataset.netSrc !== src;
+    surahAudio.dataset.netSrc = src;
+    if (changed) {
+      releaseSurahBlob();
+      delete surahAudio.dataset.cached;
+      surahAudio.removeAttribute('src');
+      surahAudio.load();
       const seek = $('#surahSeek');
       if (seek) seek.value = '0';
       const time = $('#surahTime');
       if (time) time.textContent = '00:00';
     }
     syncSurahAudioName();
+    updateCacheBtn();
+    if (!navigator.onLine) {
+      if (!surahAudio.getAttribute('src')) await playCachedSurah(n, false);
+    } else if (!surahAudio.getAttribute('src')) {
+      surahAudio.src = src;
+    }
   }
 
   function renderSurahList() {
@@ -1160,6 +1373,7 @@
         '</button>'
       );
     }).join('');
+    list.dataset.q = state.surahQuery;
     const empty = $('#surahEmpty');
     if (empty) empty.hidden = items.length > 0;
   }
@@ -1406,7 +1620,19 @@
 
     if (wasPlaying || options.play === true) {
       const p = surahAudio.play();
-      if (p && p.catch) p.catch(() => toast('تعذر تشغيل التلاوة — جرّب قارئًا آخر'));
+      if (p && p.catch) {
+        p.catch(() => {
+          playCachedSurah(n, false).then((ok) => {
+            if (ok) {
+              const again = surahAudio.play();
+              if (again && again.catch) again.catch(() => {});
+              toast('تعذر الاتصال — نُشغّل النسخة المحفوظة من السورة');
+            } else {
+              toast('تعذر تشغيل التلاوة — جرّب قارئًا آخر');
+            }
+          });
+        });
+      }
     }
     if (options.scroll && window.innerWidth <= 720) {
       const view = $('#mushafView');
@@ -1426,7 +1652,7 @@
     return pad2(Math.floor(s / 60)) + ':' + pad2(s % 60);
   }
 
-  function toggleSurahAudio() {
+  async function toggleSurahAudio() {
     if (!surahAudio) return;
     const rec = RECITERS[state.reciter];
     if (!reciterHasSurah(rec, state.surah)) {
@@ -1434,9 +1660,27 @@
       return;
     }
     if (surahAudio.paused) {
+      if (!navigator.onLine && surahAudio.dataset.cached !== '1') {
+        const cached = await playCachedSurah(state.surah, true);
+        if (!cached) toast('لا يوجد اتصال — احفظ السورة مسبقًا بزر التنزيل بجوار المشغل للاستماع دون إنترنت', 4500);
+        return;
+      }
       if (!surahAudio.getAttribute('src')) prepareSurahAudio(state.surah);
       const p = surahAudio.play();
-      if (p && p.catch) p.catch(() => toast('تعذر تشغيل التلاوة — جرّب قارئًا آخر'));
+      if (p && p.catch) {
+        p.catch(() => {
+          playCachedSurah(state.surah, true).then((ok) => {
+            if (!ok) {
+              toast(
+                navigator.onLine
+                  ? 'تعذر تشغيل التلاوة — جرّب قارئًا آخر'
+                  : 'لا يوجد اتصال — احفظ السورة مسبقًا للاستماع دون إنترنت',
+                4000
+              );
+            }
+          });
+        });
+      }
     } else {
       surahAudio.pause();
     }
@@ -1551,6 +1795,8 @@
 
     const play = $('#surahAudioPlay');
     if (play) play.addEventListener('click', toggleSurahAudio);
+    const cacheBtn = $('#surahCacheBtn');
+    if (cacheBtn) cacheBtn.addEventListener('click', toggleSurahCache);
     const copy = $('#copySurah');
     if (copy) copy.addEventListener('click', copySurah);
 
@@ -1599,8 +1845,25 @@
         if (time) time.textContent = formatClock(surahAudio.currentTime) + ' / ' + formatClock(surahAudio.duration);
       });
       surahAudio.addEventListener('error', () => {
+        if (!surahAudio.getAttribute('src') || !surahAudio.dataset.netSrc) return;
+        const wasPlaying = play ? play.classList.contains('is-playing') : false;
         if (play) play.classList.remove('is-playing');
-        toast('تعذر تحميل تلاوة هذه السورة — جرّب قارئًا آخر');
+        if (surahAudio.dataset.cached === '1') {
+          toast('تعذر تشغيل النسخة المحفوظة من السورة');
+          return;
+        }
+        playCachedSurah(state.surah, wasPlaying).then((ok) => {
+          if (ok) {
+            toast('تعذر الاتصال — نُشغّل النسخة المحفوظة من السورة', 3500);
+          } else {
+            toast(
+              navigator.onLine
+                ? 'تعذر تحميل تلاوة هذه السورة — جرّب قارئًا آخر'
+                : 'لا يوجد اتصال — احفظ السورة مسبقًا للاستماع دون إنترنت',
+              4000
+            );
+          }
+        });
       });
       surahAudio.addEventListener('loadedmetadata', () => {
         const time = $('#surahTime');
@@ -2324,6 +2587,7 @@
         '</button>'
       );
     }).join('');
+    tabs.dataset.cat = state.azkarCat;
   }
 
   function zikrKey(catId, index) {
@@ -2336,6 +2600,7 @@
     const cat = activeAzkarCat();
     if (!cat) {
       box.innerHTML = '<p class="panel-hint">لا توجد أذكار.</p>';
+      box.dataset.cat = '';
       return;
     }
     box.innerHTML = cat.items
@@ -2358,6 +2623,7 @@
         );
       })
       .join('');
+    box.dataset.cat = cat.id;
     updateAzkarProgress();
   }
 
@@ -3254,6 +3520,288 @@
     });
   }
 
+  /* ------------------------- لغة الموقع ------------------------- */
+
+  const LANG_KEY = 'lang';
+  const RTL_LANGS = ['ar', 'iw', 'fa', 'ur', 'ps', 'sd', 'ug', 'yi', 'dv', 'ckb', 'bal'];
+  let langScriptLoading = false;
+
+  function currentLang() {
+    const saved = Store.get(LANG_KEY, 'ar');
+    return typeof saved === 'string' && saved ? saved : 'ar';
+  }
+
+  function setHtmlLang(code) {
+    document.documentElement.lang = code;
+    document.documentElement.dir = RTL_LANGS.indexOf(code) > -1 ? 'rtl' : 'ltr';
+  }
+
+  function writeGoogtrans(code) {
+    if (typeof location.hostname !== 'string' || !location.hostname) return;
+    if (code && code !== 'ar') {
+      document.cookie = 'googtrans=/ar/' + code + ';path=/;max-age=31536000';
+    } else {
+      document.cookie = 'googtrans=;path=/;max-age=0';
+      document.cookie = 'googtrans=;path=/;domain=' + location.hostname + ';max-age=0';
+      document.cookie = 'googtrans=;path=/;domain=.' + location.hostname + ';max-age=0';
+    }
+  }
+
+  function setLangStatus(text) {
+    const el = $('#langStatus');
+    if (el) el.textContent = text || '';
+  }
+
+  function langName(code) {
+    const table = window.LANGUAGES || {};
+    return table[code] || (code === 'ar' ? 'العربية' : code);
+  }
+
+  function populateLangSelect() {
+    const select = $('#langSelect');
+    if (!select) return;
+    if (select.dataset.ready !== '1') {
+      const table = window.LANGUAGES || {};
+      const items = Object.keys(table).map((code) => ({ code: code, name: table[code] }));
+      if (!items.some((i) => i.code === 'ar')) items.push({ code: 'ar', name: 'العربية' });
+      items.sort((a, b) => {
+        if (a.code === 'ar') return -1;
+        if (b.code === 'ar') return 1;
+        return a.name.localeCompare(b.name, 'ar');
+      });
+      select.innerHTML = items
+        .map((i) => '<option value="' + esc(i.code) + '">' + esc(i.name) + '</option>')
+        .join('');
+      select.dataset.ready = '1';
+    }
+    select.value = currentLang();
+  }
+
+  function mountGoogleWidget() {
+    const box = $('#googleTranslate');
+    if (!box || !window.google || !window.google.translate) return false;
+    if (box.dataset.ready !== '1') {
+      try {
+        new window.google.translate.TranslateElement(
+          {
+            pageLanguage: 'ar',
+            includedLanguages: '',
+            layout: window.google.translate.TranslateElement.InlineLayout.SIMPLE,
+            autoDisplay: false
+          },
+          'googleTranslate'
+        );
+        box.dataset.ready = '1';
+      } catch (e) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function ensureGoogleTranslate(silent) {
+    if (window.google && window.google.translate && window.google.translate.TranslateElement) {
+      return mountGoogleWidget();
+    }
+    if (langScriptLoading) return true;
+    if (!navigator.onLine) {
+      if (!silent) setLangStatus('يلزم اتصال بالإنترنت لتحميل خدمة الترجمة. يمكنك التصفح بالعربية دون اتصال.');
+      return false;
+    }
+    langScriptLoading = true;
+    if (!silent) setLangStatus('جارٍ تحميل خدمة الترجمة…');
+    window.googleTranslateElementInit = () => {
+      langScriptLoading = false;
+      mountGoogleWidget();
+      if (!silent) {
+        const code = currentLang();
+        setLangStatus(
+          code === 'ar'
+            ? 'اختر اللغة، وتبقى نصوص المصحف والتفسير والأذكار بالعربية دائمًا.'
+            : 'اللغة الحالية: ' + langName(code) + ' — اختر لغة أخرى أو عُد إلى العربية.'
+        );
+      }
+    };
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+    script.onerror = () => {
+      langScriptLoading = false;
+      if (!silent) setLangStatus('تعذر تحميل خدمة الترجمة الآن — تحقق من الاتصال ثم أعد المحاولة.');
+    };
+    document.head.appendChild(script);
+    return true;
+  }
+
+  function applyLanguageChoice(code) {
+    code = code || 'ar';
+    const previous = currentLang();
+    const label = code === 'ar' ? 'العربية' : langName(code);
+    Store.set(LANG_KEY, code);
+    writeGoogtrans(code);
+    setHtmlLang(code);
+    populateLangSelect();
+    if (!navigator.onLine) {
+      setLangStatus(
+        code === 'ar'
+          ? 'حُفظ اختيار العربية — يعود الموقع للعربية عند عودة الاتصال.'
+          : 'حُفظ اختيار «' + label + '» — ستُترجم الواجهة عند عودة الاتصال.'
+      );
+      return;
+    }
+    if (code === previous) {
+      setLangStatus(code === 'ar' ? 'واجهة الموقع بالعربية أصلًا.' : 'لغة الموقع مطبقة بالفعل: ' + label + '.');
+      return;
+    }
+    try {
+      sessionStorage.setItem('noor.langNotice', label);
+    } catch (e) {
+      /* تجاهل */
+    }
+    setLangStatus('جارٍ تطبيق الترجمة إلى ' + label + '…');
+    setTimeout(() => location.reload(), 450);
+  }
+
+  function initLanguage() {
+    const saved = currentLang();
+    setHtmlLang(saved);
+    populateLangSelect();
+    if (saved !== 'ar') {
+      writeGoogtrans(saved);
+      const kick = () => {
+        if (navigator.onLine) ensureGoogleTranslate(true);
+      };
+      if ('requestIdleCallback' in window) requestIdleCallback(kick, { timeout: 2500 });
+      else setTimeout(kick, 1200);
+    }
+
+    let notice = '';
+    try {
+      notice = sessionStorage.getItem('noor.langNotice') || '';
+      sessionStorage.removeItem('noor.langNotice');
+    } catch (e) {
+      notice = '';
+    }
+    if (notice) setTimeout(() => toast(notice === 'العربية' ? 'تمت العودة إلى العربية' : 'تم تطبيق ترجمة الواجهة إلى ' + notice, 3500), 900);
+
+    const select = $('#langSelect');
+    if (select) {
+      select.addEventListener('change', () => applyLanguageChoice(select.value));
+    }
+
+    const btn = $('#langBtn');
+    const dialog = $('#langDialog');
+    if (btn && dialog) {
+      btn.addEventListener('click', () => {
+        if (!dialog.open) {
+          if (typeof dialog.showModal === 'function') dialog.showModal();
+          else dialog.setAttribute('open', '');
+        }
+        populateLangSelect();
+        const code = currentLang();
+        setLangStatus(
+          code === 'ar'
+            ? 'اختر اللغة، وتبقى نصوص المصحف والتفسير والأذكار بالعربية دائمًا.'
+            : 'اللغة الحالية: ' + langName(code) + ' — اختر لغة أخرى أو عُد إلى العربية.'
+        );
+        ensureGoogleTranslate(false);
+      });
+    }
+
+    const reset = $('#langReset');
+    if (reset) {
+      reset.addEventListener('click', () => {
+        const already = currentLang() === 'ar';
+        Store.set(LANG_KEY, 'ar');
+        writeGoogtrans('ar');
+        setHtmlLang('ar');
+        populateLangSelect();
+        if (already && !/translated/.test(document.documentElement.className)) {
+          setLangStatus('واجهة الموقع بالعربية أصلًا.');
+          return;
+        }
+        try {
+          sessionStorage.setItem('noor.langNotice', 'العربية');
+        } catch (e) {
+          /* تجاهل */
+        }
+        location.reload();
+      });
+    }
+  }
+
+  /* ------------------------- تثبيت التطبيق ------------------------- */
+
+  let installPromptEvent = null;
+
+  function setInstallHint(text) {
+    const hint = $('#installHint');
+    if (hint && text) hint.textContent = text;
+  }
+
+  function refreshInstallHint() {
+    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
+      setInstallHint('أنت تستخدم نور القرآن كتطبيق مثبت بالفعل. افتحه من الشاشة الرئيسية أو قائمة التطبيقات في أي وقت.');
+      return;
+    }
+    if (installPromptEvent) {
+      setInstallHint('جهازك يدعم التثبيت الآن — اضغط «ثبّت التطبيق الآن» وسيظهر رمز نور القرآن بين تطبيقاتك.');
+    }
+  }
+
+  function iosInstallHint() {
+    return 'على آيفون وآيباد: افتح الموقع في Safari، اضغط زر «مشاركة» ثم «إضافة إلى الشاشة الرئيسية».';
+  }
+
+  function initInstall() {
+    const btn = $('#installApp');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      installPromptEvent = e;
+      if (btn) btn.disabled = false;
+      refreshInstallHint();
+    });
+    window.addEventListener('appinstalled', () => {
+      installPromptEvent = null;
+      setInstallHint('تم تثبيت نور القرآن على جهازك — ستجده في قائمة التطبيقات أو الشاشة الرئيسية.');
+      toast('تم تثبيت التطبيق بنجاح');
+    });
+    if (btn) {
+      btn.addEventListener('click', async () => {
+        if (installPromptEvent) {
+          const prompt = installPromptEvent;
+          installPromptEvent = null;
+          try {
+            prompt.prompt();
+            await prompt.userChoice;
+          } catch (e) {
+            /* المتصفح لم يعرض نافذة التثبيت */
+          }
+          return;
+        }
+        const standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+        if (standalone) {
+          toast('التطبيق مثبت بالفعل على جهازك');
+          return;
+        }
+        const ua = navigator.userAgent || '';
+        const iOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        if (iOS) {
+          setInstallHint(iosInstallHint());
+          toast('اتبع خطوات Safari لإضافة الموقع إلى الشاشة الرئيسية', 4200);
+          return;
+        }
+        if (!/^https?:$/.test(location.protocol)) {
+          setInstallHint('التثبيت يعمل عبر الرابط المنشور على الإنترنت (https) — افتح الموقع من رابطه الرسمي ثم اضغط التثبيت.');
+          return;
+        }
+        setInstallHint('افتح قائمة المتصفح (⋮) واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» — وسيظهر نور القرآن كتطبيق مستقل.');
+        toast('افتح قائمة المتصفح واختر «تثبيت التطبيق»', 4200);
+      });
+    }
+    refreshInstallHint();
+  }
+
   function init() {
     initTheme();
     initMenu();
@@ -3269,6 +3817,9 @@
     renderTasbih();
     initHome();
     initAccount();
+    initLanguage();
+    initInstall();
+    initOfflineMode();
     initKeyboard();
     initServiceWorker();
     observeReveals();

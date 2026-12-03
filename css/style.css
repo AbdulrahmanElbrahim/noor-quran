@@ -3579,3 +3579,195 @@ button.ayah-num:focus-visible {
   .profile-head .btn { width: 100%; justify-content: center; }
   .tafsir-nav span { min-width: 72px; font-size: 11px; }
 }
+
+/* ============================================================
+   لغة الموقع وترجمة Google
+   ============================================================ */
+
+.lang-box {
+  min-height: 64px;
+  padding: 14px 16px;
+  border: 1px solid var(--gold-line);
+  border-radius: var(--radius-sm);
+  background: var(--field);
+}
+#googleTranslate.lang-box {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.lang-box .goog-te-gadget {
+  font-family: var(--font-ui) !important;
+  font-size: 13px;
+  color: var(--text) !important;
+}
+.lang-box .goog-te-gadget .goog-te-combo {
+  width: 100%;
+  padding: 10px 12px;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--gold-line);
+  border-radius: 10px;
+}
+.lang-box .goog-logo-link,
+.lang-box .goog-te-gadget span {
+  color: var(--muted) !important;
+}
+.lang-box .goog-te-gadget img { display: none; }
+.lang-actions { margin-top: 14px; }
+
+/* اخفاء شريط Google العلوي وأي فراغ يضيفه */
+iframe.goog-te-banner-frame,
+body > .skiptranslate { display: none !important; }
+.goog-te-banner-frame.skiptranslate { display: none !important; }
+body { top: 0 !important; }
+.goog-tooltip, .goog-tooltip:hover { display: none !important; }
+.goog-text-highlight { background: none !important; box-shadow: none !important; }
+
+/* ============================================================
+   صفحة تحميل التطبيق
+   ============================================================ */
+
+.install-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  padding: 24px 26px;
+  margin-bottom: 22px;
+  border: 1px solid var(--gold-line);
+  background:
+    radial-gradient(circle at 100% 0%, var(--hero-glow), transparent 60%),
+    linear-gradient(150deg, var(--hero-a), var(--hero-b)),
+    var(--surface);
+}
+.install-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.install-copy h2 {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-strong);
+  margin-bottom: 6px;
+}
+.install-copy p {
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.9;
+  max-width: 560px;
+}
+.install-box .btn { flex: none; }
+
+.download-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-bottom: 22px;
+}
+.dl-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 22px;
+  position: relative;
+  flex-wrap: wrap;
+}
+.dl-icon {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+}
+.dl-icon .icon { width: 22px; height: 22px; }
+.dl-body { flex: 1 1 150px; }
+.dl-body h3 {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-strong);
+  margin-bottom: 4px;
+}
+.dl-body p {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.soon-tag {
+  position: absolute;
+  top: 14px;
+  inset-inline-end: 14px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--gold-text);
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-line);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+.download-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 20px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.9;
+}
+.download-note .icon { color: var(--gold-text); flex: none; margin-top: 2px; }
+.download-note a { color: var(--gold-text); font-weight: 700; }
+
+/* زر حفظ السورة دون إنترنت */
+#surahCacheBtn.is-cached {
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  border-color: var(--gold-line);
+}
+#surahCacheBtn.is-busy { opacity: 0.6; pointer-events: none; }
+#surahCacheBtn.is-busy .icon { animation: spin 1.2s linear infinite; }
+
+/* شارة انقطاع الاتصال */
+.offline-flag {
+  position: fixed;
+  inset-inline-start: 16px;
+  bottom: calc(var(--player-h) + 16px);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-line);
+  background: var(--surface);
+  color: var(--gold-text-strong);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+}
+.offline-flag[hidden] { display: none; }
+.is-offline #toast { bottom: calc(var(--player-h) + 72px); }
+
+@media (max-width: 900px) {
+  .install-box { flex-direction: column; align-items: stretch; }
+  .install-box .btn { width: 100%; justify-content: center; }
+  .download-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 720px) {
+  .header-actions { gap: 4px; }
+  .lang-box { padding: 10px 12px; }
+}

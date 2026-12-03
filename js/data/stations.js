@@ -134,56 +134,6 @@ window.STATIONS = [
   "eg": true
  },
  {
-  "name": "راديو 9090",
-  "url": "https://9090streaming.mobtada.com/9090FMEGYPT",
-  "cats": [
-   "عامة",
-   "مصر"
-  ],
-  "sub": "منوعات مصرية",
-  "eg": true
- },
- {
-  "name": "راديو صوتك",
-  "url": "https://radio.radiosotak.com/sotak_128",
-  "cats": [
-   "عامة",
-   "مصر"
-  ],
-  "sub": "منوعات",
-  "eg": true
- },
- {
-  "name": "راديو هيتس 88.2",
-  "url": "https://radiohits882.radioca.st/;",
-  "cats": [
-   "عامة",
-   "مصر"
-  ],
-  "sub": "أغاني وأخبار",
-  "eg": true
- },
- {
-  "name": "نجوم إف إم 100.6",
-  "url": "https://stream.zeno.fm/qb1zvsykm98uv",
-  "cats": [
-   "عامة",
-   "مصر"
-  ],
-  "sub": "موسيقى وأغاني",
-  "eg": true
- },
- {
-  "name": "نجوم كايرو",
-  "url": "https://stream.zeno.fm/z803g250uchvv",
-  "cats": [
-   "عامة",
-   "مصر"
-  ],
-  "sub": "موسيقى",
-  "eg": true
- },
- {
   "name": "ON Sport FM",
   "url": "https://carina.streamerr.co:2020/stream/OnSportFM",
   "cats": [
