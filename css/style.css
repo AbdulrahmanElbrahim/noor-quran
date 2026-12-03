@@ -2141,6 +2141,11 @@ input[type='range']::-moz-range-thumb {
   font-size: 12px;
   color: var(--muted-2);
 }
+.footer-bottom a {
+  text-decoration: underline;
+  text-decoration-color: var(--gold-line);
+  text-underline-offset: 2px;
+}
 .footer-bottom a:hover {
   color: var(--gold-text);
 }

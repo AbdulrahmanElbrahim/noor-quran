@@ -1,5 +1,8 @@
 # نور القرآن — موقع إسلامي متكامل
 
+**الموقع المباشر:** https://abdulrahmanelbrahim.github.io/noor-quran/
+**المستودع:** https://github.com/AbdulrahmanElbrahim/noor-quran
+
 موقع عربي (RTL) يعمل بدون خادم وبدون تسجيل دخول، ويضم:
 
 - **155 إذاعة قرآنية** (منها 18 إذاعة مصرية، وعلى رأسها إذاعة القرآن الكريم من القاهرة 98.2 FM).
@@ -58,6 +61,7 @@ site/
 ├── manifest.webmanifest  ← إعدادات تثبيت الموقع كتطبيق
 ├── sw.js                 ← كاش العمل دون إنترنت (غيّر رقم النسخة عند تعديل الملفات)
 ├── robots.txt            ← السماح لمحركات البحث بالفهرسة
+├── sitemap.xml           ← خريطة الموقع لمحركات البحث
 └── README.md             ← هذا الملف
 ```
 
@@ -133,7 +137,7 @@ site/
 - **نص المصحف** في `js/data/quran.js` (~1.3 ميجا) لا يُحمَّل إلا عند فتح صفحة المصحف، لتسريع الفتح الأول.
 - **بعد أي تعديل على `index.html` أو CSS/JS**: غيّر رقم الكاش في أول `sw.js`:
   ```js
-  const CACHE = 'noor-quran-v4';   // ← اجعلها v5 ثم v6 ... عند كل تحديث
+  const CACHE = 'noor-quran-v5';   // ← اجعلها v6 ثم v7 ... عند كل تحديث
   ```
   وإلا قد يرى الزائر نسخة قديمة من الكاش.
 - **البث** يعتمد على روابط خارجية (radiojar وqurango وzeno وغيرها) وقد يتوقف رابط إذاعة؛ استبدله من `js/data/stations.js`.
@@ -145,8 +149,9 @@ site/
 
 - **الشاشات**: الواجهة متجاوبة ومختبَرة من 320 بكسل حتى 1920 بكسل (موبايل، تابلت، لابتوب، شاشة كاملة) بدون أي تمرير أفقي.
 - **الإتاحة (WCAG 2.1 AA)**: رابط تخطي للمحتوى، تركيز واضح بالكيبورد، تنقّل أسهم بين التبويبات، تسميات لكل الأزرار والحقول، تباين ألوان لا يقل عن 4.5:1 في الوضعين، واحترام تقليل الحركة.
-- **SEO**: وصف الصفحة، وسوم Open Graph وTwitter، بيانات منظمة JSON-LD، ملف `robots.txt`، وأيقونات تطبيق قياسية.
-- **بعد نشر الموقع على دومين**: استبدل قيمتي `og:image` و`twitter:image` في `index.html` برابط مطلق (مثل `https://example.com/assets/icons/icon-512.png`)، وأضف `<link rel="canonical" href="https://example.com/">`.
+- **SEO**: وصف الصفحة، canonical، وسوم Open Graph وTwitter بروابط مطلقة، بيانات منظمة JSON-LD، ملف `robots.txt`، و`sitemap.xml`، وأيقونات تطبيق قياسية.
+- **الفهرسة**: أضف الموقع إلى [Google Search Console](https://search.google.com/search-console) وأرسل `https://abdulrahmanelbrahim.github.io/noor-quran/sitemap.xml`، واطلب فهرسة الصفحة من «فحص عنوان URL». الظهور في أول نتيجة غير مضمون ويحتاج وقتًا وروابط خارجية.
+- **لو تغيّر الدومين**: استبدل `abdulrahmanelbrahim.github.io/noor-quran` في `index.html` (canonical وog:url وog:image وtwitter:image) وفي `robots.txt` و`sitemap.xml`.
 
 ---
 
