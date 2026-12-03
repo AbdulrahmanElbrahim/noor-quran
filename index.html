@@ -128,10 +128,11 @@
         <a href="#prayer" data-nav="prayer">مواقيت الصلاة</a>
         <a href="#azkar" data-nav="azkar">الأذكار</a>
         <a href="#tasbih" data-nav="tasbih">السبحة</a>
+        <a href="#account" data-nav="account">حسابي</a>
       </nav>
 
       <div class="header-actions">
-        <button class="icon-btn" id="themeToggle" type="button" aria-label="تبديل الوضع الليلي والنهاري" title="الوضع الليلي/النهاري">
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="المظهر والألوان" title="المظهر والألوان" aria-haspopup="dialog">
           <svg aria-hidden="true" focusable="false" class="icon i-moon"><use href="#i-moon"></use></svg>
           <svg aria-hidden="true" focusable="false" class="icon i-sun"><use href="#i-sun"></use></svg>
         </button>
@@ -188,6 +189,16 @@
               <div class="chips"><span>مصر</span><span>قرآن كريم</span><span>بث مباشر</span></div>
             </div>
           </div>
+        </div>
+
+        <div class="resume-banner card" id="resumeBanner" hidden>
+          <span class="resume-icon" aria-hidden="true"><svg class="icon"><use href="#i-book"></use></svg></span>
+          <div class="resume-text">
+            <span class="overline">كمّل قراءتك</span>
+            <strong id="resumeTitle">—</strong>
+            <small id="resumeMeta">—</small>
+          </div>
+          <a class="btn btn-gold" href="#quran" id="resumeBtn">استئناف القراءة</a>
         </div>
 
         <div class="home-grid">
@@ -397,8 +408,18 @@
                   <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
                 </button>
               </div>
-              <div class="bismillah" id="bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
-              <div class="verses" id="verses"></div>
+              <div class="mushaf-frame">
+                <span class="frame-corner fc-tl" aria-hidden="true"></span>
+                <span class="frame-corner fc-tr" aria-hidden="true"></span>
+                <span class="frame-corner fc-bl" aria-hidden="true"></span>
+                <span class="frame-corner fc-br" aria-hidden="true"></span>
+                <div class="bismillah" id="bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+                <div class="verses" id="verses"></div>
+              </div>
+              <p class="tafsir-hint">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-info"></use></svg>
+                اضغط على رقم الآية لعرض تفسيرها من عشرة كتب تفسير معتمدة.
+              </p>
             </div>
 
             <div class="mushaf-foot">
@@ -525,11 +546,22 @@
               <div><span>زاوية القبلة</span><strong id="qiblaDegrees">—</strong></div>
               <div><span>المسافة إلى الكعبة</span><strong id="qiblaDistance">—</strong></div>
             </div>
-            <button class="btn btn-ghost full" id="compassBtn" type="button">
+            <button class="btn btn-ghost full" id="compassBtn" type="button" aria-pressed="false">
               <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-compass"></use></svg>
               تشغيل البوصلة الحية
             </button>
-            <p class="source-note">وجّه أعلى الهاتف نحو الشمال، ثم اتبع السهم الذهبي. البوصلة الحية تحتاج إذن الحساسات وقد لا تعمل على جميع الأجهزة.</p>
+            <p class="compass-status" id="compassStatus" aria-live="polite">البوصلة متوقفة. شغّلها وأنت بعيد عن المعادن.</p>
+            <details class="qibla-help">
+              <summary>كيف أضبط البوصلة وأتأكد من دقتها؟</summary>
+              <ol>
+                <li>شغّل البوصلة واسمح للمتصفح بالوصول لحساسات الحركة.</li>
+                <li>أبعد الهاتف عن المعادن والأجهزة الكهربائية، وضعه على سطح مستوٍ.</li>
+                <li>حرّك الهاتف على شكل رقم ٨ بالهواء عدة مرات لمعايرة الحساس.</li>
+                <li>السهم الذهبي يشير إلى الكعبة مباشرة؛ لا تحتاج توجيه أعلى الهاتف للشمال.</li>
+                <li>إذا ظهرت دقة منخفضة، أعد المعايرة أو استخدم اتجاه الشمال الظاهر في السماء.</li>
+              </ol>
+            </details>
+            <p class="source-note">الزاوية محسوبة محليًا من إحداثياتك إلى الكعبة. البوصلة تحتاج اتصالًا آمنًا (https) وجهازًا به حساس اتجاه، ولا تعمل على أجهزة الكمبيوتر المكتبي عادة. إحداثياتك تُستخدم فقط لجلب المواقيت وحساب الاتجاه.</p>
           </aside>
         </div>
       </div>
@@ -600,6 +632,96 @@
         </div>
       </div>
     </section>
+
+    <!-- ================= حسابي ================= -->
+    <section class="page" id="account" data-page="account" hidden>
+      <div class="container">
+        <div class="page-head reveal">
+          <div>
+            <span class="overline">حسابك المحلي</span>
+            <h1>حسابي وتقدمي في القراءة</h1>
+            <p>سجّل حسابًا على جهازك ليحفظ موضعك في المصحف ومفضلتك وإعدادات المظهر، ويعرض لك كم تبقّى من القراءة.</p>
+          </div>
+        </div>
+
+        <div class="account-grid">
+          <div class="account-main card reveal" id="accountActive" hidden>
+            <div class="profile-head">
+              <span class="profile-avatar" id="profileAvatar">ن</span>
+              <div class="profile-id">
+                <span class="overline">الحساب الحالي</span>
+                <h2 id="profileName">—</h2>
+                <p id="profileSince">—</p>
+              </div>
+              <button class="btn btn-ghost" id="profileAppearance" type="button">تغيير المظهر</button>
+            </div>
+
+            <div class="progress-block">
+              <div class="progress-head"><span>تقدمك في المصحف</span><strong id="profilePercent">٠٪</strong></div>
+              <div class="progress-track"><span id="profileProgressBar"></span></div>
+              <p id="profileProgressText">لم تبدأ القراءة بعد.</p>
+            </div>
+
+            <div class="last-read-block">
+              <div>
+                <span class="overline">آخر موضع قراءة</span>
+                <strong id="lastReadTitle">لم تبدأ بعد</strong>
+                <small id="lastReadMeta">افتح المصحف واقرأ آية ليُحفظ موضعك تلقائيًا.</small>
+              </div>
+              <button class="btn btn-gold" id="continueBtn" type="button">أكمل القراءة</button>
+            </div>
+
+            <div class="profile-actions">
+              <button class="btn btn-ghost" id="exportBtn" type="button">تصدير نسخة احتياطية</button>
+              <button class="btn btn-ghost" id="logoutBtn" type="button">تسجيل الخروج</button>
+              <button class="btn btn-danger" id="deleteBtn" type="button">حذف الحساب</button>
+            </div>
+          </div>
+
+          <div class="account-main card reveal" id="accountGuest">
+            <span class="overline">حساب جديد</span>
+            <h2>أنشئ حسابك واحفظ موضعك</h2>
+            <p class="muted">اسم الحساب فقط كافٍ للبدء، ويمكنك إضافة رمز PIN اختياري لحمايته من العبث على نفس الجهاز.</p>
+            <form id="createForm" novalidate>
+              <label class="field">
+                <span>اسم الحساب</span>
+                <input id="createName" type="text" maxlength="30" autocomplete="nickname" placeholder="مثال: عبدالرحمن" required />
+              </label>
+              <label class="field">
+                <span>رمز PIN (اختياري)</span>
+                <input id="createPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password" placeholder="4 إلى 8 أرقام" aria-describedby="pinHint" />
+              </label>
+              <p class="field-hint" id="pinHint">اتركه فارغًا إن لم ترغب في حماية الحساب برمز.</p>
+              <p class="form-error" id="createError" role="alert"></p>
+              <button class="btn btn-gold full" type="submit">إنشاء الحساب</button>
+            </form>
+            <p class="source-note">الحساب محفوظ في هذا المتصفح فقط. حذف بيانات المتصفح أو استخدام وضع التصفح الخاص يمحو الحساب، لذا صدّر نسخة احتياطية من وقت لآخر.</p>
+          </div>
+
+          <aside class="accounts-panel card reveal" aria-label="الحسابات المحفوظة">
+            <div class="panel-title">
+              <h3>الحسابات على هذا الجهاز</h3>
+              <span class="count-chip" id="profilesCount">٠</span>
+            </div>
+            <div class="profiles-list" id="profilesList"></div>
+            <p class="panel-hint" id="profilesEmpty">لا توجد حسابات بعد — أنشئ أول حساب.</p>
+            <div class="backup-tools">
+              <button class="text-btn" id="importBtn" type="button">استيراد نسخة احتياطية</button>
+              <button class="text-btn" id="exportBtn2" type="button">تصدير الحسابات</button>
+              <input type="file" id="importFile" accept="application/json,.json" hidden />
+            </div>
+          </aside>
+        </div>
+
+        <div class="privacy-note card reveal">
+          <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-info"></use></svg>
+          <div>
+            <strong>خصوصيتك أولًا</strong>
+            <p>حساباتك وتقدمك محفوظة داخل متصفحك على هذا الجهاز فقط، ولا تُرسَل إلى أي خادم. رمز PIN يمنع فتح الحساب من شخص آخر على نفس الجهاز، لكنه ليس تشفيرًا كاملًا لبيانات المتصفح.</p>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -614,7 +736,7 @@
           </span>
           <span class="brand-text"><strong>نور</strong><span>القرآن</span></span>
         </a>
-        <p>منصة عربية بسيطة للاستماع للقرآن الكريم وقراءته، ومتابعة الصلاة والأذكار، بدون تسجيل أو إعلانات.</p>
+        <p>منصة عربية بسيطة للاستماع للقرآن الكريم وقراءته، ومتابعة الصلاة والأذكار، بدون إعلانات.</p>
       </div>
       <div class="footer-links">
         <h3>أقسام الموقع</h3>
@@ -623,6 +745,7 @@
         <a href="#prayer">مواقيت الصلاة</a>
         <a href="#azkar">الأذكار</a>
         <a href="#tasbih">السبحة</a>
+        <a href="#account">حسابي</a>
       </div>
       <div class="footer-links">
         <h3>مصادر البيانات</h3>
@@ -680,6 +803,142 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <!-- نافذة المظهر -->
+  <dialog class="app-dialog" id="appearanceDialog" aria-labelledby="appearanceTitle">
+    <div class="dialog-card">
+      <div class="dialog-head">
+        <div>
+          <span class="overline">شكل الموقع</span>
+          <h2 id="appearanceTitle">المظهر والألوان</h2>
+        </div>
+        <button class="dialog-x" type="button" data-close-dialog aria-label="إغلاق نافذة المظهر">
+          <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <fieldset class="theme-picker">
+          <legend>نمط الموقع</legend>
+          <label class="theme-card">
+            <input type="radio" name="siteTheme" value="dark" />
+            <span class="theme-preview tp-dark" aria-hidden="true"><i></i><i></i><i></i></span>
+            <strong>داكن</strong>
+          </label>
+          <label class="theme-card">
+            <input type="radio" name="siteTheme" value="light" />
+            <span class="theme-preview tp-light" aria-hidden="true"><i></i><i></i><i></i></span>
+            <strong>فاتح</strong>
+          </label>
+          <label class="theme-card">
+            <input type="radio" name="siteTheme" value="midnight" />
+            <span class="theme-preview tp-midnight" aria-hidden="true"><i></i><i></i><i></i></span>
+            <strong>منتصف الليل</strong>
+          </label>
+          <label class="theme-card">
+            <input type="radio" name="siteTheme" value="sepia" />
+            <span class="theme-preview tp-sepia" aria-hidden="true"><i></i><i></i><i></i></span>
+            <strong>سيبيا دافئ</strong>
+          </label>
+          <label class="theme-card">
+            <input type="radio" name="siteTheme" value="blue" />
+            <span class="theme-preview tp-blue" aria-hidden="true"><i></i><i></i><i></i></span>
+            <strong>أزرق هادئ</strong>
+          </label>
+        </fieldset>
+
+        <div class="accent-picker">
+          <span class="picker-label">لون التمييز</span>
+          <div class="swatches" id="accentSwatches">
+            <button type="button" class="swatch" data-accent="#e6c67c" style="--sw:#e6c67c" aria-label="ذهبي"></button>
+            <button type="button" class="swatch" data-accent="#3fbf95" style="--sw:#3fbf95" aria-label="أخضر زمردي"></button>
+            <button type="button" class="swatch" data-accent="#5aa9e6" style="--sw:#5aa9e6" aria-label="أزرق سماوي"></button>
+            <button type="button" class="swatch" data-accent="#c084fc" style="--sw:#c084fc" aria-label="بنفسجي"></button>
+            <button type="button" class="swatch" data-accent="#f08a8a" style="--sw:#f08a8a" aria-label="وردي"></button>
+            <button type="button" class="swatch" data-accent="#e0955a" style="--sw:#e0955a" aria-label="برتقالي"></button>
+            <label class="color-field" title="لون مخصص">
+              <input type="color" id="accentColor" value="#e6c67c" aria-label="اختيار لون مخصص" />
+              <span>مخصص</span>
+            </label>
+            <button type="button" class="text-btn" id="accentReset">استعادة الذهبي</button>
+          </div>
+        </div>
+
+        <label class="select-box full">
+          <span>خط المصحف</span>
+          <select id="appearanceFont" aria-label="اختيار خط المصحف">
+            <option value="amiri">أميري قرآن</option>
+            <option value="noto">نسخ</option>
+            <option value="scheherazade">شهرزاد</option>
+          </select>
+        </label>
+        <p class="source-note">يُحفظ المظهر على هذا الجهاز، ويُربط بحسابك عند تسجيل الدخول.</p>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-gold" type="button" data-close-dialog>تم</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- نافذة التفسير -->
+  <dialog class="app-dialog tafsir-dialog" id="tafsirDialog" aria-labelledby="tafsirTitle">
+    <div class="dialog-card">
+      <div class="dialog-head">
+        <div>
+          <span class="overline">تفسير الآية</span>
+          <h2 id="tafsirTitle">—</h2>
+        </div>
+        <button class="dialog-x" type="button" data-close-dialog aria-label="إغلاق نافذة التفسير">
+          <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <div class="tafsir-toolbar">
+        <label class="select-box">
+          <span>الكتاب</span>
+          <select id="tafsirSelect" aria-label="اختيار كتاب التفسير"></select>
+        </label>
+        <div class="tafsir-nav" role="group" aria-label="التنقل بين الآيات">
+          <button class="page-btn flip" id="tafsirPrev" type="button" aria-label="الآية السابقة">
+            <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
+          </button>
+          <span id="tafsirAyahLabel" aria-live="polite">—</span>
+          <button class="page-btn" id="tafsirNext" type="button" aria-label="الآية التالية">
+            <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
+          </button>
+        </div>
+      </div>
+      <div class="tafsir-body" id="tafsirBody" aria-live="polite" tabindex="0" aria-label="نص التفسير"></div>
+      <div class="dialog-foot tafsir-foot">
+        <span class="source-note">المصدر: مكتبة التفسير المفتوحة عبر jsDelivr — يلزم اتصال بالإنترنت.</span>
+        <button class="text-btn" id="tafsirGotoPage" type="button">فتح صفحة المصحف</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- نافذة فتح الحساب برمز PIN -->
+  <dialog class="app-dialog" id="pinDialog" aria-labelledby="pinTitle">
+    <form class="dialog-card" id="pinForm" novalidate>
+      <div class="dialog-head">
+        <div>
+          <span class="overline">حساب محمي</span>
+          <h2 id="pinTitle">رمز الحساب</h2>
+        </div>
+        <button class="dialog-x" type="button" data-close-dialog aria-label="إغلاق نافذة الرمز">
+          <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <p id="pinIntro">أدخل رمز PIN لفتح الحساب.</p>
+        <label class="field">
+          <span>رمز PIN</span>
+          <input id="pinInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="current-password" aria-describedby="pinError" />
+        </label>
+        <p class="form-error" id="pinError" role="alert"></p>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-gold" type="submit">دخول</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- ملفات البيانات: تُحمَّل قبل منطق التطبيق -->
   <script src="js/data/stations.js" defer></script>
   <script src="js/data/surahs.js" defer></script>
@@ -688,6 +947,7 @@
   <script src="js/data/azkar.js" defer></script>
   <script src="js/data/duas.js" defer></script>
   <script src="js/data/quran-pages.js" defer></script>
+  <script src="js/data/tafsirs.js" defer></script>
   <!-- منطق التطبيق -->
   <script src="js/app.js" defer></script>
 </body>

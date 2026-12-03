@@ -1,7 +1,7 @@
 /* عامل الخدمة — يخزّن ملفات الموقع للعمل دون إنترنت.
    البث المباشر ومواقيت الصلاة تحتاج إنترنت دائمًا. */
 
-const CACHE = 'noor-quran-v7';
+const CACHE = 'noor-quran-v8';
 const CORE = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const CORE = [
   './js/data/duas.js',
   './js/data/quran-pages.js',
   './js/data/quran.js',
+  './js/data/tafsirs.js',
   './assets/favicon.svg',
   './assets/pattern.svg',
   './assets/icons/apple-touch-icon.png',
@@ -50,6 +51,25 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
+
+  // نصوص التفسير: تخزين مؤقت عند أول تحميل لتعمل الزيارات المتكررة أسرع.
+  if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.indexOf('/gh/spa5k/tafsir_api@') > -1) {
+    event.respondWith(
+      caches.open(CACHE).then((cache) =>
+        cache.match(req).then((cached) => {
+          const network = fetch(req)
+            .then((res) => {
+              if (res && res.ok) cache.put(req, res.clone());
+              return res;
+            })
+            .catch(() => cached);
+          return cached || network;
+        })
+      )
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {

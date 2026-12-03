@@ -18,8 +18,23 @@
   const AYAHS = window.DAILY_AYAHS || [];
   const DUAS = window.DAILY_DUAS || [];
   const TASBIH_PRESETS = window.TASBIH_PRESETS || [];
+  const TAFSIRS = window.TAFSIRS || [];
+  const TAFSIR_URL = 'https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/';
+  const TAFSIR_RAW = 'https://raw.githubusercontent.com/spa5k/tafsir_api/main/tafsir/';
   const CAIRO = STATIONS.find((s) => s.eg && s.name.indexOf('القاهرة') > -1) || STATIONS[0];
   const KAABA = { lat: 21.4225, lng: 39.8262 };
+
+  const THEMES = ['dark', 'light', 'midnight', 'sepia', 'blue'];
+  const LIGHT_THEMES = ['light', 'sepia'];
+  const THEME_COLORS = {
+    dark: '#06110e',
+    light: '#f6f1e4',
+    midnight: '#070b18',
+    sepia: '#f3e6cf',
+    blue: '#0a1822'
+  };
+  const DEFAULT_ACCENT = '#e6c67c';
+  const UNLOCK_KEY = 'noor.unlocked';
 
   const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
   const arNum = (n) => String(n).replace(/\d/g, (d) => AR_DIGITS[+d]);
@@ -72,21 +87,157 @@
     return pad2(d.getDate()) + '-' + pad2(d.getMonth() + 1) + '-' + d.getFullYear();
   };
 
+  /* ------------------------- الحسابات المحلية ------------------------- */
+
+  function getProfiles() {
+    const list = Store.get('profiles', []);
+    return Array.isArray(list) ? list.filter((p) => p && p.id && p.name) : [];
+  }
+
+  function saveProfiles(list) {
+    Store.set('profiles', list);
+  }
+
+  function activeProfileId() {
+    return Store.get('activeProfile', null);
+  }
+
+  function activeProfile() {
+    const id = activeProfileId();
+    if (!id) return null;
+    return getProfiles().find((p) => p.id === id) || null;
+  }
+
+  function updateActiveProfile(fn) {
+    const id = activeProfileId();
+    if (!id) return;
+    const list = getProfiles();
+    const p = list.find((x) => x.id === id);
+    if (!p) return;
+    fn(p);
+    saveProfiles(list);
+  }
+
+  function settingValue(key, fallback) {
+    const p = activeProfile();
+    if (p && p.settings && p.settings[key] !== undefined && p.settings[key] !== null) {
+      return p.settings[key];
+    }
+    return Store.get(key, fallback);
+  }
+
+  function persistSetting(key, value) {
+    Store.set(key, value);
+    updateActiveProfile((p) => {
+      p.settings = p.settings || {};
+      p.settings[key] = value;
+    });
+  }
+
+  function isProfileUnlocked(id) {
+    try {
+      const raw = sessionStorage.getItem(UNLOCK_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) && list.indexOf(id) > -1;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markProfileUnlocked(id) {
+    try {
+      const raw = sessionStorage.getItem(UNLOCK_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(list) && list.indexOf(id) === -1) list.push(id);
+      sessionStorage.setItem(UNLOCK_KEY, JSON.stringify(list));
+    } catch (e) {
+      /* تجاهل */
+    }
+  }
+
+  const savedProfile = activeProfile();
+  const savedLastReadRaw = savedProfile && savedProfile.lastRead
+    ? savedProfile.lastRead
+    : Store.get('lastRead', null);
+  const lastRead = savedLastReadRaw && typeof savedLastReadRaw === 'object' && savedLastReadRaw.surah
+    ? {
+        surah: clamp(Number(savedLastReadRaw.surah) || 1, 1, 114),
+        ayah: clamp(Number(savedLastReadRaw.ayah) || 1, 1, 300),
+        page: savedLastReadRaw.page ? clamp(Number(savedLastReadRaw.page) || 1, 1, 604) : null,
+        at: Number(savedLastReadRaw.at) || 0
+      }
+    : null;
+
+  function normalizeAccent(value) {
+    const v = String(value || '').trim();
+    return /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : DEFAULT_ACCENT;
+  }
+
+  function hexToRgb(hex) {
+    const v = normalizeAccent(hex).slice(1);
+    return { r: parseInt(v.slice(0, 2), 16), g: parseInt(v.slice(2, 4), 16), b: parseInt(v.slice(4, 6), 16) };
+  }
+
+  function rgbToHex(r, g, b) {
+    const h = (n) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, '0');
+    return '#' + h(r) + h(g) + h(b);
+  }
+
+  function mixHex(hex, target, amount) {
+    const a = hexToRgb(hex);
+    const b = hexToRgb(target);
+    return rgbToHex(
+      a.r + (b.r - a.r) * amount,
+      a.g + (b.g - a.g) * amount,
+      a.b + (b.b - a.b) * amount
+    );
+  }
+
+  const tint = (hex, amount) => mixHex(hex, '#ffffff', amount);
+  const shade = (hex, amount) => mixHex(hex, '#000000', amount);
+
+  function relLum(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    const f = (c) => {
+      const s = c / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  }
+
+  function ensureMinLum(hex, min) {
+    let c = hex;
+    for (let i = 0; i < 14 && relLum(c) < min; i++) c = tint(c, 0.12);
+    return c;
+  }
+
+  function ensureMaxLum(hex, max) {
+    let c = hex;
+    for (let i = 0; i < 14 && relLum(c) > max; i++) c = shade(c, 0.12);
+    return c;
+  }
+
+  const accentInk = (hex) => (relLum(hex) > 0.42 ? '#10201a' : '#ffffff');
+
+  const savedFontKey = settingValue('quranFontFamily', 'amiri');
+  const initialLastPage = lastRead && lastRead.page ? lastRead.page : 1;
+
   const titles = {
     home: 'نور القرآن — إذاعة القرآن الكريم والمصحف ومواقيت الصلاة',
     radio: 'إذاعات القرآن الكريم — نور القرآن',
     quran: 'المصحف الشريف كاملًا — نور القرآن',
     prayer: 'مواقيت الصلاة والقبلة — نور القرآن',
     azkar: 'الأذكار والأدعية اليومية — نور القرآن',
-    tasbih: 'السبحة الإلكترونية — نور القرآن'
+    tasbih: 'السبحة الإلكترونية — نور القرآن',
+    account: 'حسابي وتقدم القراءة — نور القرآن'
   };
 
   /* ------------------------- الحالة ------------------------- */
 
   const savedGeo = Store.get('geo', null);
   const savedEvery = Number(Store.get('salawatEvery', 30));
-  const quranFontFamily = ['amiri', 'noto', 'scheherazade'].indexOf(Store.get('quranFontFamily', 'amiri')) > -1
-    ? Store.get('quranFontFamily', 'amiri')
+  const quranFontFamily = ['amiri', 'noto', 'scheherazade'].indexOf(savedFontKey) > -1
+    ? savedFontKey
     : 'amiri';
 
   const state = {
@@ -98,16 +249,23 @@
     loadTimeout: null,
     lastVolume: 0.9,
     sleepTimer: null,
-    surah: clamp(Store.get('lastSurah', 1) || 1, 1, 114),
+    surah: clamp((lastRead && lastRead.surah) || Store.get('lastSurah', 1) || 1, 1, 114),
     reciter: 0,
-    quranFont: clamp(Store.get('quranFont', 28) || 28, 20, 44),
+    quranFont: clamp(Number(settingValue('quranFont', 28)) || 28, 20, 44),
     quranPromise: null,
-    quranMode: Store.get('quranMode', 'pages') === 'scroll' ? 'scroll' : 'pages',
-    quranPage: 1,
-    quranPageSurah: 0,
+    quranMode: settingValue('quranMode', 'pages') === 'scroll' ? 'scroll' : 'pages',
+    quranPage: initialLastPage,
+    quranPageSurah: lastRead ? lastRead.surah : 0,
     quranFontFamily: quranFontFamily,
     quranPageIndex: null,
     surahQuery: '',
+    accent: normalizeAccent(settingValue('accent', DEFAULT_ACCENT)),
+    lastRead: lastRead,
+    tafsir: settingValue('tafsir', (TAFSIRS[0] && TAFSIRS[0].slug) || ''),
+    tafsirView: null,
+    tafsirCache: {},
+    tafsirRequest: 0,
+    pendingUnlock: null,
     cityIndex: 0,
     geo: savedGeo && isFinite(savedGeo.lat) && isFinite(savedGeo.lng)
       ? { lat: Number(savedGeo.lat), lng: Number(savedGeo.lng) }
@@ -135,7 +293,9 @@
     }
   };
 
-  const favorites = new Set(Store.get('favs', []) || []);
+  const favorites = new Set(
+    (savedProfile && Array.isArray(savedProfile.favs) ? savedProfile.favs : Store.get('favs', [])) || []
+  );
 
   let radio = null;
   let toastTimer = null;
@@ -153,24 +313,105 @@
 
   /* ------------------------- الثيم والقائمة ------------------------- */
 
+  function applyAccent(value, save) {
+    const accent = normalizeAccent(value);
+    state.accent = accent;
+    const root = document.documentElement;
+    const light = LIGHT_THEMES.indexOf(root.dataset.theme) > -1;
+    const rgb = hexToRgb(accent);
+    const base = light ? accent : ensureMinLum(accent, 0.34);
+    const strong = light ? ensureMaxLum(shade(accent, 0.2), 0.14) : ensureMinLum(tint(accent, 0.16), 0.45);
+    const text = light ? ensureMaxLum(shade(accent, 0.35), 0.16) : ensureMinLum(accent, 0.42);
+    const textStrong = light ? ensureMaxLum(shade(accent, 0.45), 0.11) : ensureMinLum(tint(accent, 0.2), 0.5);
+    root.style.setProperty('--gold', base);
+    root.style.setProperty('--gold-strong', strong);
+    root.style.setProperty('--gold-text', text);
+    root.style.setProperty('--gold-text-strong', textStrong);
+    root.style.setProperty('--gold-soft', 'rgba(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ', ' + (light ? 0.14 : 0.13) + ')');
+    root.style.setProperty('--gold-line', 'rgba(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ', ' + (light ? 0.28 : 0.2) + ')');
+    root.style.setProperty('--accent-ink', accentInk(base));
+    const colorInput = $('#accentColor');
+    if (colorInput) colorInput.value = accent;
+    $$('#accentSwatches .swatch').forEach((btn) => {
+      const on = btn.dataset.accent === accent;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (save !== false) persistSetting('accent', accent);
+  }
+
   function applyTheme(theme, save) {
+    if (THEMES.indexOf(theme) === -1) theme = 'dark';
     document.documentElement.dataset.theme = theme;
-    if (save !== false) Store.set('theme', theme);
+    applyAccent(state.accent, false);
+    if (save !== false) persistSetting('theme', theme);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'light' ? '#f6f1e4' : '#06110e');
+    if (meta) meta.setAttribute('content', THEME_COLORS[theme] || THEME_COLORS.dark);
+    $$('input[name="siteTheme"]').forEach((radio) => {
+      radio.checked = radio.value === theme;
+    });
+  }
+
+  function openAppearance() {
+    const dialog = $('#appearanceDialog');
+    if (!dialog) return;
+    if (dialog.open) return;
+    const currentTheme = document.documentElement.dataset.theme || 'dark';
+    $$('input[name="siteTheme"]').forEach((radio) => {
+      radio.checked = radio.value === currentTheme;
+    });
+    const font = $('#appearanceFont');
+    if (font) font.value = state.quranFontFamily;
+    applyAccent(state.accent, false);
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
   }
 
   function initTheme() {
-    const saved = Store.get('theme', null);
+    const saved = settingValue('theme', null);
     const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
     applyTheme(saved || (prefersLight ? 'light' : 'dark'), false);
+    applyAccent(state.accent, false);
+
     const btn = $('#themeToggle');
-    if (btn) {
-      btn.addEventListener('click', () => {
-        const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-        applyTheme(next);
+    if (btn) btn.addEventListener('click', openAppearance);
+
+    $$('input[name="siteTheme"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        if (radio.checked) applyTheme(radio.value);
+      });
+    });
+
+    const swatches = $('#accentSwatches');
+    if (swatches) {
+      swatches.addEventListener('click', (e) => {
+        const sw = e.target.closest('.swatch');
+        if (sw) {
+          applyAccent(sw.dataset.accent);
+          return;
+        }
+        if (e.target.closest('#accentReset')) applyAccent(DEFAULT_ACCENT);
       });
     }
+    const color = $('#accentColor');
+    if (color) {
+      color.addEventListener('input', () => applyAccent(color.value, false));
+      color.addEventListener('change', () => applyAccent(color.value));
+    }
+    const font = $('#appearanceFont');
+    if (font) {
+      font.addEventListener('change', () => {
+        setQuranFontFamily(font.value);
+        const main = $('#quranFontSelect');
+        if (main) main.value = font.value;
+      });
+    }
+    $$('[data-close-dialog]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const dialog = el.closest('dialog');
+        if (dialog) dialog.close();
+      });
+    });
   }
 
   function closeMenu() {
@@ -199,7 +440,7 @@
 
   /* ------------------------- التنقل ------------------------- */
 
-  const PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'tasbih'];
+  const PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'tasbih', 'account'];
 
   function showPage(page) {
     if (PAGES.indexOf(page) === -1) page = 'home';
@@ -230,6 +471,7 @@
       renderAzkar();
     }
     if (page === 'tasbih') renderTasbih();
+    if (page === 'account') renderAccount();
     if (page !== 'quran' && !surahAudio.paused) surahAudio.pause();
   }
 
@@ -404,7 +646,9 @@
       favorites.add(url);
       toast('أُضيفت الإذاعة إلى المفضلة');
     }
-    Store.set('favs', Array.from(favorites));
+    const list = Array.from(favorites);
+    if (activeProfileId()) updateActiveProfile((p) => { p.favs = list; });
+    else Store.set('favs', list);
     renderRadioTabs();
     renderRadio();
     renderHomeFeatured();
@@ -798,11 +1042,29 @@
 
   const surahAudio = $('#surahAudio');
 
+  function reciterHasSurah(rec, n) {
+    if (!rec) return false;
+    if (!rec.surahs || !rec.surahs.length) return true;
+    return rec.surahs.indexOf(n) > -1;
+  }
+
   function loadReciter() {
-    state.reciter = clamp(Store.get('reciter', 0) || 0, 0, Math.max(0, RECITERS.length - 1));
+    const savedServer = settingValue('reciterServer', null);
+    let idx = -1;
+    if (savedServer) idx = RECITERS.findIndex((r) => r.server === savedServer);
+    if (idx === -1) idx = clamp(Number(Store.get('reciter', 0)) || 0, 0, Math.max(0, RECITERS.length - 1));
+    state.reciter = Math.max(0, idx);
     const select = $('#reciterSelect');
     if (!select) return;
-    select.innerHTML = RECITERS.map((r, i) => '<option value="' + i + '">' + esc(r.name) + '</option>').join('');
+    const full = [];
+    const partial = [];
+    RECITERS.forEach((r, i) => (r.surahs && r.surahs.length ? partial : full).push(i));
+    const option = (i) => '<option value="' + i + '">' + esc(RECITERS[i].name) + '</option>';
+    select.innerHTML =
+      '<optgroup label="قرّاء كاملون (المصحف كاملًا) — ' + arNum(full.length) + '">' + full.map(option).join('') + '</optgroup>' +
+      (partial.length
+        ? '<optgroup label="قرّاء بسور مختارة — ' + arNum(partial.length) + '">' + partial.map(option).join('') + '</optgroup>'
+        : '');
     select.value = String(state.reciter);
   }
 
@@ -840,12 +1102,39 @@
     if (!nameEl) return;
     const meta = SURAH_META[state.surah - 1];
     const rec = RECITERS[state.reciter];
-    if (meta && rec) nameEl.textContent = 'سورة ' + meta.name + ' — ' + rec.name;
+    if (!meta || !rec) return;
+    if (!reciterHasSurah(rec, state.surah)) {
+      nameEl.textContent = 'سورة ' + meta.name + ' غير مسجلة عند ' + rec.name + ' — اختر قارئًا آخر';
+      return;
+    }
+    nameEl.textContent = 'سورة ' + meta.name + ' — ' + rec.name;
   }
 
   function prepareSurahAudio(n) {
     const rec = RECITERS[state.reciter];
     if (!rec || !surahAudio) return;
+    const playBtn = $('#surahAudioPlay');
+    const available = reciterHasSurah(rec, n);
+    if (playBtn) {
+      playBtn.disabled = !available;
+      if (!available) {
+        playBtn.classList.remove('is-playing');
+        playBtn.setAttribute('aria-label', 'التلاوة غير متاحة لهذا القارئ');
+      } else {
+        playBtn.setAttribute('aria-label', surahAudio.paused ? 'تشغيل السورة' : 'إيقاف السورة');
+      }
+    }
+    if (!available) {
+      if (!surahAudio.paused) surahAudio.pause();
+      surahAudio.removeAttribute('src');
+      surahAudio.load();
+      const seek = $('#surahSeek');
+      if (seek) seek.value = '0';
+      const time = $('#surahTime');
+      if (time) time.textContent = '00:00';
+      syncSurahAudioName();
+      return;
+    }
     const src = rec.server + surahFileName(n);
     if (surahAudio.getAttribute('src') !== src) {
       surahAudio.src = src;
@@ -925,6 +1214,35 @@
     renderSurahList();
   }
 
+  function pageOfAyah(surah, ayah) {
+    if (!window.QURAN_TEXT || !window.QURAN_PAGES) return pageOfSurah(surah);
+    let offset = 0;
+    for (let s = 0; s < surah - 1 && s < window.QURAN_TEXT.length; s++) offset += window.QURAN_TEXT[s].length;
+    offset += clamp(Number(ayah) || 1, 1, (window.QURAN_TEXT[surah - 1] || []).length || 1) - 1;
+    return window.QURAN_PAGES[offset] || pageOfSurah(surah);
+  }
+
+  function setLastRead(patch) {
+    if (!patch || !patch.surah) return;
+    const surah = clamp(Number(patch.surah) || 1, 1, 114);
+    const ayah = clamp(Number(patch.ayah) || 1, 1, 300);
+    const page = patch.page ? clamp(Number(patch.page) || 1, 1, 604) : pageOfAyah(surah, ayah);
+    const prev = state.lastRead;
+    if (prev && prev.surah === surah && prev.ayah === ayah && prev.page === page) return;
+    const next = { surah: surah, ayah: ayah, page: page, at: Date.now() };
+    state.lastRead = next;
+    Store.set('lastSurah', surah);
+    if (activeProfileId()) updateActiveProfile((p) => { p.lastRead = next; });
+    else Store.set('lastRead', next);
+    updateResumeUI();
+    const accountPage = $('#account');
+    if (accountPage && !accountPage.hidden) renderAccount();
+  }
+
+  function ayahButtonHtml(surah, ayah) {
+    return '<button type="button" class="ayah-num" data-s="' + surah + '" data-a="' + ayah + '" aria-label="تفسير الآية ' + arNum(ayah) + ' من سورة ' + esc((SURAH_META[surah - 1] || {}).name || '') + '" title="اضغط لعرض التفسير">' + arNum(ayah) + '</button>';
+  }
+
   function renderQuranPage(page, opts) {
     const box = $('#verses');
     if (!box) return;
@@ -946,7 +1264,7 @@
       }
       html +=
         '<span class="verse" data-s="' + (s + 1) + '" data-a="' + (i + 1) + '">' +
-        window.QURAN_TEXT[s][i] + ' <span class="ayah-num">' + arNum(i + 1) + '</span></span> ';
+        window.QURAN_TEXT[s][i] + ' ' + ayahButtonHtml(s + 1, i + 1) + '</span> ';
     });
     box.classList.add('is-pages');
     box.innerHTML = html || '<p class="panel-hint">لا توجد آيات في هذه الصفحة.</p>';
@@ -962,6 +1280,8 @@
     if (next) next.disabled = p >= QURAN_TOTAL_PAGES;
     if (!opts || !opts.keepSurah) syncSurahFromPage(entries);
     state.quranPageSurah = state.surah;
+    const firstForSurah = entries.find(([s]) => s === state.surah - 1);
+    setLastRead({ surah: state.surah, ayah: firstForSurah ? firstForSurah[1] + 1 : 1, page: p });
   }
 
   function gotoPage(page) {
@@ -985,7 +1305,7 @@
       return;
     }
     state.quranMode = wantsPages ? 'pages' : 'scroll';
-    Store.set('quranMode', state.quranMode);
+    persistSetting('quranMode', state.quranMode);
     const pages = state.quranMode === 'pages';
     const pagesBtn = $('#modePages');
     const scrollBtn = $('#modeScroll');
@@ -1010,10 +1330,12 @@
   function setQuranFontFamily(key) {
     if (!QURAN_FONTS[key]) key = 'amiri';
     state.quranFontFamily = key;
-    Store.set('quranFontFamily', key);
+    persistSetting('quranFontFamily', key);
     document.documentElement.style.setProperty('--font-quran', QURAN_FONTS[key]);
     const select = $('#quranFontSelect');
     if (select) select.value = key;
+    const appearance = $('#appearanceFont');
+    if (appearance) appearance.value = key;
   }
 
   function renderVerses() {
@@ -1034,7 +1356,7 @@
     const surah = window.QURAN_TEXT[state.surah - 1];
     if (!surah) return;
     box.innerHTML = surah
-      .map((text, i) => '<span class="verse">' + text + ' <span class="ayah-num">' + arNum(i + 1) + '</span></span>')
+      .map((text, i) => '<span class="verse" data-s="' + state.surah + '" data-a="' + (i + 1) + '">' + text + ' ' + ayahButtonHtml(state.surah, i + 1) + '</span>')
       .join(' ');
     const bismillah = $('#bismillah');
     if (bismillah) bismillah.hidden = state.surah === 1 || state.surah === 9;
@@ -1077,6 +1399,7 @@
     state.quranPageSurah = n;
     syncSurahHeader(n);
     prepareSurahAudio(n);
+    if (state.quranMode !== 'pages') setLastRead({ surah: n, ayah: 1, page: pageOfSurah(n) });
 
     if (window.QURAN_TEXT) renderVerses();
     else ensureQuran().then(renderVerses).catch(() => {});
@@ -1094,7 +1417,7 @@
   function setQuranFont(px) {
     state.quranFont = clamp(px, 20, 44);
     document.documentElement.style.setProperty('--quran-size', state.quranFont + 'px');
-    Store.set('quranFont', state.quranFont);
+    persistSetting('quranFont', state.quranFont);
   }
 
   function formatClock(seconds) {
@@ -1105,6 +1428,11 @@
 
   function toggleSurahAudio() {
     if (!surahAudio) return;
+    const rec = RECITERS[state.reciter];
+    if (!reciterHasSurah(rec, state.surah)) {
+      toast('هذا القارئ لم يسجل سورة ' + ((SURAH_META[state.surah - 1] || {}).name || '') + ' — اختر سورة أخرى أو قارئًا آخر');
+      return;
+    }
     if (surahAudio.paused) {
       if (!surahAudio.getAttribute('src')) prepareSurahAudio(state.surah);
       const p = surahAudio.play();
@@ -1206,8 +1534,14 @@
         if (!surahAudio) return;
         const wasPlaying = !surahAudio.paused;
         state.reciter = Number(reciter.value);
+        const rec = RECITERS[state.reciter];
         Store.set('reciter', state.reciter);
+        if (rec) persistSetting('reciterServer', rec.server);
         prepareSurahAudio(state.surah);
+        if (!reciterHasSurah(rec, state.surah)) {
+          if (wasPlaying) toast('أوقفنا التلاوة — القارئ الجديد لم يسجل هذه السورة');
+          return;
+        }
         if (wasPlaying) {
           const p = surahAudio.play();
           if (p && p.catch) p.catch(() => toast('تعذر تشغيل التلاوة'));
@@ -1219,6 +1553,26 @@
     if (play) play.addEventListener('click', toggleSurahAudio);
     const copy = $('#copySurah');
     if (copy) copy.addEventListener('click', copySurah);
+
+    const versesBox = $('#verses');
+    if (versesBox) {
+      versesBox.addEventListener('click', (e) => {
+        const btn = e.target.closest('.ayah-num');
+        if (!btn) return;
+        openTafsir(Number(btn.dataset.s), Number(btn.dataset.a));
+      });
+    }
+
+    let readingTimer = null;
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (state.page !== 'quran' || state.quranMode !== 'scroll') return;
+        clearTimeout(readingTimer);
+        readingTimer = setTimeout(trackVisibleAyah, 260);
+      },
+      { passive: true }
+    );
 
     if (surahAudio) {
       surahAudio.addEventListener('play', () => {
@@ -1544,16 +1898,65 @@
     if (needle) needle.style.transform = 'translate(-50%, -50%) rotate(' + degValue + 'deg)';
   }
 
+  const QIBLA_DIRS = ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
+  const directionName = (b) => QIBLA_DIRS[Math.round((((b % 360) + 360) % 360) / 45) % 8];
+
+  function updateCompassStatus(mode, accuracy, heading) {
+    const el = $('#compassStatus');
+    if (!el) return;
+    el.className = 'compass-status';
+    if (mode === 'off') {
+      el.textContent = 'البوصلة متوقفة. القبلة على زاوية ' + arNum(Math.round(state.bearing)) + '° من الشمال (' + directionName(state.bearing) + ').';
+      return;
+    }
+    if (mode === 'starting') {
+      el.textContent = 'جارٍ تشغيل البوصلة… امسك الهاتف أفقيًا وحرّكه قليلًا.';
+      return;
+    }
+    if (mode === 'nosensor') {
+      el.textContent = 'لم تصل بيانات من حساس الاتجاه. تأكد أن جهازك به بوصلة، وأن الموقع يعمل عبر اتصال آمن https.';
+      el.classList.add('is-warn');
+      return;
+    }
+    if (mode === 'insecure') {
+      el.textContent = 'البوصلة تحتاج اتصالًا آمنًا (https) للوصول إلى حساسات الجهاز.';
+      el.classList.add('is-warn');
+      return;
+    }
+    if (mode !== 'active') return;
+    const diff = Math.abs((((state.bearing - heading) % 360) + 540) % 360 - 180);
+    let text = diff < 8 ? 'أنت تواجه القبلة الآن — استقم على هذا الاتجاه.' : 'البوصلة تعمل — القبلة في اتجاه ' + directionName(state.bearing) + '.';
+    let tone = 'is-good';
+    if (typeof accuracy === 'number' && accuracy >= 0) {
+      if (accuracy <= 15) text += ' الدقة ممتازة (±' + arNum(Math.round(accuracy)) + '°).';
+      else if (accuracy <= 30) {
+        text += ' الدقة جيدة (±' + arNum(Math.round(accuracy)) + '°).';
+        tone = 'is-warn';
+      } else {
+        text += ' الدقة ضعيفة (±' + arNum(Math.round(accuracy)) + '°) — حرّك الهاتف على شكل ٨ لإعادة المعايرة.';
+        tone = 'is-bad';
+      }
+    } else {
+      text += ' إن لاحظت انحرافًا، حرّك الهاتف على شكل رقم ٨ لإعادة المعايرة.';
+    }
+    el.textContent = text;
+    el.classList.add(tone);
+  }
+
   function updateQibla(lat, lng, label) {
     if (!isFinite(lat) || !isFinite(lng)) return;
     state.bearing = qiblaBearing(lat, lng);
     const degrees = $('#qiblaDegrees');
-    if (degrees) degrees.textContent = arNum(Math.round(state.bearing)) + '°';
+    if (degrees) {
+      degrees.textContent = arNum(Math.round(state.bearing)) + '°';
+      degrees.title = 'من الشمال باتجاه ' + directionName(state.bearing);
+    }
     const dist = $('#qiblaDistance');
     if (dist) dist.textContent = arNum(Math.round(distanceToKaaba(lat, lng))) + ' كم';
     const city = $('#qiblaCity');
     if (city) city.textContent = label || 'مدينتك';
     rotateNeedle(state.heading != null ? state.bearing - state.heading : state.bearing);
+    if (!state.compassHandler) updateCompassStatus('off');
   }
 
   function setCompassButton(active) {
@@ -1573,25 +1976,51 @@
       window.removeEventListener('deviceorientation', state.compassHandler, true);
       state.compassHandler = null;
     }
+    clearTimeout(state.compassHintTimer);
     state.heading = null;
     rotateNeedle(state.bearing);
     setCompassButton(false);
+    updateCompassStatus('off');
   }
 
   function attachCompass() {
-    state.compassHandler = (e) => {
+    let gotAbsolute = false;
+    let gotAny = false;
+    const onOrientation = (e) => {
+      const absolute = typeof e.webkitCompassHeading === 'number' || e.absolute === true;
+      if (gotAbsolute && !absolute) return;
       let heading = null;
       if (typeof e.webkitCompassHeading === 'number') heading = e.webkitCompassHeading;
-      else if (e.absolute && typeof e.alpha === 'number') heading = 360 - e.alpha;
       else if (typeof e.alpha === 'number') heading = 360 - e.alpha;
       if (heading == null || !isFinite(heading)) return;
-      state.heading = heading;
-      rotateNeedle(state.bearing - heading);
+      if (absolute) gotAbsolute = true;
+      gotAny = true;
+      const screenAngle =
+        (screen.orientation && typeof screen.orientation.angle === 'number')
+          ? screen.orientation.angle
+          : typeof window.orientation === 'number'
+            ? window.orientation
+            : 0;
+      const normalized = (heading + screenAngle + 360) % 360;
+      state.heading = normalized;
+      rotateNeedle(state.bearing - normalized);
+      const accuracy = typeof e.webkitCompassAccuracy === 'number' && e.webkitCompassAccuracy >= 0
+        ? e.webkitCompassAccuracy
+        : null;
+      updateCompassStatus('active', accuracy, normalized);
     };
-    window.addEventListener('deviceorientationabsolute', state.compassHandler, true);
-    window.addEventListener('deviceorientation', state.compassHandler, true);
+    state.compassHandler = onOrientation;
+    window.addEventListener('deviceorientationabsolute', onOrientation, true);
+    window.addEventListener('deviceorientation', onOrientation, true);
     setCompassButton(true);
-    toast('وجّه أعلى الهاتف نحو الشمال واتبع السهم');
+    updateCompassStatus('starting');
+    clearTimeout(state.compassHintTimer);
+    state.compassHintTimer = setTimeout(() => {
+      if (!gotAny && state.compassHandler === onOrientation) {
+        updateCompassStatus('nosensor');
+        toast('لا تصل بيانات من حساس الاتجاه — قد لا يدعم جهازك البوصلة');
+      }
+    }, 3200);
   }
 
   function initCompass() {
@@ -1604,13 +2033,22 @@
       }
       if (typeof DeviceOrientationEvent === 'undefined') {
         toast('جهازك لا يدعم البوصلة الحية');
+        updateCompassStatus('nosensor');
+        return;
+      }
+      if (window.isSecureContext === false) {
+        updateCompassStatus('insecure');
+        toast('البوصلة تحتاج اتصالًا آمنًا https');
         return;
       }
       if (typeof DeviceOrientationEvent.requestPermission === 'function') {
         DeviceOrientationEvent.requestPermission()
           .then((permission) => {
             if (permission === 'granted') attachCompass();
-            else toast('لم يتم السماح بالوصول إلى البوصلة');
+            else {
+              toast('لم يتم السماح بالوصول إلى البوصلة');
+              updateCompassStatus('insecure');
+            }
           })
           .catch(() => toast('تعذر تشغيل البوصلة على هذا المتصفح'));
       } else {
@@ -1639,6 +2077,10 @@
       geo.addEventListener('click', () => {
         if (!navigator.geolocation) {
           toast('المتصفح لا يدعم تحديد الموقع');
+          return;
+        }
+        if (window.isSecureContext === false) {
+          toast('تحديد الموقع يحتاج اتصالًا آمنًا https');
           return;
         }
         geo.disabled = true;
@@ -2087,6 +2529,660 @@
     }
   }
 
+  /* ------------------------- التفسير ------------------------- */
+
+  function fillTafsirSelect() {
+    const select = $('#tafsirSelect');
+    if (!select) return;
+    if (!TAFSIRS.length) {
+      select.innerHTML = '<option value="">لا توجد كتب متاحة</option>';
+      return;
+    }
+    select.innerHTML = TAFSIRS.map(
+      (t) => '<option value="' + esc(t.slug) + '">' + esc(t.name) + ' — ' + esc(t.author) + '</option>'
+    ).join('');
+    if (!TAFSIRS.some((t) => t.slug === state.tafsir)) state.tafsir = TAFSIRS[0].slug;
+    select.value = state.tafsir;
+  }
+
+  function plainTafsir(html) {
+    if (!html) return '';
+    const source = String(html)
+      .replace(/<\s*br\s*\/?>/gi, '\n')
+      .replace(/<\/\s*(p|div|li|h[1-6]|tr)\s*>/gi, '\n\n');
+    const doc = new DOMParser().parseFromString(source, 'text/html');
+    return (doc.body.textContent || '').replace(/\n{3,}/g, '\n\n').replace(/[ \t]+\n/g, '\n').trim();
+  }
+
+  function fetchTafsirEdition(slug, surah) {
+    const key = slug + ':' + surah;
+    if (state.tafsirCache[key]) return Promise.resolve(state.tafsirCache[key]);
+    const ctrl = 'AbortController' in window ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 18000) : null;
+    const path = encodeURIComponent(slug) + '/' + surah + '.json';
+    const opts = ctrl ? { signal: ctrl.signal } : undefined;
+    const get = (base) =>
+      fetch(base + path, opts).then((res) => {
+        if (!res.ok) throw new Error('http ' + res.status);
+        return res.json();
+      });
+    return get(TAFSIR_URL)
+      .catch(() => get(TAFSIR_RAW))
+      .then((json) => {
+        if (timer) clearTimeout(timer);
+        const list = Array.isArray(json) ? json : json && Array.isArray(json.ayahs) ? json.ayahs : [];
+        const map = {};
+        list.forEach((item) => {
+          const n = Number(item.ayah || item.number || item.aya);
+          if (n) map[n] = item.text || item.tafsir || '';
+        });
+        state.tafsirCache[key] = map;
+        return map;
+      })
+      .catch((err) => {
+        if (timer) clearTimeout(timer);
+        throw err;
+      });
+  }
+
+  function renderTafsirView() {
+    const v = state.tafsirView;
+    if (!v) return;
+    const meta = SURAH_META[v.surah - 1] || { name: '', count: 0 };
+    const title = $('#tafsirTitle');
+    if (title) title.textContent = 'سورة ' + meta.name + ' — الآية ' + arNum(v.ayah);
+    const label = $('#tafsirAyahLabel');
+    if (label) label.textContent = 'الآية ' + arNum(v.ayah) + ' من ' + arNum(meta.count || 0);
+    const prev = $('#tafsirPrev');
+    const next = $('#tafsirNext');
+    if (prev) prev.disabled = v.surah <= 1 && v.ayah <= 1;
+    if (next) next.disabled = v.surah >= 114 && v.ayah >= (meta.count || 0);
+    const body = $('#tafsirBody');
+    if (!body) return;
+    const verse = (window.QURAN_TEXT && window.QURAN_TEXT[v.surah - 1] && window.QURAN_TEXT[v.surah - 1][v.ayah - 1]) || '';
+    body.innerHTML = '<p class="tafsir-verse"></p><div class="tafsir-text"><p class="tafsir-loading">جارٍ تحميل التفسير…</p></div>';
+    const verseEl = $('.tafsir-verse', body);
+    if (verseEl) verseEl.textContent = '﴿ ' + verse + ' ﴾';
+    loadTafsirText();
+  }
+
+  function loadTafsirText() {
+    const v = state.tafsirView;
+    const slug = state.tafsir;
+    const holder = $('#tafsirBody .tafsir-text');
+    if (!v || !holder || !slug) return;
+    const req = ++state.tafsirRequest;
+    holder.innerHTML = '<p class="tafsir-loading">جارٍ تحميل التفسير…</p>';
+    fetchTafsirEdition(slug, v.surah)
+      .then((map) => {
+        if (req !== state.tafsirRequest) return;
+        const text = map[v.ayah] ? plainTafsir(map[v.ayah]) : '';
+        if (!text) {
+          holder.innerHTML = '<p class="tafsir-empty">هذا الكتاب لا يتضمن تفسيرًا لهذه الآية. جرّب اختيار كتاب آخر من القائمة.</p>';
+          return;
+        }
+        holder.innerHTML = '';
+        text.split(/\n{2,}/).forEach((part) => {
+          if (!part.trim()) return;
+          const p = document.createElement('p');
+          p.className = 'tafsir-para';
+          p.textContent = part.trim();
+          holder.appendChild(p);
+        });
+      })
+      .catch(() => {
+        if (req !== state.tafsirRequest) return;
+        holder.innerHTML =
+          '<p class="tafsir-empty">تعذر تحميل التفسير. تأكد من اتصال الإنترنت ثم أعد المحاولة.</p>' +
+          '<button class="btn btn-ghost" type="button" id="tafsirRetry">إعادة المحاولة</button>';
+      });
+  }
+
+  function openTafsir(surah, ayah) {
+    if (!TAFSIRS.length) {
+      toast('ملف كتب التفسير غير موجود — أعد تحميل الصفحة');
+      return;
+    }
+    if (!window.QURAN_TEXT) {
+      ensureQuran().then(() => openTafsir(surah, ayah)).catch(() => {});
+      return;
+    }
+    const s = clamp(Number(surah) || 1, 1, 114);
+    const count = (window.QURAN_TEXT[s - 1] || []).length || 1;
+    const a = clamp(Number(ayah) || 1, 1, count);
+    state.tafsirView = { surah: s, ayah: a };
+    const dialog = $('#tafsirDialog');
+    if (!dialog) return;
+    if (!dialog.open) {
+      fillTafsirSelect();
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    }
+    renderTafsirView();
+  }
+
+  function stepTafsir(delta) {
+    const v = state.tafsirView;
+    if (!v || !window.QURAN_TEXT) return;
+    let s = v.surah;
+    let a = v.ayah;
+    if (delta < 0) {
+      if (a > 1) a--;
+      else if (s > 1) {
+        s--;
+        a = (window.QURAN_TEXT[s - 1] || []).length || 1;
+      } else return;
+    } else {
+      const count = (window.QURAN_TEXT[s - 1] || []).length;
+      if (a < count) a++;
+      else if (s < 114) {
+        s++;
+        a = 1;
+      } else return;
+    }
+    openTafsir(s, a);
+  }
+
+  function gotoAyahPage() {
+    const v = state.tafsirView;
+    if (!v) return;
+    const dialog = $('#tafsirDialog');
+    if (dialog) dialog.close();
+    if (!window.QURAN_PAGES) {
+      toast('وضع الصفحات غير متاح');
+      return;
+    }
+    if (state.quranMode !== 'pages') setQuranMode('pages');
+    if (location.hash !== '#quran') location.hash = '#quran';
+    const page = pageOfAyah(v.surah, v.ayah);
+    setTimeout(() => gotoPage(page), 140);
+  }
+
+  function initTafsir() {
+    fillTafsirSelect();
+    const select = $('#tafsirSelect');
+    if (select) {
+      select.addEventListener('change', () => {
+        state.tafsir = select.value;
+        persistSetting('tafsir', state.tafsir);
+        loadTafsirText();
+      });
+    }
+    const prev = $('#tafsirPrev');
+    const next = $('#tafsirNext');
+    if (prev) prev.addEventListener('click', () => stepTafsir(-1));
+    if (next) next.addEventListener('click', () => stepTafsir(1));
+    const gotoBtn = $('#tafsirGotoPage');
+    if (gotoBtn) gotoBtn.addEventListener('click', gotoAyahPage);
+    const body = $('#tafsirBody');
+    if (body) {
+      body.addEventListener('click', (e) => {
+        if (e.target.closest('#tafsirRetry')) loadTafsirText();
+      });
+    }
+  }
+
+  function trackVisibleAyah() {
+    if (state.page !== 'quran' || state.quranMode !== 'scroll' || !window.QURAN_TEXT) return;
+    const box = $('#verses');
+    if (!box) return;
+    const nodes = box.querySelectorAll('.verse[data-a]');
+    if (!nodes.length) return;
+    const header = $('#siteHeader');
+    const line = (header ? header.getBoundingClientRect().height : 76) + 56;
+    let found = null;
+    for (let i = 0; i < nodes.length; i++) {
+      if (nodes[i].getBoundingClientRect().bottom > line) {
+        found = nodes[i];
+        break;
+      }
+    }
+    if (!found) found = nodes[nodes.length - 1];
+    const s = Number(found.dataset.s);
+    const a = Number(found.dataset.a);
+    if (s && a) setLastRead({ surah: s, ayah: a, page: pageOfAyah(s, a) });
+  }
+
+  /* ------------------------- الحساب والتقدم ------------------------- */
+
+  function formatProfileDate(ts) {
+    if (!ts) return '—';
+    try {
+      return new Date(ts).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+    } catch (e) {
+      return new Date(ts).toLocaleDateString();
+    }
+  }
+
+  function readingMeta(lr) {
+    if (!lr) return null;
+    const meta = SURAH_META[lr.surah - 1];
+    return {
+      surah: meta ? meta.name : '',
+      ayah: lr.ayah || 1,
+      page: lr.page || null
+    };
+  }
+
+  function updateResumeUI() {
+    const banner = $('#resumeBanner');
+    if (!banner) return;
+    const lr = state.lastRead;
+    if (!lr) {
+      banner.hidden = true;
+      return;
+    }
+    const info = readingMeta(lr);
+    banner.hidden = false;
+    const title = $('#resumeTitle');
+    const meta = $('#resumeMeta');
+    if (title) title.textContent = 'سورة ' + (info.surah || '') + ' — الآية ' + arNum(info.ayah);
+    const p = activeProfile();
+    if (meta) {
+      meta.textContent =
+        (info.page ? 'صفحة ' + arNum(info.page) + ' من ' + arNum(604) : 'موضعك المحفوظ') +
+        (p ? ' • محفوظ في حساب ' + p.name : ' • محفوظ على هذا الجهاز');
+    }
+  }
+
+  function startResume() {
+    const lr = state.lastRead;
+    if (!lr) return;
+    if (!window.QURAN_TEXT) {
+      ensureQuran().then(() => startResume()).catch(() => {});
+      return;
+    }
+    if (location.hash !== '#quran') location.hash = '#quran';
+    setTimeout(() => {
+      if (state.quranMode === 'pages' && lr.page) {
+        gotoPage(lr.page);
+      } else {
+        selectSurah(lr.surah, { scroll: true });
+        setTimeout(() => {
+          const el = $('#verses .verse[data-s="' + lr.surah + '"][data-a="' + lr.ayah + '"]');
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 140);
+      }
+      setLastRead({ surah: lr.surah, ayah: lr.ayah, page: lr.page || pageOfAyah(lr.surah, lr.ayah) });
+    }, 160);
+  }
+
+  function renderProfilesList() {
+    const listEl = $('#profilesList');
+    if (!listEl) return;
+    const list = getProfiles();
+    const currentId = activeProfileId();
+    const count = $('#profilesCount');
+    if (count) count.textContent = arNum(list.length);
+    const empty = $('#profilesEmpty');
+    if (empty) empty.hidden = list.length > 0;
+    listEl.innerHTML = list
+      .map((p) => {
+        const lr = p.lastRead;
+        const info = lr ? readingMeta(lr) : null;
+        const sub = info
+          ? 'سورة ' + info.surah + ' • صفحة ' + arNum(info.page || 1)
+          : 'لم يبدأ القراءة بعد';
+        const initial = (p.name || 'ن').trim().charAt(0) || 'ن';
+        const isCurrent = p.id === currentId;
+        return (
+          '<button class="profile-item' + (isCurrent ? ' is-current' : '') + '" type="button" data-id="' + esc(p.id) + '">' +
+            '<span class="p-avatar" aria-hidden="true">' + esc(initial) + '</span>' +
+            '<span class="p-info"><strong>' + esc(p.name) + (isCurrent ? ' <em class="current-tag">الحالي</em>' : '') + '</strong><small>' + esc(sub) + '</small></span>' +
+            '<span class="p-pill">' + (p.pinHash ? 'PIN' : (isCurrent ? 'مفتوح' : 'دخول')) + '</span>' +
+          '</button>'
+        );
+      })
+      .join('');
+  }
+
+  function renderAccount() {
+    const p = activeProfile();
+    const activeCard = $('#accountActive');
+    const guestCard = $('#accountGuest');
+    if (activeCard) activeCard.hidden = !p;
+    if (guestCard) guestCard.hidden = !!p;
+    if (p) {
+      const name = $('#profileName');
+      if (name) name.textContent = p.name;
+      const avatar = $('#profileAvatar');
+      if (avatar) avatar.textContent = (p.name || 'ن').trim().charAt(0) || 'ن';
+      const since = $('#profileSince');
+      if (since) since.textContent = 'عضو منذ ' + formatProfileDate(p.createdAt);
+      const lr = p.lastRead || null;
+      const page = lr ? clamp(Number(lr.page) || pageOfAyah(lr.surah, lr.ayah), 1, 604) : 0;
+      const percent = page ? clamp(Math.round((page / 604) * 100), 1, 100) : 0;
+      const percentEl = $('#profilePercent');
+      if (percentEl) percentEl.textContent = arNum(percent) + '٪';
+      const bar = $('#profileProgressBar');
+      if (bar) bar.style.width = Math.max(percent, 1.5) + '%';
+      const progressText = $('#profileProgressText');
+      if (progressText) {
+        progressText.textContent = page
+          ? 'وصلت إلى الصفحة ' + arNum(page) + ' من ' + arNum(604) + ' — تبقّى ' + arNum(Math.max(0, 604 - page)) + ' صفحة.'
+          : 'لم تبدأ القراءة بعد — افتح المصحف وسنحفظ موضعك تلقائيًا.';
+      }
+      const lastTitle = $('#lastReadTitle');
+      const lastMeta = $('#lastReadMeta');
+      if (lr) {
+        const info = readingMeta(lr);
+        if (lastTitle) lastTitle.textContent = 'سورة ' + info.surah + ' — الآية ' + arNum(info.ayah);
+        if (lastMeta) lastMeta.textContent = 'صفحة ' + arNum(info.page || 1) + ' من ' + arNum(604) + ' • ' + formatProfileDate(lr.at);
+      } else {
+        if (lastTitle) lastTitle.textContent = 'لم تبدأ بعد';
+        if (lastMeta) lastMeta.textContent = 'افتح المصحف واقرأ آية ليُحفظ موضعك تلقائيًا.';
+      }
+    }
+    renderProfilesList();
+  }
+
+  function randomSalt() {
+    const bytes = new Uint8Array(16);
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    return Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function hashPin(pin, salt) {
+    const data = salt + ':' + pin;
+    try {
+      if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+        const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(data));
+        return 'sha256:' + Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      }
+    } catch (e) {
+      /* المتصفح لا يدعم Web Crypto */
+    }
+    let h = 2166136261;
+    for (let i = 0; i < data.length; i++) {
+      h ^= data.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return 'fnv:' + (h >>> 0).toString(16);
+  }
+
+  async function verifyPin(profile, pin) {
+    if (!profile || !profile.pinHash) return true;
+    const hash = await hashPin(pin, profile.pinSalt || '');
+    return hash === profile.pinHash;
+  }
+
+  function requestUnlock(profile, onSuccess, options) {
+    const dialog = $('#pinDialog');
+    if (!dialog || !profile) return;
+    state.pendingUnlock = { id: profile.id, onSuccess: onSuccess, startup: !!(options && options.startup) };
+    const title = $('#pinTitle');
+    if (title) title.textContent = 'فتح حساب ' + profile.name;
+    const intro = $('#pinIntro');
+    if (intro) intro.textContent = 'هذا الحساب محمي برمز PIN. أدخل الرمز للمتابعة.';
+    const input = $('#pinInput');
+    if (input) input.value = '';
+    const err = $('#pinError');
+    if (err) err.textContent = '';
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    setTimeout(() => {
+      if (input) input.focus();
+    }, 80);
+  }
+
+  function enterProfile(id) {
+    Store.set('activeProfile', id);
+    markProfileUnlocked(id);
+    location.reload();
+  }
+
+  function exportProfiles() {
+    const data = { app: 'noor-quran', version: 1, exportedAt: new Date().toISOString(), profiles: getProfiles() };
+    try {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'noor-quran-backup-' + todayKey() + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast('تم تصدير نسخة احتياطية من حساباتك');
+    } catch (e) {
+      toast('تعذر تصدير النسخة على هذا المتصفح');
+    }
+  }
+
+  function importProfiles(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result));
+        const incoming = Array.isArray(data) ? data : data && Array.isArray(data.profiles) ? data.profiles : null;
+        if (!incoming) throw new Error('bad');
+        const list = getProfiles();
+        let added = 0;
+        let skipped = 0;
+        incoming.slice(0, 50).forEach((raw) => {
+          if (!raw || typeof raw.name !== 'string') return;
+          if (raw.id && list.some((p) => p.id === String(raw.id))) {
+            skipped++;
+            return;
+          }
+          let name = raw.name.trim().slice(0, 30);
+          if (!name) return;
+          if (list.some((p) => p.name === name)) name = (name + ' (مستورد)').slice(0, 30);
+          const id = raw.id ? String(raw.id) : 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+          const settings = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+          const favs = Array.isArray(raw.favs) ? raw.favs.filter((u) => typeof u === 'string').slice(0, 200) : [];
+          const lr = raw.lastRead && typeof raw.lastRead === 'object' && raw.lastRead.surah ? raw.lastRead : null;
+          const pinHash = raw.pinHash && raw.pinSalt && typeof raw.pinHash === 'string' ? raw.pinHash : null;
+          list.push({
+            id: id,
+            name: name,
+            createdAt: Number(raw.createdAt) || Date.now(),
+            pinSalt: pinHash ? String(raw.pinSalt) : null,
+            pinHash: pinHash,
+            settings: settings,
+            favs: favs,
+            lastRead: lr
+          });
+          added++;
+        });
+        if (!added) {
+          if (skipped) {
+            toast('كل الحسابات في النسخة موجودة بالفعل');
+            return;
+          }
+          throw new Error('empty');
+        }
+        saveProfiles(list);
+        renderProfilesList();
+        toast('تم استيراد ' + arNum(added) + ' حساب');
+      } catch (e) {
+        toast('ملف النسخة الاحتياطية غير صالح');
+      }
+    };
+    reader.onerror = () => toast('تعذر قراءة الملف');
+    reader.readAsText(file);
+  }
+
+  async function handleCreateProfile(e) {
+    e.preventDefault();
+    const nameInput = $('#createName');
+    const pinInput = $('#createPin');
+    const err = $('#createError');
+    const name = nameInput ? nameInput.value.trim() : '';
+    const pin = pinInput ? pinInput.value.trim() : '';
+    if (err) err.textContent = '';
+    if (name.length < 2 || name.length > 30) {
+      if (err) err.textContent = 'اسم الحساب لازم يكون من حرفين إلى 30 حرفًا.';
+      return;
+    }
+    if (getProfiles().some((p) => p.name === name)) {
+      if (err) err.textContent = 'يوجد حساب بنفس الاسم — اختر اسمًا آخر.';
+      return;
+    }
+    if (pin && !/^\d{4,8}$/.test(pin)) {
+      if (err) err.textContent = 'رمز PIN لازم يكون من 4 إلى 8 أرقام.';
+      return;
+    }
+    const profile = {
+      id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      name: name,
+      createdAt: Date.now(),
+      pinSalt: null,
+      pinHash: null,
+      settings: {
+        theme: document.documentElement.dataset.theme || 'dark',
+        accent: state.accent,
+        quranFont: state.quranFont,
+        quranFontFamily: state.quranFontFamily,
+        quranMode: state.quranMode,
+        tafsir: state.tafsir,
+        reciterServer: (RECITERS[state.reciter] || {}).server || null
+      },
+      favs: Array.from(favorites),
+      lastRead: state.lastRead || null
+    };
+    if (pin) {
+      profile.pinSalt = randomSalt();
+      profile.pinHash = await hashPin(pin, profile.pinSalt);
+    }
+    const list = getProfiles();
+    list.push(profile);
+    saveProfiles(list);
+    Store.set('activeProfile', profile.id);
+    markProfileUnlocked(profile.id);
+    toast('تم إنشاء الحساب — جارٍ فتحه');
+    setTimeout(() => location.reload(), 350);
+  }
+
+  function handlePinSubmit(e) {
+    e.preventDefault();
+    const pending = state.pendingUnlock;
+    if (!pending) return;
+    const input = $('#pinInput');
+    const err = $('#pinError');
+    const pin = input ? input.value.trim() : '';
+    if (!/^\d{4,8}$/.test(pin)) {
+      if (err) err.textContent = 'أدخل رمزًا من 4 إلى 8 أرقام.';
+      return;
+    }
+    const profile = getProfiles().find((p) => p.id === pending.id);
+    if (!profile) {
+      if (err) err.textContent = 'الحساب لم يعد موجودًا.';
+      return;
+    }
+    verifyPin(profile, pin).then((ok) => {
+      if (!ok) {
+        if (err) err.textContent = 'الرمز غير صحيح — حاول مرة أخرى.';
+        if (input) {
+          input.value = '';
+          input.focus();
+        }
+        return;
+      }
+      markProfileUnlocked(profile.id);
+      const cb = pending.onSuccess;
+      state.pendingUnlock = null;
+      const dialog = $('#pinDialog');
+      if (dialog) dialog.close();
+      if (typeof cb === 'function') cb();
+    });
+  }
+
+  function deleteActiveProfile() {
+    const p = activeProfile();
+    if (!p) return;
+    if (!window.confirm('حذف حساب «' + p.name + '» نهائيًا من هذا الجهاز؟ لا يمكن التراجع إلا من نسخة احتياطية.')) return;
+    saveProfiles(getProfiles().filter((x) => x.id !== p.id));
+    Store.set('activeProfile', null);
+    location.reload();
+  }
+
+  function logoutProfile() {
+    Store.set('activeProfile', null);
+    location.reload();
+  }
+
+  function initAccount() {
+    const createForm = $('#createForm');
+    if (createForm) createForm.addEventListener('submit', handleCreateProfile);
+
+    const pinForm = $('#pinForm');
+    if (pinForm) pinForm.addEventListener('submit', handlePinSubmit);
+
+    const pinDialog = $('#pinDialog');
+    if (pinDialog) {
+      pinDialog.addEventListener('close', () => {
+        const pending = state.pendingUnlock;
+        if (!pending) return;
+        state.pendingUnlock = null;
+        if (pending.startup) {
+          Store.set('activeProfile', null);
+          location.reload();
+        }
+      });
+    }
+
+    const profilesList = $('#profilesList');
+    if (profilesList) {
+      profilesList.addEventListener('click', (e) => {
+        const item = e.target.closest('.profile-item');
+        if (!item) return;
+        const id = item.dataset.id;
+        const p = getProfiles().find((x) => x.id === id);
+        if (!p) return;
+        if (id === activeProfileId()) {
+          toast('أنت داخل هذا الحساب الآن');
+          return;
+        }
+        if (p.pinHash) requestUnlock(p, () => enterProfile(p.id));
+        else enterProfile(p.id);
+      });
+    }
+
+    const continueBtn = $('#continueBtn');
+    if (continueBtn) continueBtn.addEventListener('click', startResume);
+    const resumeBtn = $('#resumeBtn');
+    if (resumeBtn) {
+      resumeBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        startResume();
+      });
+    }
+    const logout = $('#logoutBtn');
+    if (logout) logout.addEventListener('click', logoutProfile);
+    const del = $('#deleteBtn');
+    if (del) del.addEventListener('click', deleteActiveProfile);
+    const exp = $('#exportBtn');
+    if (exp) exp.addEventListener('click', exportProfiles);
+    const exp2 = $('#exportBtn2');
+    if (exp2) exp2.addEventListener('click', exportProfiles);
+    const appearance = $('#profileAppearance');
+    if (appearance) appearance.addEventListener('click', openAppearance);
+    const importBtn = $('#importBtn');
+    const importFile = $('#importFile');
+    if (importBtn && importFile) {
+      importBtn.addEventListener('click', () => importFile.click());
+      importFile.addEventListener('change', () => {
+        const file = importFile.files && importFile.files[0];
+        importProfiles(file);
+        importFile.value = '';
+      });
+    }
+
+    renderAccount();
+    updateResumeUI();
+
+    const p = activeProfile();
+    if (p && p.pinHash && !isProfileUnlocked(p.id)) {
+      requestUnlock(p, () => {
+        renderAccount();
+        toast('مرحبًا ' + p.name);
+      }, { startup: true });
+    }
+  }
+
   /* ------------------------- الرئيسية والإقلاع ------------------------- */
 
   function initHome() {
@@ -2165,12 +3261,14 @@
     initRadio();
     initPlayer();
     initQuran();
+    initTafsir();
     initPrayer();
     initSound();
     initAzkar();
     loadTasbihState();
     renderTasbih();
     initHome();
+    initAccount();
     initKeyboard();
     initServiceWorker();
     observeReveals();
