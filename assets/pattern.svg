@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 140 140">
+  <defs>
+    <pattern id="stars" width="70" height="70" patternUnits="userSpaceOnUse">
+      <g fill="none" stroke="#d9b96c" stroke-width="0.7" opacity="0.55">
+        <path d="M35 4 41 18 55 24 41 30 35 44 29 30 15 24 29 18Z"/>
+        <circle cx="35" cy="24" r="2.6"/>
+        <circle cx="0" cy="0" r="1.6"/>
+        <circle cx="70" cy="0" r="1.6"/>
+        <circle cx="0" cy="70" r="1.6"/>
+        <circle cx="70" cy="70" r="1.6"/>
+      </g>
+    </pattern>
+  </defs>
+  <rect width="140" height="140" fill="url(#stars)"/>
+</svg>

@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="نور القرآن — استمع لإذاعة القرآن الكريم من القاهرة وأكثر من 150 إذاعة قرآنية، واقرأ المصحف كاملًا، وتابع مواقيت الصلاة والقبلة والأذكار والأدعية اليومية والسبحة الإلكترونية." />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#06110e" />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="نور القرآن" />
+  <meta property="og:title" content="نور القرآن — إذاعات القرآن والمصحف ومواقيت الصلاة" />
+  <meta property="og:description" content="إذاعة القرآن الكريم من القاهرة وأكثر من 150 إذاعة قرآنية، المصحف كاملًا، مواقيت الصلاة والقبلة، الأذكار والأدعية اليومية والسبحة." />
+  <meta property="og:locale" content="ar_EG" />
+  <meta property="og:image" content="assets/icons/icon-512.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="نور القرآن — إذاعات القرآن والمصحف ومواقيت الصلاة" />
+  <meta name="twitter:description" content="إذاعة القرآن الكريم من القاهرة وأكثر من 150 إذاعة قرآنية، المصحف كاملًا، مواقيت الصلاة والقبلة، الأذكار والأدعية اليومية والسبحة." />
+  <meta name="twitter:image" content="assets/icons/icon-512.png" />
+  <title>نور القرآن — إذاعات القرآن والمصحف ومواقيت الصلاة</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="نور القرآن" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/amiri-quran-arabic.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "نور القرآن",
+    "alternateName": "Noor Al-Quran",
+    "description": "إذاعات القرآن الكريم والمصحف كاملًا ومواقيت الصلاة والقبلة والأذكار والسبحة.",
+    "inLanguage": "ar",
+    "isAccessibleForFree": true
+  }
+  </script>
+  <script>
+    try {
+      var savedTheme = JSON.parse(localStorage.getItem('noor.theme') || 'null');
+      if (!savedTheme) savedTheme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.dataset.theme = savedTheme;
+      var themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) themeMeta.setAttribute('content', savedTheme === 'light' ? '#f6f1e4' : '#06110e');
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">انتقل إلى المحتوى</a>
+
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6a1 1 0 0 0 1.52.85l10.2-6.8a1 1 0 0 0 0-1.7L9.52 4.35A1 1 0 0 0 8 5.2Z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="4.5" width="3.6" height="15" rx="1.2" fill="currentColor"/><rect x="13.9" y="4.5" width="3.6" height="15" rx="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.4" fill="currentColor"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 6.4v11.2a.9.9 0 0 0 1.4.75l7.7-5.6a.9.9 0 0 0 0-1.5L7.4 5.65A.9.9 0 0 0 6 6.4Z" fill="currentColor"/><rect x="16.4" y="5.4" width="2.2" height="13.2" rx="1.1" fill="currentColor"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 6.4v11.2a.9.9 0 0 1-1.4.75l-7.7-5.6a.9.9 0 0 1 0-1.5l7.7-5.6A.9.9 0 0 1 18 6.4Z" fill="currentColor"/><rect x="5.4" y="5.4" width="2.2" height="13.2" rx="1.1" fill="currentColor"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.7-7.5-10A4.5 4.5 0 0 1 12 6.6 4.5 4.5 0 0 1 19.5 10c0 5.3-7.5 10-7.5 10Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-heart-fill" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.7-7.5-10A4.5 4.5 0 0 1 12 6.6 4.5 4.5 0 0 1 19.5 10c0 5.3-7.5 10-7.5 10Z" fill="currentColor"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5h3l4.2-3.6a.8.8 0 0 1 1.3.6v11a.8.8 0 0 1-1.3.6L7 14.5H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M16 8.6a4.6 4.6 0 0 1 0 6.8M18.6 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3l4.2-3.6a.8.8 0 0 1 1.3.6v11a.8.8 0 0 1-1.3.6L7 14.5H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m16 9.5 4 5m0-5-4 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.5 8.5 0 1 0 10.2 10.2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s6.5-5.4 6.5-10.4A6.5 6.5 0 0 0 5.5 10.6C5.5 15.6 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="10.4" r="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m15.4 8.6-2.1 4.7-4.7 2.1 2.1-4.7 4.7-2.1Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="10.5" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 15.5V6a1.5 1.5 0 0 1 1.5-1.5h8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 9.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><rect x="3.5" y="7.5" width="17" height="12" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m7 7.5 9.5-4M7 12.5h5M7 16h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="17" cy="14" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.4C10.3 4.9 7.7 4.4 4.5 4.6v13.2c3.2-.2 5.8.3 7.5 1.8 1.7-1.5 4.3-2 7.5-1.8V4.6c-3.2-.2-5.8.3-7.5 1.8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6.4v13.2" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-mosque" viewBox="0 0 24 24"><path d="M4 20v-6.4c0-3 3.6-4.2 8-7.6 4.4 3.4 8 4.6 8 7.6V20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 20v-3.6a2.5 2.5 0 0 1 5 0V20M2.8 20h18.4M12 2.6v1.4M12 4.4c.7.6 1 1.2 1 1.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-beads" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor"/><circle cx="17.6" cy="6.8" r="1.5" fill="currentColor"/><circle cx="20.2" cy="12" r="1.5" fill="currentColor"/><circle cx="17.6" cy="17.2" r="1.5" fill="currentColor"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/><circle cx="6.4" cy="17.2" r="1.5" fill="currentColor"/><circle cx="3.8" cy="12" r="1.5" fill="currentColor"/><circle cx="6.4" cy="6.8" r="1.5" fill="currentColor"/><circle cx="12" cy="11" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 13.2V17" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 7.2V12l3.2 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.2 12a7.2 7.2 0 1 1-2.3-5.2M19.5 4.5v4.2h-4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.4 4.3L19 7.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.4 2.5 5.3 5.8.8-4.2 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.2-4 5.8-.8L12 3.4Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 9.7v3.8l2.4 1.6M9.5 3h5M12 3v2.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-location" viewBox="0 0 24 24"><path d="M12 21s6.5-5.4 6.5-10.4A6.5 6.5 0 0 0 5.5 10.6C5.5 15.6 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="10.4" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M19.5 3.5v4M17.5 5.5h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 10.6v5.2M12 7.6v.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  </svg>
+
+  <div class="bg-decor" aria-hidden="true">
+    <span class="glow glow-1"></span>
+    <span class="glow glow-2"></span>
+    <span class="pattern"></span>
+  </div>
+
+  <header class="site-header" id="siteHeader">
+    <div class="container header-inner">
+      <a class="brand" href="#home" aria-label="نور القرآن — الرئيسية">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48">
+            <path d="M24 2.5 30 8l8.2-.8-.8 8.2 5.5 6-5.5 6 .8 8.2-8.2-.8-6 5.5-6-5.5-8.2.8.8-8.2-5.5-6 5.5-6-.8-8.2L18 8l6-5.5Z" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M29.5 16.8a8.2 8.2 0 1 0 0 14.4 9.5 9.5 0 1 1 0-14.4Z" fill="currentColor"/>
+            <path d="m20.6 22.9.9 2 2.1.3-1.5 1.5.4 2.1-1.9-1-1.9 1 .4-2.1-1.5-1.5 2.1-.3.9-2Z" fill="currentColor"/>
+          </svg>
+        </span>
+        <span class="brand-text"><strong>نور</strong><span>القرآن</span></span>
+      </a>
+
+      <nav class="main-nav" id="mainNav" aria-label="التنقل الرئيسي">
+        <a href="#home" data-nav="home" class="active">الرئيسية</a>
+        <a href="#radio" data-nav="radio">الإذاعات</a>
+        <a href="#quran" data-nav="quran">المصحف</a>
+        <a href="#prayer" data-nav="prayer">مواقيت الصلاة</a>
+        <a href="#azkar" data-nav="azkar">الأذكار</a>
+        <a href="#tasbih" data-nav="tasbih">السبحة</a>
+      </nav>
+
+      <div class="header-actions">
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="تبديل الوضع الليلي والنهاري" title="الوضع الليلي/النهاري">
+          <svg aria-hidden="true" focusable="false" class="icon i-moon"><use href="#i-moon"></use></svg>
+          <svg aria-hidden="true" focusable="false" class="icon i-sun"><use href="#i-sun"></use></svg>
+        </button>
+        <button class="icon-btn menu-btn" id="menuToggle" type="button" aria-label="فتح القائمة" aria-expanded="false" aria-controls="mainNav">
+          <svg aria-hidden="true" focusable="false" class="icon i-open"><use href="#i-menu"></use></svg>
+          <svg aria-hidden="true" focusable="false" class="icon i-closeicon"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ================= الرئيسية ================= -->
+    <section class="page page-home" id="home" data-page="home">
+      <div class="container">
+        <div class="hero">
+          <div class="hero-copy reveal">
+            <span class="eyebrow"><span class="dot"></span> بث مباشر — <b id="statStationsHero">155</b> إذاعة قرآنية</span>
+            <h1>نور القرآن <span class="grad">في بيتك</span></h1>
+            <p class="lead">استمع لإذاعة القرآن الكريم من القاهرة، وأكثر من 150 إذاعة للتلاوات والروايات، واقرأ المصحف كاملًا، وتابع مواقيت الصلاة والقبلة والأذكار في مكان واحد.</p>
+            <div class="hero-actions">
+              <button class="btn btn-gold" id="homeListen" type="button">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-play"></use></svg>
+                استمع الآن
+              </button>
+              <a class="btn btn-ghost" href="#quran">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg>
+                تصفح المصحف
+              </a>
+            </div>
+            <div class="hero-stats">
+              <div><strong id="statStations">155</strong><span>إذاعة</span></div>
+              <div><strong id="statSurahs">114</strong><span>سورة</span></div>
+              <div><strong id="statReciters">16</strong><span>قارئ</span></div>
+              <div><strong id="statCities">25</strong><span>مدينة</span></div>
+            </div>
+          </div>
+
+          <div class="hero-live card reveal" role="region" aria-label="البث المباشر">
+            <div class="live-visual">
+              <span class="orbit orbit-1"></span>
+              <span class="orbit orbit-2"></span>
+              <span class="orbit orbit-3"></span>
+              <button class="hero-play" id="heroPlay" type="button" aria-label="تشغيل إذاعة القرآن الكريم من القاهرة">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-play"></use></svg>
+              </button>
+              <span class="live-chip"><span class="dot"></span> بث مباشر</span>
+              <div class="eq eq-gold" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="hero-live-info">
+              <span class="overline">الآن على الهواء</span>
+              <h2>إذاعة القرآن الكريم من القاهرة</h2>
+              <p>تلاوات عطرة على مدار الساعة — 98.2 FM</p>
+              <div class="chips"><span>مصر</span><span>قرآن كريم</span><span>بث مباشر</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="home-grid">
+          <div class="home-stack">
+            <article class="ayah-card card reveal">
+              <span class="corner-ornament" aria-hidden="true"></span>
+              <span class="overline">آية اليوم</span>
+              <p class="ayah-text" id="homeAyahText"></p>
+              <div class="ayah-foot">
+                <span id="homeAyahRef"></span>
+                <button class="text-btn" id="homeAyahBtn" type="button">
+                  اقرأ السورة
+                  <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
+                </button>
+              </div>
+            </article>
+
+            <article class="dua-card card reveal">
+              <span class="corner-ornament" aria-hidden="true"></span>
+              <span class="overline">دعاء اليوم</span>
+              <p class="dua-text" id="homeDuaText"></p>
+              <div class="ayah-foot">
+                <span id="homeDuaRef"></span>
+                <a class="text-btn" href="#azkar">
+                  المزيد من الأدعية
+                  <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
+                </a>
+              </div>
+            </article>
+          </div>
+
+          <article class="next-prayer-card card reveal">
+            <div class="next-head">
+              <span class="overline">الصلاة القادمة</span>
+              <span class="hijri" id="homeHijri">—</span>
+            </div>
+            <div class="next-body">
+              <div>
+                <h3 id="homeNextName">—</h3>
+                <p id="homeNextTime">—</p>
+              </div>
+              <div class="countdown" id="homeCountdown">--:--:--</div>
+            </div>
+            <a class="next-link" href="#prayer">
+              كل المواقيت والقبلة
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
+            </a>
+          </article>
+        </div>
+
+        <div class="section-head reveal">
+          <div>
+            <span class="overline">ابدأ من هنا</span>
+            <h2>كل ما تحتاجه في يومك</h2>
+          </div>
+        </div>
+        <div class="features-grid">
+          <a class="feature card reveal" href="#radio">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-radio"></use></svg></span>
+            <h3>155 إذاعة قرآنية</h3>
+            <p>إذاعة القرآن من القاهرة، قرّاء مصر والعالم، والروايات المختلفة، مع بحث ومفضلة.</p>
+            <span class="feature-link">تصفح الإذاعات <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg></span>
+          </a>
+          <a class="feature card reveal" href="#quran">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span>
+            <h3>المصحف كاملًا</h3>
+            <p>114 سورة بالرسم العثماني، مع الاستماع لأشهر القرّاء والتحكم في حجم الخط.</p>
+            <span class="feature-link">افتح المصحف <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg></span>
+          </a>
+          <a class="feature card reveal" href="#prayer">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-mosque"></use></svg></span>
+            <h3>مواقيت الصلاة</h3>
+            <p>مواقيت دقيقة لـ 25 مدينة مصرية، عدّاد للصلاة القادمة، واتجاه القبلة.</p>
+            <span class="feature-link">اعرف المواقيت <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg></span>
+          </a>
+          <a class="feature card reveal" href="#azkar">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-beads"></use></svg></span>
+            <h3>أذكار وأدعية وسبحة</h3>
+            <p>أذكار الصباح والمساء والنوم، وأدعية اليوم للطعام والسفر والهمّ، وسبحة إلكترونية تحفظ عدّادك.</p>
+            <span class="feature-link">ابدأ الذكر <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg></span>
+          </a>
+        </div>
+
+        <div class="section-head reveal">
+          <div>
+            <span class="overline">مختارة لك</span>
+            <h2>إذاعات نبدأ بها</h2>
+          </div>
+          <a class="text-btn" href="#radio">كل الإذاعات <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg></a>
+        </div>
+        <div class="stations-grid" id="homeFeatured"></div>
+      </div>
+    </section>
+
+    <!-- ================= الإذاعات ================= -->
+    <section class="page" id="radio" data-page="radio" hidden>
+      <div class="container">
+        <div class="page-head reveal">
+          <div>
+            <span class="overline">على الهواء</span>
+            <h1>إذاعات القرآن الكريم</h1>
+            <p>إذاعة القرآن الكريم من القاهرة، قرّاء مصر والوطن العربي، روايات القرآن، وإذاعات إسلامية متنوعة — كلها بضغطة واحدة.</p>
+          </div>
+          <div class="radio-count"><strong id="radioCount">0</strong><span>إذاعة متاحة</span></div>
+        </div>
+
+        <div class="toolbar card reveal">
+          <div class="tabs" id="radioTabs" role="tablist" aria-label="تصنيفات الإذاعات"></div>
+          <label class="search-box">
+            <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
+            <input type="search" id="radioSearch" placeholder="ابحث باسم القارئ أو الإذاعة…" aria-label="بحث في الإذاعات" />
+          </label>
+        </div>
+
+        <h2 class="sr-only">قائمة الإذاعات</h2>
+        <div class="grid-note" id="radioNote"></div>
+        <div class="stations-grid" id="stationsGrid"></div>
+        <div class="empty-state" id="radioEmpty" hidden>
+          <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
+          <h3>لا توجد نتائج</h3>
+          <p>جرّب اسمًا آخر أو اختر تصنيفًا مختلفًا.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= المصحف ================= -->
+    <section class="page" id="quran" data-page="quran" hidden>
+      <div class="container">
+        <div class="page-head reveal">
+          <div>
+            <span class="overline">المصحف الشريف</span>
+            <h1>اقرأ واستمع للقرآن</h1>
+            <p>نص المصحف كاملًا بالرسم العثماني، مع إمكانية الاستماع لأي سورة بصوت نخبة من القرّاء.</p>
+          </div>
+          <div class="mushaf-tools">
+            <label class="select-box">
+              <span>القارئ</span>
+              <select id="reciterSelect" aria-label="اختيار القارئ"></select>
+            </label>
+            <div class="font-tools" role="group" aria-label="حجم الخط">
+              <button class="icon-btn" id="fontMinus" type="button">أ−<span class="sr-only">تصغير الخط</span></button>
+              <button class="icon-btn" id="fontPlus" type="button">أ+<span class="sr-only">تكبير الخط</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mushaf-layout">
+          <aside class="surah-panel card reveal" aria-label="فهرس السور">
+            <label class="search-box small">
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
+              <input type="search" id="surahSearch" placeholder="ابحث عن سورة…" aria-label="بحث في السور" />
+            </label>
+            <div class="surah-list" id="surahList"></div>
+            <p class="panel-hint" id="surahEmpty" hidden>لا توجد سورة بهذا الاسم.</p>
+          </aside>
+
+          <article class="mushaf card reveal" id="mushafView">
+            <div class="mushaf-head">
+              <div>
+                <h2 id="mushafTitle">الفاتحة</h2>
+                <p id="mushafMeta">مكية • 7 آيات</p>
+              </div>
+              <div class="mushaf-nav">
+                <button class="icon-btn flip" id="prevSurah" type="button" aria-label="السورة السابقة">
+                  <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
+                </button>
+                <button class="icon-btn" id="nextSurah" type="button" aria-label="السورة التالية">
+                  <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="surah-audio" id="surahAudioBar">
+              <button class="audio-play" id="surahAudioPlay" type="button" aria-label="تشغيل السورة">
+                <svg aria-hidden="true" focusable="false" class="icon play-i"><use href="#i-play"></use></svg>
+                <svg aria-hidden="true" focusable="false" class="icon pause-i"><use href="#i-pause"></use></svg>
+              </button>
+              <div class="audio-track">
+                <div class="audio-line"><input type="range" id="surahSeek" min="0" max="1000" value="0" aria-label="موضع تشغيل السورة" /></div>
+                <div class="audio-meta"><span id="surahAudioName">اختر قارئًا ثم اضغط تشغيل</span><span id="surahTime">00:00</span></div>
+              </div>
+              <button class="icon-btn" id="copySurah" type="button" aria-label="نسخ نص السورة" title="نسخ نص السورة">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-copy"></use></svg>
+              </button>
+              <audio id="surahAudio" preload="none"></audio>
+            </div>
+
+            <div class="mushaf-body">
+              <div class="bismillah" id="bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+              <div class="verses" id="verses"></div>
+            </div>
+
+            <div class="mushaf-foot">
+              <button class="btn btn-ghost" id="prevSurahBtn" type="button">
+                <svg aria-hidden="true" focusable="false" class="icon flip"><use href="#i-arrow"></use></svg>
+                السورة السابقة
+              </button>
+              <span id="surahPosition">1 / 114</span>
+              <button class="btn btn-ghost" id="nextSurahBtn" type="button">
+                السورة التالية
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
+              </button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= الصلاة ================= -->
+    <section class="page" id="prayer" data-page="prayer" hidden>
+      <div class="container">
+        <div class="page-head reveal">
+          <div>
+            <span class="overline">أوقات الصلاة</span>
+            <h1>مواقيت الصلاة والقبلة</h1>
+            <p>مواقيت دقيقة حسب مدينتك بطريقة الهيئة المصرية العامة للمساحة، مع عدّاد للصلاة القادمة واتجاه القبلة.</p>
+          </div>
+          <div class="city-tools">
+            <label class="select-box">
+              <span>المدينة</span>
+              <select id="citySelect" aria-label="اختيار المدينة"></select>
+            </label>
+            <button class="btn btn-ghost" id="geoBtn" type="button">
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-location"></use></svg>
+              موقعي الحالي
+            </button>
+          </div>
+        </div>
+
+        <div class="prayer-grid">
+          <div class="prayer-main card reveal">
+            <div class="prayer-top">
+              <div>
+                <span class="overline" id="prayerCityLabel">القاهرة، مصر</span>
+                <h2 id="prayerHijri">—</h2>
+                <p id="prayerGregorian">—</p>
+              </div>
+              <button class="icon-btn" id="prayerRefresh" type="button" aria-label="تحديث المواقيت" title="تحديث">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-refresh"></use></svg>
+              </button>
+            </div>
+
+            <div class="prayer-next">
+              <div>
+                <span>الصلاة القادمة</span>
+                <strong id="prayerNextName">—</strong>
+              </div>
+              <div class="prayer-next-time" id="prayerNextTime">—</div>
+              <div class="prayer-countdown" id="prayerCountdown">--:--:--</div>
+            </div>
+
+            <div class="times-grid" id="timesGrid">
+              <div class="time-cell" data-time="Fajr"><span>الفجر</span><strong>—</strong></div>
+              <div class="time-cell" data-time="Sunrise"><span>الشروق</span><strong>—</strong></div>
+              <div class="time-cell" data-time="Dhuhr"><span>الظهر</span><strong>—</strong></div>
+              <div class="time-cell" data-time="Asr"><span>العصر</span><strong>—</strong></div>
+              <div class="time-cell" data-time="Maghrib"><span>المغرب</span><strong>—</strong></div>
+              <div class="time-cell" data-time="Isha"><span>العشاء</span><strong>—</strong></div>
+            </div>
+
+            <p class="source-note">المصدر: Aladhan API — طريقة حساب الهيئة المصرية العامة للمساحة. المواقيت تقريبية ويُفضل مطابقتها مع أذان مسجدك.</p>
+          </div>
+
+          <aside class="qibla-card card reveal">
+            <div class="qibla-head">
+              <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-compass"></use></svg></span>
+              <div>
+                <h3>اتجاه القبلة</h3>
+                <p id="qiblaCity">القاهرة</p>
+              </div>
+            </div>
+            <div class="compass">
+              <div class="compass-face">
+                <span class="tick tick-n">شمال</span>
+                <span class="tick tick-e">شرق</span>
+                <span class="tick tick-s">جنوب</span>
+                <span class="tick tick-w">غرب</span>
+                <div class="needle" id="qiblaNeedle">
+                  <span class="needle-arrow"></span>
+                  <span class="kaaba" aria-hidden="true"></span>
+                </div>
+                <span class="compass-center"></span>
+              </div>
+            </div>
+            <div class="qibla-info">
+              <div><span>زاوية القبلة</span><strong id="qiblaDegrees">—</strong></div>
+              <div><span>المسافة إلى الكعبة</span><strong id="qiblaDistance">—</strong></div>
+            </div>
+            <button class="btn btn-ghost full" id="compassBtn" type="button">
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-compass"></use></svg>
+              تشغيل البوصلة الحية
+            </button>
+            <p class="source-note">وجّه أعلى الهاتف نحو الشمال، ثم اتبع السهم الذهبي. البوصلة الحية تحتاج إذن الحساسات وقد لا تعمل على جميع الأجهزة.</p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= الأذكار ================= -->
+    <section class="page" id="azkar" data-page="azkar" hidden>
+      <div class="container">
+        <div class="page-head reveal">
+          <div>
+            <span class="overline">حصن المسلم</span>
+            <h1>الأذكار والأدعية اليومية</h1>
+            <p>أذكار الصباح والمساء والنوم وبعد الصلاة، وأدعية اليوم للطعام والسفر والمنزل والهم والكرب، مع عدّاد لكل ذكر وفضل مختصر.</p>
+          </div>
+          <div class="azkar-progress" id="azkarProgress"></div>
+        </div>
+
+        <h2 class="sr-only">قائمة الأذكار والأدعية</h2>
+        <div class="tabs azkar-tabs reveal" id="azkarTabs" role="tablist" aria-label="أقسام الأذكار والأدعية"></div>
+        <div class="azkar-grid" id="azkarList"></div>
+      </div>
+    </section>
+
+    <!-- ================= السبحة ================= -->
+    <section class="page" id="tasbih" data-page="tasbih" hidden>
+      <div class="container">
+        <div class="page-head reveal">
+          <div>
+            <span class="overline">ذكر وطمأنينة</span>
+            <h1>السبحة الإلكترونية</h1>
+            <p>اختر الذكر والعدد، واضغط على الدائرة للعد. يتم حفظ عدّادك تلقائيًا على جهازك.</p>
+          </div>
+        </div>
+
+        <h2 class="sr-only">ضبط السبحة والعدّ</h2>
+        <div class="tasbih-wrap">
+          <div class="tasbih-settings card reveal">
+            <label class="select-box">
+              <span>الذكر</span>
+              <select id="tasbihSelect" aria-label="اختيار الذكر"></select>
+            </label>
+            <label class="select-box">
+              <span>العدد المستهدف</span>
+              <select id="tasbihTarget" aria-label="العدد المستهدف">
+                <option value="33">33</option>
+                <option value="99">99</option>
+                <option value="100">100</option>
+              </select>
+            </label>
+            <button class="btn btn-ghost full" id="tasbihReset" type="button">
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-refresh"></use></svg>
+              تصفير العدّاد
+            </button>
+            <p class="source-note">العدّاد محفوظ على جهازك، ويستمر حتى لو أغلقت الموقع.</p>
+          </div>
+
+          <div class="tasbih-stage card reveal">
+            <div class="tasbih-ring" id="tasbihRing">
+              <span class="tasbih-glow"></span>
+              <button class="tasbih-tap" id="tasbihTap" type="button" aria-label="اضغط للتسبيح">
+                <span class="tasbih-zikr" id="tasbihZikr">سُبْحَانَ اللَّهِ</span>
+                <span class="tasbih-count" id="tasbihCount">0</span>
+                <span class="tasbih-target" id="tasbihTargetLabel">من 33</span>
+              </button>
+            </div>
+            <p class="tasbih-hint" id="tasbihHint">اضغط على الدائرة أو المسافة للعد</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="#home" aria-label="نور القرآن">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 48 48">
+              <path d="M24 2.5 30 8l8.2-.8-.8 8.2 5.5 6-5.5 6 .8 8.2-8.2-.8-6 5.5-6-5.5-8.2.8.8-8.2-5.5-6 5.5-6-.8-8.2L18 8l6-5.5Z" fill="none" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M29.5 16.8a8.2 8.2 0 1 0 0 14.4 9.5 9.5 0 1 1 0-14.4Z" fill="currentColor"/>
+            </svg>
+          </span>
+          <span class="brand-text"><strong>نور</strong><span>القرآن</span></span>
+        </a>
+        <p>منصة عربية بسيطة للاستماع للقرآن الكريم وقراءته، ومتابعة الصلاة والأذكار، بدون تسجيل أو إعلانات.</p>
+      </div>
+      <div class="footer-links">
+        <h3>أقسام الموقع</h3>
+        <a href="#radio">الإذاعات</a>
+        <a href="#quran">المصحف</a>
+        <a href="#prayer">مواقيت الصلاة</a>
+        <a href="#azkar">الأذكار</a>
+        <a href="#tasbih">السبحة</a>
+      </div>
+      <div class="footer-links">
+        <h3>مصادر البيانات</h3>
+        <a href="https://mp3quran.net" target="_blank" rel="noopener">MP3Quran — التلاوات والقرّاء</a>
+        <a href="https://aladhan.com" target="_blank" rel="noopener">Aladhan — مواقيت الصلاة</a>
+        <a href="https://quran.com" target="_blank" rel="noopener">نص المصحف — الرسم العثماني</a>
+        <p class="footer-note">جميع البثوث ملك لأصحابها، والموقع يجمعها في مكان واحد للاستماع فقط.</p>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© <span id="year">2026</span> نور القرآن — صُنع بحب لخدمة كتاب الله.</span>
+      <a href="#home">العودة للأعلى ↑</a>
+    </div>
+  </footer>
+
+  <div class="player-bar" id="playerBar" role="region" aria-label="مشغل الإذاعة" hidden>
+    <div class="container player-inner">
+      <button class="player-play" id="playerPlay" type="button" aria-label="تشغيل/إيقاف">
+        <svg aria-hidden="true" focusable="false" class="icon play-i"><use href="#i-play"></use></svg>
+        <svg aria-hidden="true" focusable="false" class="icon pause-i"><use href="#i-pause"></use></svg>
+        <span class="spinner" aria-hidden="true"></span>
+      </button>
+      <div class="player-info" aria-live="polite">
+        <span class="player-live"><span class="dot"></span> على الهواء</span>
+        <strong id="playerName">اختر إذاعة</strong>
+        <span id="playerSub">—</span>
+      </div>
+      <div class="player-eq" id="playerEq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="player-actions">
+        <button class="icon-btn" id="playerPrev" type="button" aria-label="الإذاعة السابقة"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-prev"></use></svg></button>
+        <button class="icon-btn" id="playerNext" type="button" aria-label="الإذاعة التالية"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-next"></use></svg></button>
+        <button class="icon-btn fav-btn" id="playerFav" type="button" aria-label="إضافة للمفضلة" aria-pressed="false">
+          <svg aria-hidden="true" focusable="false" class="icon heart-outline"><use href="#i-heart"></use></svg>
+          <svg aria-hidden="true" focusable="false" class="icon heart-fill"><use href="#i-heart-fill"></use></svg>
+        </button>
+        <div class="volume-box">
+          <button class="icon-btn" id="muteBtn" type="button" aria-label="كتم الصوت"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-volume"></use></svg></button>
+          <input type="range" id="volume" min="0" max="1" step="0.01" value="0.9" aria-label="مستوى الصوت" />
+        </div>
+        <div class="sleep-box">
+          <button class="icon-btn" id="sleepBtn" type="button" aria-label="مؤقت النوم" aria-expanded="false"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-timer"></use></svg></button>
+          <div class="popover" id="sleepMenu" hidden>
+            <span>إيقاف البث بعد</span>
+            <button type="button" data-min="15">15 دقيقة</button>
+            <button type="button" data-min="30">30 دقيقة</button>
+            <button type="button" data-min="60">60 دقيقة</button>
+            <button type="button" data-min="90">90 دقيقة</button>
+            <button type="button" data-min="0" class="cancel">إلغاء المؤقت</button>
+          </div>
+        </div>
+        <button class="icon-btn" id="playerClose" type="button" aria-label="إغلاق المشغل"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-close"></use></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- ملفات البيانات: تُحمَّل قبل منطق التطبيق -->
+  <script src="js/data/stations.js" defer></script>
+  <script src="js/data/surahs.js" defer></script>
+  <script src="js/data/reciters.js" defer></script>
+  <script src="js/data/ayahs.js" defer></script>
+  <script src="js/data/azkar.js" defer></script>
+  <script src="js/data/duas.js" defer></script>
+  <!-- منطق التطبيق -->
+  <script src="js/app.js" defer></script>
+</body>
+</html>
