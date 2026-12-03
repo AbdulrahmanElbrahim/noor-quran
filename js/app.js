@@ -83,6 +83,12 @@
 
   /* ------------------------- الحالة ------------------------- */
 
+  const savedGeo = Store.get('geo', null);
+  const savedEvery = Number(Store.get('salawatEvery', 30));
+  const quranFontFamily = ['amiri', 'noto', 'scheherazade'].indexOf(Store.get('quranFontFamily', 'amiri')) > -1
+    ? Store.get('quranFontFamily', 'amiri')
+    : 'amiri';
+
   const state = {
     page: 'home',
     stationFilter: 'الكل',
@@ -96,9 +102,16 @@
     reciter: 0,
     quranFont: clamp(Store.get('quranFont', 28) || 28, 20, 44),
     quranPromise: null,
+    quranMode: Store.get('quranMode', 'pages') === 'scroll' ? 'scroll' : 'pages',
+    quranPage: 1,
+    quranPageSurah: 0,
+    quranFontFamily: quranFontFamily,
+    quranPageIndex: null,
     surahQuery: '',
     cityIndex: 0,
-    geo: null,
+    geo: savedGeo && isFinite(savedGeo.lat) && isFinite(savedGeo.lng)
+      ? { lat: Number(savedGeo.lat), lng: Number(savedGeo.lng) }
+      : null,
     times: null,
     prayerKey: '',
     prayerFetchedAt: 0,
@@ -113,7 +126,13 @@
     compassHandler: null,
     azkarCat: (AZKAR[0] && AZKAR[0].id) || '',
     azkarCounts: {},
-    tasbih: { i: 0, target: 33, count: 0 }
+    tasbih: { i: 0, target: 33, count: 0 },
+    sound: {
+      adhan: Store.get('adhanOn', false) === true,
+      salawat: Store.get('salawatOn', false) === true,
+      every: [15, 30, 60].indexOf(savedEvery) > -1 ? savedEvery : 30,
+      lastSalawat: 0
+    }
   };
 
   const favorites = new Set(Store.get('favs', []) || []);
@@ -809,7 +828,7 @@
     if (prevBtn) prevBtn.disabled = n <= 1;
     if (nextBtn) nextBtn.disabled = n >= SURAH_META.length;
     const bismillah = $('#bismillah');
-    if (bismillah) bismillah.hidden = n === 1 || n === 9;
+    if (bismillah) bismillah.hidden = state.quranMode === 'pages' || n === 1 || n === 9;
     syncSurahAudioName();
     $$('#surahList .surah-item').forEach((item) => {
       item.classList.toggle('active', Number(item.dataset.n) === n);
@@ -856,6 +875,147 @@
     if (empty) empty.hidden = items.length > 0;
   }
 
+  const QURAN_TOTAL_PAGES = 604;
+  const QURAN_FONTS = {
+    amiri: "'Amiri Quran', 'Traditional Arabic', serif",
+    noto: "'Noto Naskh Arabic', 'Amiri Quran', 'Traditional Arabic', serif",
+    scheherazade: "'Scheherazade New', 'Amiri Quran', 'Traditional Arabic', serif"
+  };
+
+  function buildPageIndex() {
+    if (state.quranPageIndex || !window.QURAN_TEXT || !window.QURAN_PAGES) return;
+    const index = [];
+    for (let p = 0; p <= QURAN_TOTAL_PAGES; p++) index.push([]);
+    let k = 0;
+    for (let s = 0; s < window.QURAN_TEXT.length && k < window.QURAN_PAGES.length; s++) {
+      const ayahs = window.QURAN_TEXT[s];
+      for (let i = 0; i < ayahs.length && k < window.QURAN_PAGES.length; i++) {
+        const p = window.QURAN_PAGES[k++];
+        if (p >= 1 && p <= QURAN_TOTAL_PAGES) index[p].push([s, i]);
+      }
+    }
+    state.quranPageIndex = index;
+  }
+
+  function pageOfSurah(n) {
+    if (!window.QURAN_TEXT || !window.QURAN_PAGES) return 1;
+    let offset = 0;
+    for (let s = 0; s < n - 1 && s < window.QURAN_TEXT.length; s++) offset += window.QURAN_TEXT[s].length;
+    return window.QURAN_PAGES[offset] || 1;
+  }
+
+  function syncSurahFromPage(entries) {
+    if (!entries.length) return;
+    const counts = {};
+    let bestS = entries[0][0];
+    let best = 0;
+    entries.forEach(([s]) => {
+      counts[s] = (counts[s] || 0) + 1;
+      if (counts[s] > best) {
+        best = counts[s];
+        bestS = s;
+      }
+    });
+    const n = bestS + 1;
+    if (n === state.surah) return;
+    state.surah = n;
+    Store.set('lastSurah', n);
+    syncSurahHeader(n);
+    prepareSurahAudio(n);
+    renderSurahList();
+  }
+
+  function renderQuranPage(page, opts) {
+    const box = $('#verses');
+    if (!box) return;
+    buildPageIndex();
+    if (!state.quranPageIndex) return;
+    const p = clamp(Math.round(page) || 1, 1, QURAN_TOTAL_PAGES);
+    state.quranPage = p;
+    const entries = state.quranPageIndex[p] || [];
+    let html = '';
+    let current = -1;
+    entries.forEach(([s, i]) => {
+      if (s !== current) {
+        const meta = SURAH_META[s] || { name: '', type: '', count: 0 };
+        html +=
+          '<div class="page-surah-head"><strong>سورة ' + esc(meta.name) + '</strong><small>' +
+          esc(meta.type) + ' • ' + arNum(meta.count) + ' آية</small></div>';
+        if (s !== 0 && s !== 8) html += '<div class="page-basmala">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>';
+        current = s;
+      }
+      html +=
+        '<span class="verse" data-s="' + (s + 1) + '" data-a="' + (i + 1) + '">' +
+        window.QURAN_TEXT[s][i] + ' <span class="ayah-num">' + arNum(i + 1) + '</span></span> ';
+    });
+    box.classList.add('is-pages');
+    box.innerHTML = html || '<p class="panel-hint">لا توجد آيات في هذه الصفحة.</p>';
+    const bismillah = $('#bismillah');
+    if (bismillah) bismillah.hidden = true;
+    const bar = $('#pageBar');
+    if (bar) bar.hidden = false;
+    const label = $('#pageLabel');
+    if (label) label.textContent = 'صفحة ' + arNum(p) + ' من ' + arNum(QURAN_TOTAL_PAGES);
+    const prev = $('#prevPage');
+    const next = $('#nextPage');
+    if (prev) prev.disabled = p <= 1;
+    if (next) next.disabled = p >= QURAN_TOTAL_PAGES;
+    if (!opts || !opts.keepSurah) syncSurahFromPage(entries);
+    state.quranPageSurah = state.surah;
+  }
+
+  function gotoPage(page) {
+    if (!window.QURAN_PAGES) {
+      toast('وضع الصفحات غير متاح — أعد تحميل الصفحة');
+      return;
+    }
+    if (!window.QURAN_TEXT) {
+      ensureQuran().then(() => gotoPage(page)).catch(() => {});
+      return;
+    }
+    renderQuranPage(page);
+    const view = $('#mushafView');
+    if (view) view.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function setQuranMode(mode) {
+    const wantsPages = mode === 'pages';
+    if (wantsPages && !window.QURAN_PAGES) {
+      toast('وضع الصفحات غير متاح — أعد تحميل الصفحة');
+      return;
+    }
+    state.quranMode = wantsPages ? 'pages' : 'scroll';
+    Store.set('quranMode', state.quranMode);
+    const pages = state.quranMode === 'pages';
+    const pagesBtn = $('#modePages');
+    const scrollBtn = $('#modeScroll');
+    if (pagesBtn) pagesBtn.setAttribute('aria-pressed', pages ? 'true' : 'false');
+    if (scrollBtn) scrollBtn.setAttribute('aria-pressed', pages ? 'false' : 'true');
+    const bar = $('#pageBar');
+    if (bar) bar.hidden = !pages;
+    const box = $('#verses');
+    if (box) box.classList.toggle('is-pages', pages);
+    if (!window.QURAN_TEXT) {
+      ensureQuran().then(renderVerses).catch(() => {});
+      return;
+    }
+    if (pages) {
+      state.quranPage = pageOfSurah(state.surah);
+      renderQuranPage(state.quranPage, { keepSurah: true });
+    } else {
+      renderVerses();
+    }
+  }
+
+  function setQuranFontFamily(key) {
+    if (!QURAN_FONTS[key]) key = 'amiri';
+    state.quranFontFamily = key;
+    Store.set('quranFontFamily', key);
+    document.documentElement.style.setProperty('--font-quran', QURAN_FONTS[key]);
+    const select = $('#quranFontSelect');
+    if (select) select.value = key;
+  }
+
   function renderVerses() {
     const box = $('#verses');
     if (!box) return;
@@ -863,6 +1023,14 @@
       box.innerHTML = '<p class="panel-hint">جارٍ تحميل نص المصحف…</p>';
       return;
     }
+    if (state.quranMode === 'pages' && window.QURAN_PAGES) {
+      if (state.quranPageSurah !== state.surah) state.quranPage = pageOfSurah(state.surah);
+      renderQuranPage(state.quranPage, { keepSurah: true });
+      return;
+    }
+    const bar = $('#pageBar');
+    if (bar) bar.hidden = true;
+    box.classList.remove('is-pages');
     const surah = window.QURAN_TEXT[state.surah - 1];
     if (!surah) return;
     box.innerHTML = surah
@@ -905,6 +1073,8 @@
 
     state.surah = n;
     Store.set('lastSurah', n);
+    if (state.quranMode === 'pages') state.quranPage = pageOfSurah(n);
+    state.quranPageSurah = n;
     syncSurahHeader(n);
     prepareSurahAudio(n);
 
@@ -985,6 +1155,25 @@
     syncSurahHeader(state.surah);
     prepareSurahAudio(state.surah);
     setQuranFont(state.quranFont);
+    setQuranFontFamily(state.quranFontFamily);
+    if (!window.QURAN_PAGES && state.quranMode === 'pages') state.quranMode = 'scroll';
+    const pagesBtn = $('#modePages');
+    const scrollBtn = $('#modeScroll');
+    if (pagesBtn) pagesBtn.setAttribute('aria-pressed', state.quranMode === 'pages' ? 'true' : 'false');
+    if (scrollBtn) scrollBtn.setAttribute('aria-pressed', state.quranMode === 'scroll' ? 'true' : 'false');
+    const pageBar = $('#pageBar');
+    if (pageBar) pageBar.hidden = state.quranMode !== 'pages';
+
+    const fontFamily = $('#quranFontSelect');
+    if (fontFamily) {
+      fontFamily.addEventListener('change', () => setQuranFontFamily(fontFamily.value));
+    }
+    if (pagesBtn) pagesBtn.addEventListener('click', () => setQuranMode('pages'));
+    if (scrollBtn) scrollBtn.addEventListener('click', () => setQuranMode('scroll'));
+    const prevPage = $('#prevPage');
+    const nextPage = $('#nextPage');
+    if (prevPage) prevPage.addEventListener('click', () => gotoPage(state.quranPage - 1));
+    if (nextPage) nextPage.addEventListener('click', () => gotoPage(state.quranPage + 1));
 
     const list = $('#surahList');
     if (list) {
@@ -1084,6 +1273,12 @@
     ['Isha', 'العشاء']
   ];
 
+  function prayerName(key) {
+    if (key === 'Dhuhr' && new Date().getDay() === 5) return 'الجمعة';
+    const row = PRAYER_ORDER.find((p) => p[0] === key);
+    return row ? row[1] : '';
+  }
+
   function fmtTime(hhmm) {
     if (!hhmm) return '—';
     const parts = String(hhmm).split(':');
@@ -1122,6 +1317,7 @@
     select.value = String(state.cityIndex);
     select.addEventListener('change', () => {
       state.geo = null;
+      Store.set('geo', null);
       state.cityIndex = Number(select.value);
       Store.set('city', state.cityIndex);
       const c = currentCity();
@@ -1232,7 +1428,9 @@
     $$('#timesGrid .time-cell').forEach((cell) => {
       const key = cell.dataset.time;
       const strong = cell.querySelector('strong');
+      const span = cell.querySelector('span');
       if (strong) strong.textContent = state.times[key] ? fmtTime(state.times[key]) : '—';
+      if (span && PRAYER_ORDER.some((p) => p[0] === key)) span.textContent = prayerName(key);
     });
   }
 
@@ -1263,7 +1461,7 @@
     let found = null;
     for (let i = 0; i < PRAYER_ORDER.length; i++) {
       const key = PRAYER_ORDER[i][0];
-      const name = PRAYER_ORDER[i][1];
+      const name = prayerName(key);
       const t = state.times[key];
       if (!t) continue;
       const d = prayerDateObj(t);
@@ -1423,6 +1621,11 @@
 
   function initPrayer() {
     populateCities();
+    if (state.geo) {
+      updateQibla(state.geo.lat, state.geo.lng, 'موقعك الحالي');
+      const saved = $('#prayerCityLabel');
+      if (saved) saved.textContent = 'موقعك الحالي';
+    }
     renderHijri();
     const refresh = $('#prayerRefresh');
     if (refresh) {
@@ -1443,6 +1646,7 @@
           (pos) => {
             geo.disabled = false;
             state.geo = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            Store.set('geo', state.geo);
             updateQibla(state.geo.lat, state.geo.lng, 'موقعك الحالي');
             fetchPrayer(true);
             toast('تم تحديد موقعك — يتم جلب المواقيت');
@@ -1457,6 +1661,197 @@
     }
     initCompass();
     ensurePrayer(false);
+  }
+
+  /* ------------------------- التنبيهات الصوتية ------------------------- */
+
+  let soundTimer = null;
+  let primeTimer = null;
+
+  function syncSoundUI() {
+    const adhanToggle = $('#adhanToggle');
+    if (adhanToggle) adhanToggle.setAttribute('aria-checked', state.sound.adhan ? 'true' : 'false');
+    const salawatToggle = $('#salawatToggle');
+    if (salawatToggle) salawatToggle.setAttribute('aria-checked', state.sound.salawat ? 'true' : 'false');
+    const every = $('#salawatEvery');
+    if (every) every.value = String(state.sound.every);
+  }
+
+  function primeAdhanAudio() {
+    const audio = $('#adhanAudio');
+    if (!audio) return;
+    try {
+      audio.muted = true;
+      const p = audio.play();
+      if (p && p.catch) p.catch(() => {});
+      clearTimeout(primeTimer);
+      primeTimer = setTimeout(() => {
+        try {
+          audio.pause();
+          audio.currentTime = 0;
+        } catch (e) {}
+        audio.muted = false;
+      }, 400);
+    } catch (e) {
+      audio.muted = false;
+    }
+  }
+
+  function speakSalawat() {
+    if (!('speechSynthesis' in window)) {
+      toast('متصفحك لا يدعم التذكير الصوتي');
+      return false;
+    }
+    try {
+      const utter = new SpeechSynthesisUtterance('اللهم صل على محمد وعلى آل محمد');
+      utter.lang = 'ar-SA';
+      utter.rate = 0.9;
+      const voices = window.speechSynthesis.getVoices();
+      const voice = voices.find((v) => /^ar/i.test(v.lang));
+      if (voice) utter.voice = voice;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utter);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function playAdhan(name) {
+    const audio = $('#adhanAudio');
+    if (!audio) return;
+    clearTimeout(primeTimer);
+    if (surahAudio && !surahAudio.paused) surahAudio.pause();
+    if (radio && !radio.paused) radio.pause();
+    try {
+      audio.muted = false;
+      audio.volume = 1;
+      audio.currentTime = 0;
+      const p = audio.play();
+      if (p && p.catch) {
+        p.catch(() => toast('اضغط أي زر في الصفحة مرة واحدة لتفعيل الصوت', 5000));
+      }
+    } catch (e) {}
+    toast('حان الآن وقت صلاة ' + (name || '') + ' — تقبل الله', 7000);
+  }
+
+  function checkAdhan() {
+    if (!state.sound.adhan || !state.times || state.prayerDate !== todayDMY()) return;
+    const audio = $('#adhanAudio');
+    if (audio && !audio.paused && !audio.muted) return;
+    const now = Date.now();
+    for (let i = 0; i < PRAYER_ORDER.length; i++) {
+      const key = PRAYER_ORDER[i][0];
+      const t = state.times[key];
+      if (!t) continue;
+      const diff = now - prayerDateObj(t).getTime();
+      if (diff < 0 || diff > 90 * 1000) continue;
+      const stamp = todayKey() + ':' + key;
+      if (Store.get('adhanLast', '') === stamp) continue;
+      Store.set('adhanLast', stamp);
+      playAdhan(prayerName(key));
+      return;
+    }
+  }
+
+  function checkSalawat() {
+    if (!state.sound.salawat) return;
+    if (document.visibilityState === 'hidden') return;
+    const audio = $('#adhanAudio');
+    if (audio && !audio.paused && !audio.muted) return;
+    if (surahAudio && !surahAudio.paused) return;
+    if (radio && !radio.paused) return;
+    const now = Date.now();
+    if (!state.sound.lastSalawat) {
+      state.sound.lastSalawat = now;
+      return;
+    }
+    if (now - state.sound.lastSalawat < state.sound.every * 60000) return;
+    state.sound.lastSalawat = now;
+    speakSalawat();
+  }
+
+  function setAdhan(on) {
+    state.sound.adhan = !!on;
+    Store.set('adhanOn', state.sound.adhan);
+    if (state.sound.adhan) {
+      primeAdhanAudio();
+      toast('تم تفعيل الأذان عند دخول وقت الصلاة');
+    } else {
+      const audio = $('#adhanAudio');
+      if (audio) {
+        try {
+          audio.pause();
+          audio.currentTime = 0;
+        } catch (e) {}
+      }
+    }
+    syncSoundUI();
+  }
+
+  function setSalawat(on) {
+    state.sound.salawat = !!on;
+    Store.set('salawatOn', state.sound.salawat);
+    state.sound.lastSalawat = Date.now();
+    if (state.sound.salawat) {
+      if (speakSalawat()) toast('تم تفعيل التذكير بالصلاة على النبي');
+    } else if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    syncSoundUI();
+  }
+
+  function initSound() {
+    syncSoundUI();
+    const adhanToggle = $('#adhanToggle');
+    if (adhanToggle) {
+      adhanToggle.addEventListener('click', () => setAdhan(adhanToggle.getAttribute('aria-checked') !== 'true'));
+    }
+    const salawatToggle = $('#salawatToggle');
+    if (salawatToggle) {
+      salawatToggle.addEventListener('click', () => setSalawat(salawatToggle.getAttribute('aria-checked') !== 'true'));
+    }
+    const every = $('#salawatEvery');
+    if (every) {
+      every.addEventListener('change', () => {
+        const value = [15, 30, 60].indexOf(Number(every.value)) > -1 ? Number(every.value) : 30;
+        state.sound.every = value;
+        state.sound.lastSalawat = Date.now();
+        Store.set('salawatEvery', value);
+      });
+    }
+    const test = $('#soundTest');
+    if (test) {
+      test.addEventListener('click', () => {
+        const audio = $('#adhanAudio');
+        if (!audio) return;
+        clearTimeout(primeTimer);
+        if (surahAudio && !surahAudio.paused) surahAudio.pause();
+        if (radio && !radio.paused) radio.pause();
+        try {
+          audio.muted = false;
+          audio.volume = 0.85;
+          audio.currentTime = 0;
+          const p = audio.play();
+          if (p && p.catch) p.catch(() => toast('تعذر تشغيل الصوت — جرّب الضغط مرة أخرى'));
+          setTimeout(() => {
+            try {
+              audio.pause();
+              audio.currentTime = 0;
+            } catch (e) {}
+            audio.volume = 1;
+          }, 6000);
+        } catch (e) {
+          toast('تعذر تشغيل الصوت');
+        }
+      });
+    }
+    if (state.sound.salawat) state.sound.lastSalawat = Date.now();
+    if (soundTimer) clearInterval(soundTimer);
+    soundTimer = setInterval(() => {
+      checkAdhan();
+      checkSalawat();
+    }, 15000);
   }
 
   /* ------------------------- الأذكار ------------------------- */
@@ -1771,6 +2166,7 @@
     initPlayer();
     initQuran();
     initPrayer();
+    initSound();
     initAzkar();
     loadTasbihState();
     renderTasbih();

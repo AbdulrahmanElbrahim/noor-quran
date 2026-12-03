@@ -327,6 +327,18 @@
               <span>القارئ</span>
               <select id="reciterSelect" aria-label="اختيار القارئ"></select>
             </label>
+            <label class="select-box">
+              <span>الخط</span>
+              <select id="quranFontSelect" aria-label="اختيار خط المصحف">
+                <option value="amiri">أميري قرآن</option>
+                <option value="noto">نسخ</option>
+                <option value="scheherazade">شهرزاد</option>
+              </select>
+            </label>
+            <div class="mode-tools" role="group" aria-label="طريقة عرض المصحف">
+              <button class="mode-btn" id="modeScroll" type="button" aria-pressed="false">تمرير</button>
+              <button class="mode-btn" id="modePages" type="button" aria-pressed="true">صفحات</button>
+            </div>
             <div class="font-tools" role="group" aria-label="حجم الخط">
               <button class="icon-btn" id="fontMinus" type="button">أ−<span class="sr-only">تصغير الخط</span></button>
               <button class="icon-btn" id="fontPlus" type="button">أ+<span class="sr-only">تكبير الخط</span></button>
@@ -376,6 +388,15 @@
             </div>
 
             <div class="mushaf-body">
+              <div class="page-bar" id="pageBar" hidden>
+                <button class="page-btn flip" id="prevPage" type="button" aria-label="الصفحة السابقة">
+                  <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
+                </button>
+                <span id="pageLabel" aria-live="polite">صفحة ١ من ٦٠٤</span>
+                <button class="page-btn" id="nextPage" type="button" aria-label="الصفحة التالية">
+                  <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
+                </button>
+              </div>
               <div class="bismillah" id="bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
               <div class="verses" id="verses"></div>
             </div>
@@ -449,6 +470,34 @@
             </div>
 
             <p class="source-note">المصدر: Aladhan API — طريقة حساب الهيئة المصرية العامة للمساحة. المواقيت تقريبية ويُفضل مطابقتها مع أذان مسجدك.</p>
+
+            <div class="sound-settings" role="group" aria-label="التنبيهات الصوتية">
+              <div class="sound-row">
+                <div class="sound-info">
+                  <strong>الأذان عند دخول الوقت</strong>
+                  <small>يعمل والموقع مفتوح فقط</small>
+                </div>
+                <button class="switch" id="adhanToggle" type="button" role="switch" aria-checked="false" aria-label="تشغيل الأذان تلقائيًا"><span></span></button>
+              </div>
+              <div class="sound-row">
+                <div class="sound-info">
+                  <strong>تذكير بالصلاة على النبي</strong>
+                  <small>كل
+                    <select id="salawatEvery" aria-label="مدة التذكير بالصلاة على النبي">
+                      <option value="15">١٥ دقيقة</option>
+                      <option value="30" selected>٣٠ دقيقة</option>
+                      <option value="60">ساعة</option>
+                    </select>
+                  </small>
+                </div>
+                <button class="switch" id="salawatToggle" type="button" role="switch" aria-checked="false" aria-label="تشغيل تذكير الصلاة على النبي"><span></span></button>
+              </div>
+              <div class="sound-foot">
+                <button class="text-btn" id="soundTest" type="button">تجربة الصوت</button>
+                <span>قد يحتاج المتصفح ضغطة واحدة لتفعيل الصوت.</span>
+              </div>
+              <audio id="adhanAudio" src="assets/audio/adhan.mp3" preload="none"></audio>
+            </div>
           </div>
 
           <aside class="qibla-card card reveal">
@@ -638,6 +687,7 @@
   <script src="js/data/ayahs.js" defer></script>
   <script src="js/data/azkar.js" defer></script>
   <script src="js/data/duas.js" defer></script>
+  <script src="js/data/quran-pages.js" defer></script>
   <!-- منطق التطبيق -->
   <script src="js/app.js" defer></script>
 </body>

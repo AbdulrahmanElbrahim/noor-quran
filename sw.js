@@ -1,7 +1,7 @@
 /* عامل الخدمة — يخزّن ملفات الموقع للعمل دون إنترنت.
    البث المباشر ومواقيت الصلاة تحتاج إنترنت دائمًا. */
 
-const CACHE = 'noor-quran-v6';
+const CACHE = 'noor-quran-v7';
 const CORE = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const CORE = [
   './js/data/ayahs.js',
   './js/data/azkar.js',
   './js/data/duas.js',
+  './js/data/quran-pages.js',
   './js/data/quran.js',
   './assets/favicon.svg',
   './assets/pattern.svg',
@@ -22,7 +23,10 @@ const CORE = [
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-512.png',
   './assets/fonts/cairo-arabic.woff2',
-  './assets/fonts/amiri-quran-arabic.woff2'
+  './assets/fonts/amiri-quran-arabic.woff2',
+  './assets/fonts/noto-naskh-arabic.woff2',
+  './assets/fonts/scheherazade-new.woff2',
+  './assets/audio/adhan.mp3'
 ];
 
 self.addEventListener('install', (event) => {
