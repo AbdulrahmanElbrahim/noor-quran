@@ -377,21 +377,25 @@
               <div class="radio-sync-panel">
                 <div class="radio-sync-panel-head">
                   <h4>التفسير</h4>
+                  <span class="radio-sync-trans-tools">
+                    <button class="radio-sync-font-btn" id="radioSyncTafsirMinus" type="button" aria-label="أ− تصغير خط التفسير" title="تصغير خط التفسير">أ−</button>
+                    <button class="radio-sync-font-btn" id="radioSyncTafsirPlus" type="button" aria-label="أ+ تكبير خط التفسير" title="تكبير خط التفسير">أ+</button>
+                  </span>
                   <select id="radioSyncTafsir" aria-label="اختيار كتاب التفسير"></select>
                 </div>
-                <div class="radio-sync-tafsir notranslate" id="radioSyncTafsirBody" translate="no"></div>
+                <div class="radio-sync-tafsir notranslate" id="radioSyncTafsirBody" translate="no" tabindex="0" role="region" aria-label="نص التفسير"></div>
               </div>
               <div class="radio-sync-panel">
                 <div class="radio-sync-panel-head">
                   <h4>الترجمة</h4>
                   <small id="radioSyncTransLabel">—</small>
                   <span class="radio-sync-trans-tools">
-                    <button class="radio-sync-font-btn" id="radioSyncTransMinus" type="button" aria-label="تصغير خط الترجمة" title="تصغير خط الترجمة">أ−</button>
-                    <button class="radio-sync-font-btn" id="radioSyncTransPlus" type="button" aria-label="تكبير خط الترجمة" title="تكبير خط الترجمة">أ+</button>
+                    <button class="radio-sync-font-btn" id="radioSyncTransMinus" type="button" aria-label="أ− تصغير خط الترجمة" title="تصغير خط الترجمة">أ−</button>
+                    <button class="radio-sync-font-btn" id="radioSyncTransPlus" type="button" aria-label="أ+ تكبير خط الترجمة" title="تكبير خط الترجمة">أ+</button>
                   </span>
                   <select id="radioSyncTransLang" aria-label="اختيار لغة الترجمة"></select>
                 </div>
-                <div class="radio-sync-translation notranslate" id="radioSyncTrans" dir="auto" translate="no"></div>
+                <div class="radio-sync-translation notranslate" id="radioSyncTrans" dir="auto" translate="no" tabindex="0" role="region" aria-label="نص الترجمة"></div>
               </div>
             </div>
           </div>

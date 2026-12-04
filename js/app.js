@@ -374,6 +374,7 @@
     followAuto: Store.get('followAuto', true) !== false,
     radioSyncTransLang: Store.get('radioSyncTransLang', ''),
     radioSyncTransSize: Number(Store.get('radioSyncTransSize', 15)) || 15,
+    radioSyncTafsirSize: Number(Store.get('radioSyncTafsirSize', 15)) || 15,
     season: null
   };
 
@@ -2769,6 +2770,14 @@
     if (holder) holder.style.fontSize = v + 'px';
   }
 
+  function setRadioSyncTafsirSize(size) {
+    const v = clamp(Math.round(Number(size) || 15), 13, 24);
+    state.radioSyncTafsirSize = v;
+    Store.set('radioSyncTafsirSize', v);
+    const holder = $('#radioSyncTafsirBody');
+    if (holder) holder.style.fontSize = v + 'px';
+  }
+
   function syncRadioSyncFallbackNote() {
     const noteEl = $('#radioSyncFallback');
     if (!noteEl) return;
@@ -2961,6 +2970,11 @@
     if (transMinus) transMinus.addEventListener('click', () => setRadioSyncTransSize(state.radioSyncTransSize - 1));
     const transPlus = $('#radioSyncTransPlus');
     if (transPlus) transPlus.addEventListener('click', () => setRadioSyncTransSize(state.radioSyncTransSize + 1));
+    setRadioSyncTafsirSize(state.radioSyncTafsirSize);
+    const tafsirMinus = $('#radioSyncTafsirMinus');
+    if (tafsirMinus) tafsirMinus.addEventListener('click', () => setRadioSyncTafsirSize(state.radioSyncTafsirSize - 1));
+    const tafsirPlus = $('#radioSyncTafsirPlus');
+    if (tafsirPlus) tafsirPlus.addEventListener('click', () => setRadioSyncTafsirSize(state.radioSyncTafsirSize + 1));
     const playBtn = $('#radioSyncPlay');
     if (playBtn) playBtn.addEventListener('click', radioSyncTogglePlay);
     const prev = $('#radioSyncPrev');
