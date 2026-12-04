@@ -4486,9 +4486,7 @@
     const gotoBtn = $('#tafsirGotoPage');
     if (gotoBtn) gotoBtn.addEventListener('click', gotoAyahPage);
     const shareAyahBtn = $('#tafsirShareAyah');
-    if (shareAyahBtn) shareAyahBtn.addEventListener('click', shareAyahText);
-    const imageBtn = $('#tafsirImageBtn');
-    if (imageBtn) imageBtn.addEventListener('click', openAyahImageDialog);
+    if (shareAyahBtn) shareAyahBtn.addEventListener('click', openAyahImageDialog);
     const body = $('#tafsirBody');
     if (body) {
       body.addEventListener('click', (e) => {
@@ -4739,6 +4737,7 @@
     if (fontOut) fontOut.textContent = arNum(state.ayahImg.font);
     const tafsirChk = $('#ayahImgTafsir');
     if (tafsirChk) tafsirChk.checked = state.ayahImg.tafsir;
+    setAyahShareLinks();
     if (!dialog.open) {
       if (typeof dialog.showModal === 'function') dialog.showModal();
       else dialog.setAttribute('open', '');
@@ -4799,6 +4798,30 @@
     if (download) download.addEventListener('click', downloadAyahImage);
     const share = $('#ayahImgShare');
     if (share) share.addEventListener('click', shareAyahImage);
+    const copy = $('#ayahCopyText');
+    if (copy) {
+      copy.addEventListener('click', () => {
+        const text = ayahShareText();
+        if (text) copyAyahText(text);
+      });
+    }
+  }
+
+  const NOOR_SITE_URL = 'https://abdulrahmanelbrahim.github.io/noor-quran/';
+
+  function setAyahShareLinks() {
+    const text = ayahShareText();
+    if (!text) return;
+    const encText = encodeURIComponent(text);
+    const encUrl = encodeURIComponent(NOOR_SITE_URL);
+    const wa = $('#shareWa');
+    if (wa) wa.href = 'https://wa.me/?text=' + encText;
+    const tg = $('#shareTg');
+    if (tg) tg.href = 'https://t.me/share/url?url=' + encUrl + '&text=' + encText;
+    const x = $('#shareX');
+    if (x) x.href = 'https://twitter.com/intent/tweet?text=' + encText;
+    const fb = $('#shareFb');
+    if (fb) fb.href = 'https://www.facebook.com/sharer/sharer.php?u=' + encUrl;
   }
 
   function ayahImageName() {
@@ -4878,19 +4901,6 @@
       toast('تعذر النسخ — جرّب التحديد اليدوي');
     }
     ta.remove();
-  }
-
-  function shareAyahText() {
-    const text = ayahShareText();
-    if (!text) return;
-    if (navigator.share) {
-      navigator.share({ title: 'آية من القرآن الكريم', text }).catch((err) => {
-        if (err && err.name === 'AbortError') return;
-        copyAyahText(text);
-      });
-      return;
-    }
-    copyAyahText(text);
   }
 
   function trackVisibleAyah() {

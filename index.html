@@ -1247,22 +1247,21 @@
         <span class="source-note">المصدر: مكتبة التفسير المفتوحة عبر jsDelivr — يلزم اتصال بالإنترنت.</span>
         <div class="tafsir-foot-actions">
           <button class="text-btn" id="tafsirGotoPage" type="button">فتح صفحة المصحف</button>
-          <button class="btn btn-ghost" id="tafsirShareAyah" type="button">مشاركة الآية</button>
-          <button class="btn btn-gold" id="tafsirImageBtn" type="button">صورة الآية</button>
+          <button class="btn btn-gold" id="tafsirShareAyah" type="button">مشاركة الآية</button>
         </div>
       </div>
     </div>
   </dialog>
 
-  <!-- نافذة صورة الآية -->
+  <!-- نافذة مشاركة الآية -->
   <dialog class="app-dialog ayah-img-dialog" id="ayahImgDialog" aria-labelledby="ayahImgTitle">
     <div class="dialog-card">
       <div class="dialog-head">
         <div>
-          <span class="overline">مشاركة الآية</span>
-          <h2 id="ayahImgTitle">صورة الآية</h2>
+          <span class="overline">نصًّا وصورة</span>
+          <h2 id="ayahImgTitle">مشاركة الآية</h2>
         </div>
-        <button class="dialog-x" type="button" data-close-dialog aria-label="إغلاق نافذة صورة الآية">
+        <button class="dialog-x" type="button" data-close-dialog aria-label="إغلاق نافذة مشاركة الآية">
           <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-close"></use></svg>
         </button>
       </div>
@@ -1302,12 +1301,22 @@
             <input type="checkbox" id="ayahImgTafsir">
             <span>إضافة نص التفسير أسفل الآية</span>
           </label>
+          <div class="ayah-share-networks">
+            <span class="ayah-share-title">مشاركة نص الآية على</span>
+            <div class="ayah-share-btns">
+              <a class="share-chip" id="shareWa" href="#" target="_blank" rel="noopener noreferrer"><span class="share-dot wa" aria-hidden="true"></span>واتساب</a>
+              <a class="share-chip" id="shareTg" href="#" target="_blank" rel="noopener noreferrer"><span class="share-dot tg" aria-hidden="true"></span>تلجرام</a>
+              <a class="share-chip" id="shareX" href="#" target="_blank" rel="noopener noreferrer"><span class="share-dot x" aria-hidden="true"></span>إكس</a>
+              <a class="share-chip" id="shareFb" href="#" target="_blank" rel="noopener noreferrer"><span class="share-dot fb" aria-hidden="true"></span>فيسبوك</a>
+              <button class="share-chip" id="ayahCopyText" type="button">نسخ النص</button>
+            </div>
+          </div>
         </div>
       </div>
       <div class="dialog-foot ayah-img-foot">
         <span class="source-note">تُنشأ الصورة داخل جهازك ولا تُرفَع لأي خادم.</span>
         <div class="tafsir-foot-actions">
-          <button class="btn btn-ghost" id="ayahImgShare" type="button">مشاركة</button>
+          <button class="btn btn-ghost" id="ayahImgShare" type="button">مشاركة الصورة</button>
           <button class="btn btn-gold" id="ayahImgDownload" type="button">تحميل الصورة</button>
         </div>
       </div>
