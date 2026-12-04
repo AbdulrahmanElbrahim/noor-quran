@@ -95,14 +95,19 @@
     'a-rushdi': 'Ayman_Sowaid_64kbps'
   };
 
-  const THEMES = ['dark', 'light', 'midnight', 'sepia', 'blue'];
-  const LIGHT_THEMES = ['light', 'sepia'];
+  const THEMES = ['dark', 'light', 'midnight', 'sepia', 'blue', 'violet', 'rose', 'emerald', 'ramadan', 'eid'];
+  const LIGHT_THEMES = ['light', 'sepia', 'eid'];
   const THEME_COLORS = {
     dark: '#06110e',
     light: '#f6f1e4',
     midnight: '#070b18',
     sepia: '#f3e6cf',
-    blue: '#0a1822'
+    blue: '#0a1822',
+    violet: '#140c24',
+    rose: '#1b0a12',
+    emerald: '#041712',
+    ramadan: '#0a0a20',
+    eid: '#fdf6e6'
   };
   const DEFAULT_ACCENT = '#e6c67c';
   const UNLOCK_KEY = 'noor.unlocked';
@@ -366,7 +371,8 @@
       every: [15, 30, 60].indexOf(savedEvery) > -1 ? savedEvery : 30,
       lastSalawat: 0
     },
-    followAuto: Store.get('followAuto', true) !== false
+    followAuto: Store.get('followAuto', true) !== false,
+    season: null
   };
 
   const favorites = new Set(
@@ -454,7 +460,9 @@
 
     $$('input[name="siteTheme"]').forEach((radio) => {
       radio.addEventListener('change', () => {
-        if (radio.checked) applyTheme(radio.value);
+        if (!radio.checked) return;
+        if (state.season && state.season.theme) Store.set('seasonOptOut', state.season.stamp);
+        applyTheme(radio.value);
       });
     });
 
@@ -488,6 +496,71 @@
         if (dialog) dialog.close();
       });
     });
+  }
+
+  /* ------------------------- المناسبات الإسلامية ------------------------- */
+
+  const SEASONS = [
+    { key: 'ramadan', theme: 'ramadan', month: 9, from: 1, to: 30,
+      badge: 'رمضان كريم — تقبل الله صيامكم وقيامكم' },
+    { key: 'eid-fitr', theme: 'eid', month: 10, from: 1, to: 3,
+      badge: 'عيد الفطر المبارك — كل عام وأنتم بخير' },
+    { key: 'hajj', theme: 'eid', month: 12, from: 1, to: 9,
+      badge: 'العشر الأوائل من ذي الحجة — أكثروا من التكبير والذكر' },
+    { key: 'eid-adha', theme: 'eid', month: 12, from: 10, to: 13,
+      badge: 'عيد الأضحى المبارك — تقبل الله منا ومنكم' },
+    { key: 'muharram', theme: '', month: 1, from: 1, to: 10,
+      badge: 'عام هجري جديد مبارك — جعله الله عام خير وبركة' }
+  ];
+
+  function hijriNow() {
+    try {
+      const fmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
+        day: 'numeric',
+        month: 'numeric',
+        year: 'numeric'
+      });
+      const parts = fmt.formatToParts(new Date());
+      const pick = (type) => {
+        const part = parts.find((p) => p.type === type);
+        const n = parseInt(String((part && part.value) || '').replace(/\D/g, ''), 10);
+        return Number.isFinite(n) ? n : 0;
+      };
+      const month = pick('month');
+      const day = pick('day');
+      const year = pick('year');
+      return month && day && year ? { month, day, year } : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function seasonNow() {
+    const h = hijriNow();
+    if (!h) return null;
+    const s = SEASONS.find((x) => x.month === h.month && h.day >= x.from && h.day <= x.to);
+    if (!s) return null;
+    return { key: s.key, theme: s.theme, badge: s.badge, stamp: s.key + '-' + h.year };
+  }
+
+  function initSeason() {
+    const s = seasonNow();
+    state.season = s;
+    const root = document.documentElement;
+    const badge = $('#seasonBadge');
+    if (!s) {
+      root.removeAttribute('data-season');
+      if (badge) badge.hidden = true;
+      return;
+    }
+    root.dataset.season = s.key;
+    if (badge) {
+      badge.textContent = s.badge;
+      badge.hidden = false;
+    }
+    if (s.theme && Store.get('seasonOptOut', null) !== s.stamp) {
+      applyTheme(s.theme, false);
+    }
   }
 
   function closeMenu() {
@@ -568,7 +641,8 @@
   }
 
   function router() {
-    const hash = decodeURIComponent((location.hash || '').replace(/^#/, ''));
+    const raw = location.hash || '';
+    const hash = decodeURIComponent(raw.replace(/^#/, ''));
     if (hash === 'main') {
       const main = $('#main');
       if (main) {
@@ -577,7 +651,14 @@
       }
       return;
     }
-    showPage(PAGES.indexOf(hash) > -1 ? hash : 'home');
+    if (!raw) {
+      try {
+        history.replaceState(null, '', '#quran');
+      } catch (e) {
+        /* تجاهل */
+      }
+    }
+    showPage(PAGES.indexOf(hash) > -1 ? hash : 'quran');
   }
 
   function initRouter() {
@@ -621,7 +702,7 @@
 
   /* ------------------------- الإذاعات ------------------------- */
 
-  const FILTERS = ['الكل', 'المفضلة', 'مصر', 'قراء', 'روايات', 'إسلامية', 'عامة'];
+  const FILTERS = ['الكل', 'المفضلة', 'مصر', 'قراء', 'روايات', 'إسلامية'];
 
   function stationInitial(name) {
     let n = String(name || '').replace(/^(إذاعة|راديو)\s+/, '').replace(/^ال/, '').trim();
@@ -5759,6 +5840,7 @@
 
   function init() {
     initTheme();
+    initSeason();
     initMenu();
     initRouter();
     initRadio();
