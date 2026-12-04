@@ -421,17 +421,33 @@
                 <option value="scheherazade">شهرزاد</option>
               </select>
             </label>
-            <div class="mode-tools" role="group" aria-label="طريقة عرض المصحف">
-              <button class="mode-btn" id="modeScroll" type="button" aria-pressed="false">تمرير</button>
-              <button class="mode-btn" id="modePages" type="button" aria-pressed="true">صفحات</button>
+            <div class="tool-stack">
+              <span>عند النقر</span>
+              <div class="mode-tools tap-tools" role="group" aria-label="ما يُقرأ عند النقر على نص الآية">
+                <button class="mode-btn" id="tapWord" type="button" aria-pressed="true" title="قراءة الكلمة المحددة فقط عند النقر">كلمة</button>
+                <button class="mode-btn" id="tapAyah" type="button" aria-pressed="false" title="قراءة الآية كاملة عند النقر">آية كاملة</button>
+              </div>
             </div>
-            <button class="mode-btn listen-toggle" id="modeListen" type="button" aria-pressed="false">
-              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-headphones"></use></svg>
-              وضع الاستماع
-            </button>
-            <div class="font-tools" role="group" aria-label="حجم الخط">
-              <button class="icon-btn" id="fontMinus" type="button">أ−<span class="sr-only">تصغير الخط</span></button>
-              <button class="icon-btn" id="fontPlus" type="button">أ+<span class="sr-only">تكبير الخط</span></button>
+            <div class="tool-stack">
+              <span>العرض</span>
+              <div class="mode-tools" role="group" aria-label="طريقة عرض المصحف">
+                <button class="mode-btn" id="modeScroll" type="button" aria-pressed="false">تمرير</button>
+                <button class="mode-btn" id="modePages" type="button" aria-pressed="true">صفحات</button>
+              </div>
+            </div>
+            <div class="tool-stack">
+              <span>الاستماع</span>
+              <button class="mode-btn listen-toggle" id="modeListen" type="button" aria-pressed="false">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-headphones"></use></svg>
+                وضع الاستماع
+              </button>
+            </div>
+            <div class="tool-stack">
+              <span>حجم الخط</span>
+              <div class="font-tools" role="group" aria-label="حجم الخط">
+                <button class="icon-btn" id="fontMinus" type="button">أ−<span class="sr-only">تصغير الخط</span></button>
+                <button class="icon-btn" id="fontPlus" type="button">أ+<span class="sr-only">تكبير الخط</span></button>
+              </div>
             </div>
           </div>
         </div>
@@ -540,7 +556,7 @@
               </div>
               <p class="tafsir-hint">
                 <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-info"></use></svg>
-                اضغط على أي آية لتُتلى بصوت قارئ الآيات المختار ويُفتح تفسيرها مع إمكانية تغيير كتاب التفسير من القائمة، أو استخدم «وضع الاستماع» لتلاوة متصلة تعرض نص الآية.
+                اضغط على أي كلمة لسماعها وحدها، أو اختر «آية كاملة» من أدوات المصحف لتُتلى الآية كلها. واضغط رقم الآية لعرض تفسيرها واختيار كتاب التفسير، أو استخدم «وضع الاستماع» لتلاوة متصلة تعرض نص الآية.
               </p>
             </div>
 

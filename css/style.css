@@ -1266,6 +1266,17 @@ body.nav-open #menuToggle .i-open {
   color: var(--muted);
   padding-inline-start: 4px;
 }
+.tool-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.tool-stack > span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  padding-inline-start: 4px;
+}
 .select-box select {
   appearance: none;
   -webkit-appearance: none;
@@ -1891,6 +1902,27 @@ input[type='range']::-moz-range-thumb {
 .verse.is-reciting {
   background: var(--gold-soft);
   box-shadow: 0 0 0 1.5px var(--gold), 0 0 16px rgba(230, 198, 124, 0.22);
+}
+.qword {
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background-color 0.15s, box-shadow 0.15s;
+}
+.qword:hover {
+  background: rgba(230, 198, 124, 0.09);
+}
+.qword.is-word-playing {
+  background: var(--gold-soft);
+  box-shadow: 0 0 0 1.2px var(--gold), 0 0 14px rgba(230, 198, 124, 0.18);
+}
+.verses.tap-word .verse {
+  cursor: default;
+}
+.verses.tap-word .verse:hover {
+  background: transparent;
+}
+.verses.tap-word .verse.is-reciting:hover {
+  background: var(--gold-soft);
 }
 .page-bar {
   display: flex;

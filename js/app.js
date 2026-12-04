@@ -328,6 +328,7 @@
     quranFont: clamp(Number(settingValue('quranFont', 28)) || 28, 20, 44),
     quranPromise: null,
     quranMode: settingValue('quranMode', 'pages') === 'scroll' ? 'scroll' : 'pages',
+    tapMode: settingValue('tapMode', 'word') === 'ayah' ? 'ayah' : 'word',
     quranPage: initialLastPage,
     quranPageSurah: lastRead ? lastRead.surah : 0,
     quranFontFamily: quranFontFamily,
@@ -1567,6 +1568,20 @@
     return '<button type="button" class="ayah-num" data-s="' + surah + '" data-a="' + ayah + '" aria-label="تفسير الآية ' + arNum(ayah) + ' من سورة ' + esc((SURAH_META[surah - 1] || {}).name || '') + '" title="اضغط لعرض التفسير">' + arNum(ayah) + '</button>';
   }
 
+  function quranVerseTitle() {
+    return state.tapMode === 'ayah'
+      ? 'اضغط للاستماع إلى الآية كاملة'
+      : 'اضغط على أي كلمة لسماعها وحدها';
+  }
+
+  function verseWordsHtml(text) {
+    return String(text || '')
+      .trim()
+      .split(/\s+/)
+      .map((w, i) => '<span class="qword" data-w="' + (i + 1) + '">' + w + '</span>')
+      .join(' ');
+  }
+
   function renderQuranPage(page, opts) {
     const box = $('#verses');
     if (!box) return;
@@ -1587,8 +1602,8 @@
         current = s;
       }
       html +=
-        '<span class="verse" data-s="' + (s + 1) + '" data-a="' + (i + 1) + '" title="اضغط للاستماع إلى الآية">' +
-        window.QURAN_TEXT[s][i] + ' ' + ayahButtonHtml(s + 1, i + 1) + '</span> ';
+        '<span class="verse" data-s="' + (s + 1) + '" data-a="' + (i + 1) + '" title="' + quranVerseTitle() + '">' +
+        verseWordsHtml(window.QURAN_TEXT[s][i]) + ' ' + ayahButtonHtml(s + 1, i + 1) + '</span> ';
     });
     box.classList.add('is-pages');
     box.innerHTML = html || '<p class="panel-hint">لا توجد آيات في هذه الصفحة.</p>';
@@ -1687,6 +1702,18 @@
     if (appearance) appearance.value = key;
   }
 
+  function setTapMode(mode) {
+    state.tapMode = mode === 'ayah' ? 'ayah' : 'word';
+    persistSetting('tapMode', state.tapMode);
+    const wordBtn = $('#tapWord');
+    const ayahBtn = $('#tapAyah');
+    if (wordBtn) wordBtn.setAttribute('aria-pressed', state.tapMode === 'word' ? 'true' : 'false');
+    if (ayahBtn) ayahBtn.setAttribute('aria-pressed', state.tapMode === 'ayah' ? 'true' : 'false');
+    const box = $('#verses');
+    if (box) box.classList.toggle('tap-word', state.tapMode === 'word');
+    $$('#verses .verse').forEach((v) => { v.title = quranVerseTitle(); });
+  }
+
   function renderVerses() {
     const box = $('#verses');
     if (!box) return;
@@ -1710,7 +1737,7 @@
     const surah = window.QURAN_TEXT[state.surah - 1];
     if (!surah) return;
     box.innerHTML = surah
-      .map((text, i) => '<span class="verse" data-s="' + state.surah + '" data-a="' + (i + 1) + '" title="اضغط للاستماع إلى الآية">' + text + ' ' + ayahButtonHtml(state.surah, i + 1) + '</span>')
+      .map((text, i) => '<span class="verse" data-s="' + state.surah + '" data-a="' + (i + 1) + '" title="' + quranVerseTitle() + '">' + verseWordsHtml(text) + ' ' + ayahButtonHtml(state.surah, i + 1) + '</span>')
       .join(' ');
     reattachAyahHighlight();
     const bismillah = $('#bismillah');
@@ -1871,6 +1898,27 @@
   let ayahSeq = 0;
   let ayahPlan = [];
   let ayahPlanIdx = 0;
+  let wordActiveEl = null;
+  let wordActiveKey = '';
+
+  /* تسجيلات الكلمة الواحدة (quran.com) — الترقيم 001_001_001 */
+  const WORD_AUDIO_BASES = [
+    'https://audio.qurancdn.com/wbw/',
+    'https://verses.quran.com/wbw/'
+  ];
+  /* آيات يختلف فيها تقسيم الكلمات عن نص الموقع: رقم كلمة التسجيل لكل كلمة عندنا */
+  const WORD_AUDIO_MAP = {
+    '2:72': [1, 2, 3, 4, 4, 5, 6, 7, 8, 9, 10],
+    '2:181': [1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+    '8:6': [1, 2, 3, 4, 4, 5, 6, 7, 8, 9, 10, 11],
+    '13:37': [1, 2, 3, 4, 5, 6, 7, 8, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+    '15:7': [1, 3, 4, 5, 6, 7, 8],
+    '27:20': [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12],
+    '36:22': [1, 3, 4, 5, 6, 7, 8],
+    '37:130': [1, 2, 3, 3],
+    '37:164': [1, 3, 4, 5, 6],
+    '41:47': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28]
+  };
 
   function ayahReciterSlug(rec) {
     if (!rec || !rec.server) return '';
@@ -1926,6 +1974,11 @@
     el.classList.add('is-reciting');
   }
 
+  function clearWordHighlight() {
+    if (wordActiveEl) wordActiveEl.classList.remove('is-word-playing');
+    wordActiveEl = null;
+  }
+
   function stopAyahPlayback() {
     if (ayahAudio) {
       ayahAudio.pause();
@@ -1936,7 +1989,9 @@
     ayahPlan = [];
     ayahPlanIdx = 0;
     clearAyahHighlight();
+    clearWordHighlight();
     ayahActiveKey = '';
+    wordActiveKey = '';
   }
 
   function playAyahSource(url) {
@@ -1962,14 +2017,27 @@
   }
 
   function handleAyahFailure(failedUrl) {
-    if (!ayahActiveKey || !ayahAudio || ayahAudio.dataset.key !== ayahActiveKey) return;
+    const activeKey = wordActiveKey || ayahActiveKey;
+    if (!activeKey || !ayahAudio || ayahAudio.dataset.key !== activeKey) return;
     if (ayahPlanIdx + 1 < ayahPlan.length) {
       const next = ayahPlan[ayahPlanIdx + 1];
-      if (ayahPlan[0].indexOf('/' + DEFAULT_AYAH_EDITION + '/') === -1 && next.indexOf('/' + DEFAULT_AYAH_EDITION + '/') > -1) {
+      if (!wordActiveKey && ayahPlan[0].indexOf('/' + DEFAULT_AYAH_EDITION + '/') === -1 && next.indexOf('/' + DEFAULT_AYAH_EDITION + '/') > -1) {
         notifyAyahFallback();
       }
       ayahPlanIdx++;
       playAyahSource(next);
+      return;
+    }
+    if (wordActiveKey) {
+      const parts = wordActiveKey.split(':');
+      const ws = Number(parts[1]) || 0;
+      const wa = Number(parts[2]) || 0;
+      const verseEl = wordActiveEl ? wordActiveEl.closest('.verse') : null;
+      stopAyahPlayback();
+      if (ws && wa) {
+        toast('تسجيل هذه الكلمة غير متاح — نُشغّل الآية كاملة', 3200);
+        playAyah(ws, wa, verseEl, true);
+      }
       return;
     }
     stopAyahPlayback();
@@ -1987,6 +2055,12 @@
       }
       if (listenMode) {
         listenStep(1);
+        return;
+      }
+      if (wordActiveKey) {
+        clearWordHighlight();
+        wordActiveKey = '';
+        ayahActiveKey = '';
         return;
       }
       clearAyahHighlight();
@@ -2044,6 +2118,34 @@
     ayahActiveKey = key;
     ayahActiveEl = verseEl || null;
     if (ayahActiveEl) ayahActiveEl.classList.add('is-reciting');
+    ayahAudio.dataset.key = key;
+    ayahPlan = plan;
+    ayahPlanIdx = 0;
+    playAyahSource(ayahPlan[0]);
+  }
+
+  function playWord(surah, ayah, word, wordEl) {
+    if (!surah || !ayah || !word) return;
+    const key = 'w:' + surah + ':' + ayah + ':' + word;
+    if (wordActiveKey === key && ayahAudio && !ayahAudio.paused) {
+      stopAyahPlayback();
+      return;
+    }
+    if (!navigator.onLine) {
+      toast('الاستماع للكلمة يحتاج اتصال إنترنت');
+      return;
+    }
+    const map = WORD_AUDIO_MAP[surah + ':' + ayah];
+    const pos = (map && map[word - 1]) || word;
+    const pad = (n) => String(n).padStart(3, '0');
+    const file = pad(surah) + '_' + pad(ayah) + '_' + pad(pos) + '.mp3';
+    const plan = WORD_AUDIO_BASES.map((base) => base + file);
+    if (surahAudio && !surahAudio.paused) surahAudio.pause();
+    stopAyahPlayback();
+    ensureAyahAudio();
+    wordActiveKey = key;
+    wordActiveEl = wordEl || null;
+    if (wordActiveEl) wordActiveEl.classList.add('is-word-playing');
     ayahAudio.dataset.key = key;
     ayahPlan = plan;
     ayahPlanIdx = 0;
@@ -2611,6 +2713,11 @@
     if (fontFamily) {
       fontFamily.addEventListener('change', () => setQuranFontFamily(fontFamily.value));
     }
+    setTapMode(state.tapMode);
+    const tapWordBtn = $('#tapWord');
+    if (tapWordBtn) tapWordBtn.addEventListener('click', () => setTapMode('word'));
+    const tapAyahBtn = $('#tapAyah');
+    if (tapAyahBtn) tapAyahBtn.addEventListener('click', () => setTapMode('ayah'));
     if (pagesBtn) pagesBtn.addEventListener('click', () => setQuranMode('pages'));
     if (scrollBtn) scrollBtn.addEventListener('click', () => setQuranMode('scroll'));
     const prevPage = $('#prevPage');
@@ -2696,6 +2803,11 @@
         const a = Number(verse.dataset.a);
         if (radioSyncOn) radioSyncStop();
         setLastRead({ surah: s, ayah: a, page: pageOfAyah(s, a) });
+        const word = e.target.closest('.qword');
+        if (state.tapMode === 'word' && word) {
+          playWord(s, a, Number(word.dataset.w), word);
+          return;
+        }
         playAyah(s, a, verse);
         openTafsir(s, a);
       });
@@ -4243,6 +4355,7 @@
         quranFont: state.quranFont,
         quranFontFamily: state.quranFontFamily,
         quranMode: state.quranMode,
+        tapMode: state.tapMode,
         tafsir: state.tafsir,
         reciterServer: (RECITERS[state.reciter] || {}).server || null,
         ayahReciterServer: (RECITERS[state.ayahReciter] || {}).server || null
@@ -4489,6 +4602,7 @@
           quranFont: state.quranFont,
           quranFontFamily: state.quranFontFamily,
           quranMode: state.quranMode,
+          tapMode: state.tapMode,
           tafsir: state.tafsir,
           reciterServer: (RECITERS[state.reciter] || {}).server || null,
         ayahReciterServer: (RECITERS[state.ayahReciter] || {}).server || null
