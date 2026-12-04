@@ -1,7 +1,7 @@
 /* عامل الخدمة — يخزّن ملفات الموقع للعمل دون إنترنت.
    البث المباشر ومواقيت الصلاة تحتاج إنترنت دائمًا. */
 
-const CACHE = 'noor-quran-v20';
+const CACHE = 'noor-quran-v21';
 const CORE = [
   './',
   './index.html',
@@ -27,6 +27,7 @@ const CORE = [
   './assets/icons/icon-maskable-512.png',
   './assets/fonts/cairo-arabic.woff2',
   './assets/fonts/amiri-quran-arabic.woff2',
+  './assets/fonts/uthmanic-hafs.otf',
   './assets/fonts/noto-naskh-arabic.woff2',
   './assets/fonts/scheherazade-new.woff2',
   './assets/audio/adhan.mp3'

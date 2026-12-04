@@ -290,7 +290,7 @@
 
   const accentInk = (hex) => (relLum(hex) > 0.42 ? '#10201a' : '#ffffff');
 
-  const savedFontKey = settingValue('quranFontFamily', 'amiri');
+  const savedFontKey = settingValue('quranFontFamily', 'hafs');
   const initialLastPage = lastRead && lastRead.page ? lastRead.page : 1;
 
   const titles = {
@@ -301,6 +301,7 @@
     azkar: 'الأذكار والأدعية اليومية — نور القرآن',
     tasbih: 'السبحة الإلكترونية — نور القرآن',
     account: 'حسابي وتقدم القراءة — نور القرآن',
+    admin: 'لوحة الزيارات والإحصاءات — نور القرآن',
     download: 'تحميل تطبيق نور القرآن — نور القرآن'
   };
 
@@ -308,9 +309,9 @@
 
   const savedGeo = Store.get('geo', null);
   const savedEvery = Number(Store.get('salawatEvery', 30));
-  const quranFontFamily = ['amiri', 'noto', 'scheherazade'].indexOf(savedFontKey) > -1
+  const quranFontFamily = ['hafs', 'amiri', 'noto', 'scheherazade'].indexOf(savedFontKey) > -1
     ? savedFontKey
-    : 'amiri';
+    : 'hafs';
 
   const state = {
     page: 'home',
@@ -513,7 +514,7 @@
 
   /* ------------------------- التنقل ------------------------- */
 
-  const PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'tasbih', 'account', 'download'];
+  const PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'tasbih', 'account', 'admin', 'download'];
 
   function showPage(page) {
     if (PAGES.indexOf(page) === -1) page = 'home';
@@ -553,11 +554,14 @@
       mountGoogleButton();
     }
     if (page === 'download') refreshInstallHint();
+    if (page === 'admin') renderAdmin();
+    trackPageView(page);
     if (page !== 'quran' && !surahAudio.paused) surahAudio.pause();
     if (page !== 'quran') {
-      stopAyahPlayback();
+      if (!(radioSyncOn && page === 'radio')) stopAyahPlayback();
       if (listenMode) exitListenMode();
     }
+    if (page !== 'radio' && radioSyncOn) radioSyncStop();
   }
 
   function router() {
@@ -862,6 +866,7 @@
 
   function startStation(st) {
     if (!st || !radio) return;
+    if (radioSyncOn) radioSyncStop();
     if (state.currentStation && state.currentStation.url === st.url) {
       if (radio.paused) {
         state.loading = true;
@@ -945,6 +950,10 @@
     bar.classList.toggle('muted', radio.volume === 0);
 
     const url = state.currentStation ? state.currentStation.url : '';
+    const readerBtn = $('#playerReader');
+    if (readerBtn) {
+      readerBtn.hidden = !(state.currentStation && (state.currentStation.cats || []).indexOf('قراء') > -1);
+    }
     const cairoOn = playing && CAIRO && url === CAIRO.url;
     const hero = $('#heroPlay');
     const heroLive = $('.hero-live');
@@ -1165,6 +1174,11 @@
     if (listenSelect) {
       listenSelect.innerHTML = groupsHtml;
       listenSelect.value = String(state.ayahReciter);
+    }
+    const radioSyncSelect = $('#radioSyncReciter');
+    if (radioSyncSelect) {
+      radioSyncSelect.innerHTML = groupsHtml;
+      radioSyncSelect.value = String(state.ayahReciter);
     }
     const select = $('#reciterSelect');
     if (!select) return;
@@ -1475,6 +1489,7 @@
 
   const QURAN_TOTAL_PAGES = 604;
   const QURAN_FONTS = {
+    hafs: "'Uthmanic HAFS', 'Amiri Quran', 'Traditional Arabic', serif",
     amiri: "'Amiri Quran', 'Traditional Arabic', serif",
     noto: "'Noto Naskh Arabic', 'Amiri Quran', 'Traditional Arabic', serif",
     scheherazade: "'Scheherazade New', 'Amiri Quran', 'Traditional Arabic', serif"
@@ -1578,6 +1593,29 @@
     box.classList.add('is-pages');
     box.innerHTML = html || '<p class="panel-hint">لا توجد آيات في هذه الصفحة.</p>';
     reattachAyahHighlight();
+    const chrome = $('#pageChrome');
+    if (chrome) {
+      const juz = (window.QURAN_PAGE_JUZ && window.QURAN_PAGE_JUZ[p]) || 0;
+      const hizb = (window.QURAN_PAGE_HIZB && window.QURAN_PAGE_HIZB[p]) || 0;
+      const juzEl = $('#pageJuz');
+      if (juzEl) juzEl.textContent = 'الجزء ' + arNum(juz || 1);
+      const hizbEl = $('#pageHizb');
+      if (hizbEl) hizbEl.textContent = 'الحزب ' + arNum(hizb || 1);
+      const names = [];
+      entries.forEach(([s]) => {
+        const nm = (SURAH_META[s] || {}).name;
+        if (nm && names.indexOf(nm) === -1) names.push(nm);
+      });
+      const namesEl = $('#pageSurahNames');
+      if (namesEl) namesEl.textContent = names.map((n) => 'سورة ' + n).join(' • ');
+      chrome.hidden = false;
+    }
+    const foot = $('#pageFoot');
+    if (foot) {
+      foot.hidden = false;
+      const fn = $('#pageFootNum');
+      if (fn) fn.textContent = arNum(p);
+    }
     const bismillah = $('#bismillah');
     if (bismillah) bismillah.hidden = true;
     const bar = $('#pageBar');
@@ -1638,10 +1676,11 @@
   }
 
   function setQuranFontFamily(key) {
-    if (!QURAN_FONTS[key]) key = 'amiri';
+    if (!QURAN_FONTS[key]) key = 'hafs';
     state.quranFontFamily = key;
     persistSetting('quranFontFamily', key);
     document.documentElement.style.setProperty('--font-quran', QURAN_FONTS[key]);
+    document.documentElement.classList.toggle('font-hafs', key === 'hafs');
     const select = $('#quranFontSelect');
     if (select) select.value = key;
     const appearance = $('#appearanceFont');
@@ -1664,6 +1703,10 @@
     const bar = $('#pageBar');
     if (bar) bar.hidden = true;
     box.classList.remove('is-pages');
+    const chrome = $('#pageChrome');
+    if (chrome) chrome.hidden = true;
+    const foot = $('#pageFoot');
+    if (foot) foot.hidden = true;
     const surah = window.QURAN_TEXT[state.surah - 1];
     if (!surah) return;
     box.innerHTML = surah
@@ -1938,6 +1981,10 @@
     ayahAudio = new Audio();
     ayahAudio.preload = 'none';
     ayahAudio.addEventListener('ended', () => {
+      if (radioSyncOn) {
+        radioSyncStep(1);
+        return;
+      }
       if (listenMode) {
         listenStep(1);
         return;
@@ -1947,8 +1994,14 @@
     });
     ayahAudio.addEventListener('timeupdate', syncListenProgress);
     ayahAudio.addEventListener('durationchange', syncListenProgress);
-    ayahAudio.addEventListener('play', syncListenPlayState);
-    ayahAudio.addEventListener('pause', syncListenPlayState);
+    ayahAudio.addEventListener('play', () => {
+      syncListenPlayState();
+      syncRadioSyncPlayState();
+    });
+    ayahAudio.addEventListener('pause', () => {
+      syncListenPlayState();
+      syncRadioSyncPlayState();
+    });
     return ayahAudio;
   }
 
@@ -2145,6 +2198,7 @@
   }
 
   function enterListenMode(pos) {
+    if (radioSyncOn) radioSyncStop();
     if (!listenMode) {
       listenMode = true;
       const section = $('#quran');
@@ -2200,13 +2254,342 @@
     const rec = RECITERS[state.ayahReciter];
     Store.set('ayahReciter', state.ayahReciter);
     if (rec) persistSetting('ayahReciterServer', rec.server);
-    ['#ayahReciterSelect', '#listenReciterSelect'].forEach((sel) => {
-      const el = $(sel);
+    const added =
+      '#ayahReciterSelect, #listenReciterSelect, #radioSyncReciter';
+    $$(added).forEach((el) => {
       if (el && el.value !== String(state.ayahReciter)) el.value = String(state.ayahReciter);
     });
-    if (listenMode) listenStart(listenPos.surah, listenPos.ayah);
+    if (radioSyncOn) radioSyncPlayCurrent();
+    else if (listenMode) listenStart(listenPos.surah, listenPos.ayah);
     else stopAyahPlayback();
     toast('قارئ الآيات: ' + ((rec && rec.name) || ''), 2400);
+  }
+
+  /* ------------------------- متابعة الآيات مع الإذاعة ------------------------- */
+
+  const TRANS_CDNS = [
+    'https://raw.githubusercontent.com/fawazahmed0/quran-api/1/editions/',
+    'https://cdn.statically.io/gh/fawazahmed0/quran-api/1/editions/'
+  ];
+
+  /* ترجمات القرآن حسب لغة الواجهة (مصدر: مشروع quran-api المفتوح) */
+  const QURAN_TRANSLATIONS = {
+    en: { e: 'eng_abdelhaleem', label: 'عبدالحليم — إنجليزي' },
+    fr: { e: 'fra_muhammadhamidul', label: 'محمد حميد الله — فرنسي' },
+    es: { e: 'spa_abdulqadermouhe', label: 'عبدالقادر مغيد — إسباني' },
+    de: { e: 'deu_aburidamuhammad', label: 'أبو رضا محمد — ألماني' },
+    it: { e: 'ita_hamzarobertopic', label: 'حمزة بيكاردو — إيطالي' },
+    pt: { e: 'por_helminasr', label: 'حلمي نصر — برتغالي' },
+    ru: { e: 'rus_elmirkuliev', label: 'إلمير كولييف — روسي' },
+    tr: { e: 'tur_alibulac', label: 'علي بولاج — تركي' },
+    ur: { e: 'urd_fatehmuhammadja', label: 'فتح محمد جالندري — أردي', rtl: true },
+    id: { e: 'ind_muhammadquraish', label: 'قريش شهاب — إندونيسي' },
+    ms: { e: 'msa_abdullahmuhamma', label: 'عبدالله محمد — ماليزي' },
+    bn: { e: 'ben_muhiuddinkhan', label: 'محيي الدين خان — بنغالي' },
+    fa: { e: 'fas_abdolmohammaday', label: 'عبدالمحمد آياتي — فارسي', rtl: true },
+    hi: { e: 'hin_suhelfarooqkhan', label: 'سهيل فاروق خان — هندي' },
+    sw: { e: 'swa_abdullahmuhamma', label: 'عبدالله محمد — سواحيلي' },
+    az: { e: 'aze_alikhanmusayev', label: 'علي خان موساييف — أذري' },
+    bs: { e: 'bos_korkut', label: 'بسيم كوركوت — بوسني' },
+    nl: { e: 'nld_fredleemhuis', label: 'فريد ليمهاوس — هولندي' },
+    sv: { e: 'swe_knutbernstrom', label: 'كنوت برنستروم — سويدي' },
+    no: { e: 'nor_einarberg', label: 'أينار بيرغ — نرويجي' },
+    da: { e: 'dan_vandetaal', label: 'فان دي تال — دنماركي' },
+    fi: { e: 'fin_unknown', label: 'ترجمة فنلندية' },
+    pl: { e: 'pol_jozefabielawski', label: 'يوزف بييلافسكي — بولندي' },
+    ro: { e: 'ron_georgegrigore', label: 'جورج غريغوري — روماني' },
+    cs: { e: 'ces_prekladihrbek', label: 'إيفان هربك — تشيكي' },
+    iw: { e: 'heb_darusalamhousei', label: 'دار السلام — عبري', rtl: true },
+    he: { e: 'heb_darusalamhousei', label: 'دار السلام — عبري', rtl: true },
+    ja: { e: 'jpn_ryoichimita', label: 'ريويتشي ميتا — ياباني' },
+    ko: { e: 'kor_hamidchoi', label: 'حامد تشوي — كوري' },
+    zh: { e: 'zho_majian', label: 'ما جيان — صيني' },
+    th: { e: 'tha_kingfahadquranc', label: 'مجمع الملك فهد — تايلاندي' },
+    vi: { e: 'vie_hassanabdulkari', label: 'حسن عبدالكريم — فيتنامي' },
+    ml: { e: 'mal_abdulhameedmada', label: 'عبدالحميد ماداثيل — ماليالامي' },
+    ta: { e: 'tam_abdulhameedbaqa', label: 'عبدالحميد باقوي — تاميلي' },
+    te: { e: 'tel_abdulraheemmoha', label: 'عبدالرحيم محمد — تيلوغوي' },
+    uk: { e: 'ukr_mykhayloyakubov', label: 'ميخايلو ياكوبوف — أوكراني' },
+    bg: { e: 'bul_tzvetantheophan', label: 'تسفيتان تيوفانوف — بلغاري' },
+    hr: { e: 'hrv_unknown', label: 'ترجمة كرواتية' },
+    sr: { e: 'srp_rowwadtranslati', label: 'رواد الترجمة — صربي' },
+    sk: { e: 'slk_hadiabdollahian', label: 'هادي عبداللهيان — سلوفاكي' },
+    hu: { e: 'hun_drahmedabdelrah', label: 'د. أحمد عبدالرحمن — هنغاري' },
+    so: { e: 'som_abdullahhasanja', label: 'عبدالله حسن جامع — صومالي' },
+    ku: { e: 'kur_burhanmuhammada', label: 'برهان محمد أمين — كردي', rtl: true },
+    ps: { e: 'pus_abdulwalikhan', label: 'عبدالولي خان — بشتو', rtl: true },
+    sd: { e: 'snd_tajmehmoodamrot', label: 'تاج محمود أمروتي — سندي', rtl: true },
+    ug: { e: 'uig_shaykhmuhammads', label: 'الشيخ محمد صالح — أويغوري', rtl: true },
+    am: { e: 'amh_muhammedsadiqan', label: 'محمد صادق — أمهري' },
+    yo: { e: 'yor_shaykhaburahima', label: 'الشيخ أبو رحيمة — يوروبا' },
+    ha: { e: 'hau_abubakarmahmood', label: 'أبو بكر محمود — هوسا' },
+    kk: { e: 'kaz_khalifahaltai', label: 'خليفة الطائي — كازاخي' },
+    uz: { e: 'uzb_alauddinmansour', label: 'علاء الدين منصور — أوزبكي' },
+    tg: { e: 'tgk_khojamirov', label: 'خوجاميروف — طاجيكي' },
+    km: { e: 'khm_cambodianmuslim', label: 'مسلمو كمبوديا — خميري' },
+    si: { e: 'sin_naseemismailand', label: 'نسيم إسماعيل — سنهالي' },
+    ne: { e: 'nep_ahlalhadithcent', label: 'مركز أهل الحديث — نيبالي' },
+    as: { e: 'asm_shaykhrafeequli', label: 'رفيق الإسلام — أسامي' },
+    pa: { e: 'pan_drmuhamadhabibb', label: 'د. محمد حبيب — بنجابي' },
+    gu: { e: 'guj_rabilaalomari', label: 'ربيع الأعمري — غوجاراتي' },
+    kn: { e: 'kan_abdussalamputhi', label: 'عبدالسلام بوتي — كنادي' },
+    mr: { e: 'mar_muhammadshafiia', label: 'محمد شفيع — مراثي' },
+    jv: { e: 'jav_unknown', label: 'ترجمة جاوية' },
+    mt: { e: 'mlt_martinrzammitmu', label: 'مارتن زاميت — مالطي' },
+    eo: { e: 'epo_hadiabdollahian', label: 'هادي عبداللهيان — إسبرانتو' },
+    ber: { e: 'ber_ramdaneatmansou', label: 'رمضان عثماني — أمازيغي' },
+    dv: { e: 'div_officeofthepres', label: 'مكتب الرئاسة — ديفهي', rtl: true },
+    tt: { e: 'tat_yakubibnnugman', label: 'يعقوب بن نعمان — تتري' }
+  };
+
+  let radioSyncOn = false;
+  let radioSyncPos = { surah: 1, ayah: 1 };
+  let radioSyncTransCache = {};
+  let radioSyncTransReq = 0;
+  let radioSyncTafsirReq = 0;
+
+  function radioSyncKey() {
+    return radioSyncPos.surah + ':' + radioSyncPos.ayah;
+  }
+
+  function translationForLang(code) {
+    const lang = String(code || 'ar');
+    if (lang === 'ar' || lang.indexOf('ar') === 0) return null;
+    return QURAN_TRANSLATIONS[lang] || null;
+  }
+
+  function fetchVerseTranslation(key, surah, ayah) {
+    const cacheKey = key + ':' + surah + ':' + ayah;
+    if (radioSyncTransCache[cacheKey]) return Promise.resolve(radioSyncTransCache[cacheKey]);
+    const path = key.replace(/_/g, '-') + '/' + surah + '/' + ayah + '.json';
+    const tryBase = (i) => {
+      if (i >= TRANS_CDNS.length) return Promise.reject(new Error('trans'));
+      return fetch(TRANS_CDNS[i] + path, { cache: 'force-cache' })
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error('http'))))
+        .then((data) => {
+          const text = data && typeof data.text === 'string' ? data.text.trim() : '';
+          if (!text) throw new Error('empty');
+          radioSyncTransCache[cacheKey] = text;
+          return text;
+        })
+        .catch(() => tryBase(i + 1));
+    };
+    return tryBase(0);
+  }
+
+  function fillRadioSyncTafsirSelect() {
+    const select = $('#radioSyncTafsir');
+    if (!select) return;
+    if (select.dataset.ready !== '1') {
+      select.innerHTML = TAFSIRS.map((t) => '<option value="' + esc(t.slug) + '">' + esc(t.name) + '</option>').join('');
+      select.dataset.ready = '1';
+    }
+    if (state.tafsir) select.value = state.tafsir;
+  }
+
+  function loadRadioSyncTafsir() {
+    const holder = $('#radioSyncTafsirBody');
+    const v = radioSyncPos;
+    if (!holder) return;
+    const slug = state.tafsir;
+    if (!slug) {
+      holder.innerHTML = '<p class="tafsir-empty">اختر كتاب تفسير.</p>';
+      return;
+    }
+    const req = ++radioSyncTafsirReq;
+    holder.innerHTML = '<p class="tafsir-loading">جارٍ تحميل التفسير…</p>';
+    fetchTafsirEdition(slug, v.surah)
+      .then((map) => {
+        if (req !== radioSyncTafsirReq) return;
+        const text = map && map[v.ayah] ? plainTafsir(map[v.ayah]) : '';
+        if (!text) {
+          holder.innerHTML = '<p class="tafsir-empty">لا يوجد تفسير لهذه الآية في هذا الكتاب.</p>';
+          return;
+        }
+        holder.innerHTML = '';
+        text.split(/\n{2,}/).forEach((part) => {
+          if (!part.trim()) return;
+          const p = document.createElement('p');
+          p.className = 'tafsir-para';
+          p.textContent = part.trim();
+          holder.appendChild(p);
+        });
+      })
+      .catch(() => {
+        if (req !== radioSyncTafsirReq) return;
+        holder.innerHTML = '<p class="tafsir-empty">تعذر تحميل التفسير — تأكد من الاتصال.</p>';
+      });
+  }
+
+  function loadRadioSyncTranslation() {
+    const holder = $('#radioSyncTrans');
+    const label = $('#radioSyncTransLabel');
+    if (!holder) return;
+    const req = ++radioSyncTransReq;
+    const info = translationForLang(currentLang());
+    if (!info) {
+      if (label) label.textContent = 'العربية';
+      holder.innerHTML = '<p class="panel-hint">لغة الصفحة عربية — النص القرآني عربي أصلًا، ويظهر التفسير بالعربية.</p>';
+      return;
+    }
+    if (label) label.textContent = info.label;
+    holder.setAttribute('dir', info.rtl ? 'rtl' : 'ltr');
+    holder.innerHTML = '<p class="tafsir-loading">جارٍ تحميل الترجمة…</p>';
+    fetchVerseTranslation(info.e, radioSyncPos.surah, radioSyncPos.ayah)
+      .then((text) => {
+        if (req !== radioSyncTransReq) return;
+        holder.textContent = text;
+      })
+      .catch(() => {
+        if (req !== radioSyncTransReq) return;
+        holder.innerHTML = '<p class="tafsir-empty">تعذر تحميل الترجمة الآن.</p>';
+      });
+  }
+
+  function syncRadioSyncPlayState() {
+    const btn = $('#radioSyncPlay');
+    if (!btn) return;
+    const active = !!(ayahAudio && ayahAudio.dataset.key === radioSyncKey() && !ayahAudio.paused);
+    btn.classList.toggle('is-playing', active);
+    btn.setAttribute('aria-label', active ? 'إيقاف مؤقت' : 'تشغيل');
+  }
+
+  function syncRadioSyncUI() {
+    if (!radioSyncOn) return;
+    const meta = SURAH_META[radioSyncPos.surah - 1] || {};
+    const title = $('#radioSyncTitle');
+    if (title) title.textContent = 'سورة ' + (meta.name || '') + ' — الآية ' + arNum(radioSyncPos.ayah) + ' من ' + arNum(meta.count || 1);
+    const metaEl = $('#radioSyncMeta');
+    if (metaEl) {
+      const st = state.currentStation;
+      metaEl.textContent = st ? 'مع إذاعة: ' + st.name : 'تلاوة متصلة من المصحف';
+    }
+    const pick = $('#radioSyncReciter');
+    if (pick && pick.value !== String(state.ayahReciter)) pick.value = String(state.ayahReciter);
+    const noteEl = $('#radioSyncFallback');
+    if (noteEl) {
+      const rec = RECITERS[state.ayahReciter];
+      const mapped = ayahEditionForCurrentReciter() || ayahEveryAyahFolder();
+      const note = rec && !mapped ? 'بتلاوة مشاري العفاسي' : '';
+      noteEl.textContent = note;
+      noteEl.hidden = !note;
+    }
+    const textEl = $('#radioSyncText');
+    if (textEl) {
+      const text = window.QURAN_TEXT
+        ? (window.QURAN_TEXT[radioSyncPos.surah - 1] || [])[radioSyncPos.ayah - 1]
+        : '';
+      textEl.textContent = text ? '﴿ ' + text + ' ﴾' : '';
+      textEl.hidden = !text;
+    }
+    const g = globalAyahNumber(radioSyncPos.surah, radioSyncPos.ayah);
+    const prev = $('#radioSyncPrev');
+    if (prev) prev.disabled = g <= 1;
+    const next = $('#radioSyncNext');
+    if (next) next.disabled = g >= totalAyahCount();
+    setLastRead({ surah: radioSyncPos.surah, ayah: radioSyncPos.ayah, page: pageOfAyah(radioSyncPos.surah, radioSyncPos.ayah) });
+    syncRadioSyncPlayState();
+    loadRadioSyncTafsir();
+    loadRadioSyncTranslation();
+  }
+
+  function radioSyncPlayCurrent() {
+    playAyah(radioSyncPos.surah, radioSyncPos.ayah, null, true);
+  }
+
+  function radioSyncStep(delta) {
+    const g = globalAyahNumber(radioSyncPos.surah, radioSyncPos.ayah) + delta;
+    if (g < 1 || g > totalAyahCount()) return;
+    radioSyncPos = ayahFromGlobal(g);
+    syncRadioSyncUI();
+    radioSyncPlayCurrent();
+  }
+
+  function radioSyncTogglePlay() {
+    if (!ayahAudio || ayahAudio.dataset.key !== radioSyncKey() || !ayahAudio.src) {
+      radioSyncPlayCurrent();
+      return;
+    }
+    if (ayahAudio.paused) {
+      const p = ayahAudio.play();
+      if (p && p.catch) {
+        p.catch((err) => {
+          if (!(err && err.name === 'AbortError')) radioSyncPlayCurrent();
+        });
+      }
+    } else {
+      ayahAudio.pause();
+    }
+  }
+
+  function radioSyncStart() {
+    const body = $('#radioSyncBody');
+    if (!window.QURAN_TEXT) {
+      ensureQuran().then(radioSyncStart).catch(() => {});
+      return;
+    }
+    if (radioSyncOn) return;
+    radioSyncOn = true;
+    if (radio) radio.pause();
+    if (listenMode) exitListenMode();
+    const lr = state.lastRead;
+    const s = clamp(Number(lr && lr.surah) || 1, 1, SURAH_META.length);
+    const count = Number((SURAH_META[s - 1] || {}).count) || 1;
+    const a = clamp(Number(lr && lr.ayah) || 1, 1, count);
+    radioSyncPos = { surah: s, ayah: a };
+    fillRadioSyncTafsirSelect();
+    const startBtn = $('#radioSyncStart');
+    if (startBtn) startBtn.hidden = true;
+    const stopBtn = $('#radioSyncStop');
+    if (stopBtn) stopBtn.hidden = false;
+    if (body) body.hidden = false;
+    syncRadioSyncUI();
+    radioSyncPlayCurrent();
+    const card = $('#radioSync');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function radioSyncStop() {
+    if (!radioSyncOn) return;
+    radioSyncOn = false;
+    stopAyahPlayback();
+    const body = $('#radioSyncBody');
+    if (body) body.hidden = true;
+    const startBtn = $('#radioSyncStart');
+    if (startBtn) startBtn.hidden = false;
+    const stopBtn = $('#radioSyncStop');
+    if (stopBtn) stopBtn.hidden = true;
+  }
+
+  function initRadioSync() {
+    fillRadioSyncTafsirSelect();
+    const startBtn = $('#radioSyncStart');
+    if (startBtn) startBtn.addEventListener('click', radioSyncStart);
+    const stopBtn = $('#radioSyncStop');
+    if (stopBtn) stopBtn.addEventListener('click', radioSyncStop);
+    const playBtn = $('#radioSyncPlay');
+    if (playBtn) playBtn.addEventListener('click', radioSyncTogglePlay);
+    const prev = $('#radioSyncPrev');
+    if (prev) prev.addEventListener('click', () => radioSyncStep(-1));
+    const next = $('#radioSyncNext');
+    if (next) next.addEventListener('click', () => radioSyncStep(1));
+    const reciter = $('#radioSyncReciter');
+    if (reciter) reciter.addEventListener('change', () => setAyahReciter(reciter.value));
+    const tafsir = $('#radioSyncTafsir');
+    if (tafsir) {
+      tafsir.addEventListener('change', () => {
+        state.tafsir = tafsir.value;
+        persistSetting('tafsir', state.tafsir);
+        loadRadioSyncTafsir();
+      });
+    }
+    const reader = $('#playerReader');
+    if (reader) {
+      reader.addEventListener('click', () => {
+        location.hash = '#radio';
+        setTimeout(radioSyncStart, 120);
+      });
+    }
   }
 
   function initQuran() {
@@ -2311,6 +2694,7 @@
         if (selection.trim()) return;
         const s = Number(verse.dataset.s);
         const a = Number(verse.dataset.a);
+        if (radioSyncOn) radioSyncStop();
         setLastRead({ surah: s, ayah: a, page: pageOfAyah(s, a) });
         playAyah(s, a, verse);
         openTafsir(s, a);
@@ -2357,6 +2741,7 @@
 
     if (surahAudio) {
       surahAudio.addEventListener('play', () => {
+        if (radioSyncOn) radioSyncStop();
         stopAyahPlayback();
         if (play) {
           play.classList.add('is-playing');
@@ -4334,9 +4719,279 @@
       });
   }
 
+  /* ------------------------- لوحة إدارة الزيارات ------------------------- */
+
+  const ADMIN_PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'tasbih', 'account', 'download'];
+  const ADMIN_PAGE_AR = {
+    home: 'الرئيسية',
+    radio: 'الإذاعات',
+    quran: 'المصحف',
+    prayer: 'الصلاة',
+    azkar: 'الأذكار',
+    tasbih: 'السبحة',
+    account: 'الحساب',
+    admin: 'الإدارة',
+    download: 'التحميل'
+  };
+
+  function dayKey(d) {
+    const x = d || new Date();
+    return x.getFullYear() + pad2(x.getMonth() + 1) + pad2(x.getDate());
+  }
+
+  function weekKey(d) {
+    const x = new Date((d || new Date()).getTime());
+    x.setHours(0, 0, 0, 0);
+    x.setDate(x.getDate() + 3 - ((x.getDay() + 6) % 7));
+    const week1 = new Date(x.getFullYear(), 0, 4);
+    const n = 1 + Math.round(((x - week1) / 86400000 - 3 + ((week1.getDay() + 6) % 7)) / 7);
+    return x.getFullYear() + 'w' + pad2(n);
+  }
+
+  function monthKey(d) {
+    const x = d || new Date();
+    return x.getFullYear() + 'm' + pad2(x.getMonth() + 1);
+  }
+
+  function counterGet(key, nsOverride) {
+    const cfg = counterConfig();
+    if (!cfg) return Promise.resolve(null);
+    const ns = nsOverride || cfg.ns;
+    return fetch(COUNTER_API + '/get/' + encodeURIComponent(ns) + '/' + encodeURIComponent(key), { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const v = data && Number(data.value);
+        return Number.isFinite(v) ? v : null;
+      })
+      .catch(() => null);
+  }
+
+  function counterHit(key) {
+    const cfg = counterConfig();
+    if (!cfg || !navigator.onLine) return Promise.resolve(null);
+    return fetch(COUNTER_API + '/hit/' + encodeURIComponent(cfg.ns) + '/' + encodeURIComponent(key), { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const v = data && Number(data.value);
+        return Number.isFinite(v) ? v : null;
+      })
+      .catch(() => null);
+  }
+
+  function sessionFlag(key) {
+    try {
+      if (sessionStorage.getItem(key) === '1') return true;
+      sessionStorage.setItem(key, '1');
+    } catch (e) {
+      /* تجاهل */
+    }
+    return false;
+  }
+
+  function notePageSeen(page) {
+    try {
+      const seen = JSON.parse(sessionStorage.getItem('noor.pageSeen') || '[]');
+      const list = Array.isArray(seen) ? seen : [];
+      if (list.indexOf(page) === -1) list.push(page);
+      sessionStorage.setItem('noor.pageSeen', JSON.stringify(list.slice(-30)));
+    } catch (e) {
+      /* تجاهل */
+    }
+  }
+
+  function trackPageView(page) {
+    if (ADMIN_PAGES.indexOf(page) === -1 && page !== 'admin') return;
+    notePageSeen(page);
+    if (!navigator.onLine) return;
+    try {
+      const counted = JSON.parse(sessionStorage.getItem('noor.pageHits') || '{}') || {};
+      if (counted[page]) return;
+      counted[page] = 1;
+      sessionStorage.setItem('noor.pageHits', JSON.stringify(counted));
+    } catch (e) {
+      /* تجاهل */
+    }
+    counterHit('pages-' + page);
+  }
+
+  function initTrack() {
+    if (!counterConfig()) return;
+    if (!Store.get('firstSeen', 0)) Store.set('firstSeen', Date.now());
+    if (!sessionFlag('noor.deviceVisit')) Store.set('deviceVisits', (Number(Store.get('deviceVisits', 0)) || 0) + 1);
+    let done = '';
+    try { done = sessionStorage.getItem('noor.trackHit') || ''; } catch (e) { /* تجاهل */ }
+    if (done) return;
+    try { sessionStorage.setItem('noor.trackHit', '1'); } catch (e) { /* تجاهل */ }
+    counterHit('d-' + dayKey());
+    counterHit('w-' + weekKey());
+    counterHit('m-' + monthKey());
+  }
+
+  function browserInfo() {
+    const ua = navigator.userAgent || '';
+    let browser = 'متصفح غير معروف';
+    if (/Edg\//.test(ua)) browser = 'Microsoft Edge';
+    else if (/OPR\//.test(ua)) browser = 'Opera';
+    else if (/Firefox\//.test(ua)) browser = 'Firefox';
+    else if (/Chrome\//.test(ua)) browser = 'Chrome';
+    else if (/Safari\//.test(ua)) browser = 'Safari';
+    let os = 'غير معروف';
+    if (/Windows NT 10/.test(ua)) os = 'Windows 10/11';
+    else if (/Windows/.test(ua)) os = 'Windows';
+    else if (/Android/.test(ua)) os = 'Android';
+    else if (/iPhone|iPad|iPod/.test(ua)) os = 'iOS';
+    else if (/Mac OS X/.test(ua)) os = 'macOS';
+    else if (/Linux/.test(ua)) os = 'Linux';
+    const mobile = /Mobi|Android|iPhone/.test(ua);
+    return { browser, os, device: mobile ? 'هاتف' : 'كمبيوتر' };
+  }
+
+  function geoLookup() {
+    const cached = Store.get('geoInfo', null);
+    if (cached && cached.at && Date.now() - cached.at < 86400000) return Promise.resolve(cached);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(null), 6000);
+      fetch('https://ipwho.is/', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          clearTimeout(timer);
+          if (!data || data.success === false) return resolve(null);
+          const info = {
+            at: Date.now(),
+            country: data.country || '',
+            code: data.country_code || '',
+            region: data.region || '',
+            city: data.city || '',
+            isp: (data.connection && (data.connection.isp || data.connection.org)) || '',
+            tz: (data.timezone && data.timezone.id) || ''
+          };
+          Store.set('geoInfo', info);
+          resolve(info);
+        })
+        .catch(() => {
+          clearTimeout(timer);
+          resolve(null);
+        });
+    });
+  }
+
+  function renderAdminDevice() {
+    const box = $('#adminDevice');
+    if (!box) return;
+    const info = browserInfo();
+    let pages = [];
+    try {
+      pages = JSON.parse(sessionStorage.getItem('noor.pageSeen') || '[]') || [];
+    } catch (e) {
+      pages = [];
+    }
+    const pageNames = pages.map((p) => ADMIN_PAGE_AR[p] || p).join('، ') || '—';
+    const firstSeen = Number(Store.get('firstSeen', 0)) || 0;
+    const deviceVisits = Number(Store.get('deviceVisits', 0)) || 0;
+    const ref = document.referrer || '';
+    const refText = ref ? ref : 'زيارة مباشرة (بدون موقع محيل)';
+    const rows = [
+      ['المتصفح', info.browser],
+      ['نظام التشغيل', info.os],
+      ['نوع الجهاز', info.device],
+      ['دقة الشاشة', screen.width + ' × ' + screen.height],
+      ['لغة المتصفح', navigator.language || '—'],
+      ['المنطقة الزمنية', (Intl.DateTimeFormat().resolvedOptions().timeZone || '—')],
+      ['المصدر', refText],
+      ['صفحات هذه الجلسة', pageNames],
+      ['أول زيارة على الجهاز', firstSeen ? formatProfileDate(firstSeen) : '—'],
+      ['زيارات هذا الجهاز', arNum(deviceVisits)]
+    ];
+    const escText = (t) => esc(String(t));
+    box.innerHTML = rows
+      .map((r) => '<div class="admin-row"><span>' + escText(r[0]) + '</span><strong>' + escText(r[1]) + '</strong></div>')
+      .join('');
+    const chip = $('#adminDeviceChip');
+    if (chip) chip.textContent = info.browser;
+    geoLookup().then((geo) => {
+      const geoRows = document.createElement('div');
+      if (!geo) {
+        geoRows.innerHTML = '<p class="panel-hint">تعذر تحديد الموقع الجغرافي الآن — قد يكون مانع الإعلانات يحجب خدمة تحديد الموقع.</p>';
+      } else {
+        const items = [
+          ['الدولة', (geo.city ? geo.city + '، ' : '') + (geo.region ? geo.region + '، ' : '') + geo.country],
+          ['مزود الإنترنت', geo.isp || '—']
+        ];
+        geoRows.innerHTML = items
+          .map((r) => '<div class="admin-row"><span>' + escText(r[0]) + '</span><strong>' + escText(r[1]) + '</strong></div>')
+          .join('');
+      }
+      box.appendChild(geoRows);
+    });
+  }
+
+  function renderAdminPages(values) {
+    const holder = $('#adminPageBars');
+    if (!holder) return;
+    const total = values.reduce((sum, v) => sum + (Number(v) || 0), 0);
+    if (!total) {
+      holder.innerHTML = '<p class="panel-hint">ستظهر البيانات بعد أول زيارات بعد تفعيل التتبع.</p>';
+      return;
+    }
+    holder.innerHTML = ADMIN_PAGES.map((p, i) => {
+      const count = Number(values[i]) || 0;
+      const pct = total ? Math.round((count / total) * 100) : 0;
+      return (
+        '<div class="admin-bar"><span class="admin-bar-label">' + esc(ADMIN_PAGE_AR[p]) + '</span>' +
+        '<span class="admin-bar-track"><span style="width:' + Math.max(pct, count ? 3 : 0) + '%"></span></span>' +
+        '<span class="admin-bar-value">' + arNum(count) + ' <small>' + arNum(pct) + '٪</small></span></div>'
+      );
+    }).join('');
+  }
+
+  function renderAdmin() {
+    const cfg = counterConfig();
+    const updated = $('#adminUpdated');
+    if (updated) updated.textContent = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    renderAdminDevice();
+    const serverNote = $('#adminServerNote');
+    if (serverNote) {
+      const cf = typeof NOOR_CONFIG.cloudflareAnalyticsToken === 'string' ? NOOR_CONFIG.cloudflareAnalyticsToken.trim() : '';
+      const ga = typeof NOOR_CONFIG.analyticsId === 'string' ? NOOR_CONFIG.analyticsId.trim() : '';
+      serverNote.textContent = cf || ga
+        ? 'حالة الربط: مفعّل' + (cf ? ' — Cloudflare Web Analytics' : '') + (ga ? ' — Google Analytics 4' : '') + '. الافتتاح من أزرار اللوحة أعلاه.'
+        : 'حالة الربط: غير مفعّل بعد.';
+    }
+    if (!cfg) {
+      $('#adminStats') && ($('#adminStats').innerHTML = '<p class="panel-hint">عدّاد الزوار متوقف في الإعدادات.</p>');
+      return;
+    }
+    const setStat = (sel, value) => {
+      const el = $(sel);
+      if (el) el.textContent = Number.isFinite(value) ? arNum(value) : '—';
+    };
+    Promise.all([
+      counterGet(cfg.key),
+      counterGet('d-' + dayKey()),
+      counterGet('w-' + weekKey()),
+      counterGet('m-' + monthKey())
+    ]).then((vals) => {
+      setStat('#statTotal', vals[0]);
+      setStat('#statToday', vals[1]);
+      setStat('#statWeek', vals[2]);
+      setStat('#statMonth', vals[3]);
+    });
+    Promise.all(ADMIN_PAGES.map((p) => counterGet('pages-' + p))).then((vals) => {
+      renderAdminPages(vals.map((v) => Number(v) || 0));
+    });
+  }
+
   /* ------------------------- إحصاءات جوجل (اختياري) ------------------------- */
 
   function initAnalytics() {
+    const cf = typeof NOOR_CONFIG.cloudflareAnalyticsToken === 'string' ? NOOR_CONFIG.cloudflareAnalyticsToken.trim() : '';
+    if (cf) {
+      const beacon = document.createElement('script');
+      beacon.defer = true;
+      beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+      beacon.setAttribute('data-cf-beacon', JSON.stringify({ token: cf }));
+      document.head.appendChild(beacon);
+    }
     const id = typeof NOOR_CONFIG.analyticsId === 'string' ? NOOR_CONFIG.analyticsId.trim() : '';
     if (!/^G-[A-Z0-9]{4,}$/i.test(id)) return;
     const script = document.createElement('script');
@@ -4728,8 +5383,10 @@
     initAccount();
     initLanguage();
     initInstall();
+    initTrack();
     initVisitorStats();
     initAnalytics();
+    initRadioSync();
     initOfflineMode();
     initKeyboard();
     initServiceWorker();

@@ -14,6 +14,12 @@ window.NOOR_CONFIG = {
      تدفق الويب → انسخ معرّف القياس بالشكل G-XXXXXXXXXX */
   analyticsId: '',
 
+  /* رمز Cloudflare Web Analytics (اختياري) لتفاصيل الزوار: الدول، المدن،
+     المواقع المحيلة، الأجهزة، وكل الزيارات بلا تتبع شخصي.
+     الخطوات: dash.cloudflare.com → Analytics & Logs → Web Analytics →
+     Add a site → انسخ الرمز (Token) هنا. لا تحتاج نقل نطاقك إلى كلاودفلير. */
+  cloudflareAnalyticsToken: '',
+
   /* عدّاد الزوار العام (يعمل تلقائيًا بلا حساب).
      يمكنك تغيير الاسم والمفتاح لتخصيص عدّادك. */
   visitorCounter: {

@@ -322,6 +322,67 @@
           </label>
         </div>
 
+        <section class="radio-sync card reveal" id="radioSync" aria-label="متابعة الآيات مع التلاوة">
+          <div class="radio-sync-head">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span>
+            <div class="radio-sync-intro">
+              <span class="overline">متابعة الآيات</span>
+              <h2>اقرأ الآيات والتفسير مع التلاوة</h2>
+              <p>اختر إذاعة قرآنية ثم شغّل «متابعة الآيات» لعرض الآية الحالية مع تفسيرها وترجمتها حسب لغة الموقع. تعمل المتابعة بتلاوة متصلة من المصحف (البث المباشر للإذاعات لا يتيح معرفة الآية الحالية).</p>
+            </div>
+            <div class="radio-sync-actions">
+              <button class="btn btn-gold" id="radioSyncStart" type="button">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-headphones"></use></svg>
+                متابعة الآيات
+              </button>
+              <button class="btn btn-ghost" id="radioSyncStop" type="button" hidden>إيقاف المتابعة</button>
+            </div>
+          </div>
+
+          <div class="radio-sync-body" id="radioSyncBody" hidden>
+            <div class="radio-sync-top">
+              <div>
+                <h3 id="radioSyncTitle" aria-live="polite">سورة الفاتحة — الآية ١</h3>
+                <p class="radio-sync-meta" id="radioSyncMeta">إذاعة القرآن الكريم</p>
+              </div>
+              <label class="listen-reciter-pick radio-sync-reciter">
+                <span>القارئ</span>
+                <select id="radioSyncReciter" aria-label="اختيار قارئ التلاوة"></select>
+              </label>
+            </div>
+            <p class="radio-sync-text notranslate" id="radioSyncText" translate="no" aria-live="polite"></p>
+            <p class="listen-reciter" id="radioSyncFallback" hidden></p>
+            <div class="radio-sync-controls">
+              <button class="listen-skip" id="radioSyncPrev" type="button" aria-label="الآية السابقة">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-prev"></use></svg>
+              </button>
+              <button class="listen-play" id="radioSyncPlay" type="button" aria-label="تشغيل">
+                <svg aria-hidden="true" focusable="false" class="icon play-i"><use href="#i-play"></use></svg>
+                <svg aria-hidden="true" focusable="false" class="icon pause-i"><use href="#i-pause"></use></svg>
+              </button>
+              <button class="listen-skip" id="radioSyncNext" type="button" aria-label="الآية التالية">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-next"></use></svg>
+              </button>
+            </div>
+            <div class="radio-sync-panels">
+              <div class="radio-sync-panel">
+                <div class="radio-sync-panel-head">
+                  <h4>التفسير</h4>
+                  <select id="radioSyncTafsir" aria-label="اختيار كتاب التفسير"></select>
+                </div>
+                <div class="radio-sync-tafsir notranslate" id="radioSyncTafsirBody" translate="no"></div>
+              </div>
+              <div class="radio-sync-panel">
+                <div class="radio-sync-panel-head">
+                  <h4>الترجمة</h4>
+                  <small id="radioSyncTransLabel">—</small>
+                </div>
+                <div class="radio-sync-translation notranslate" id="radioSyncTrans" dir="auto" translate="no"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <h2 class="sr-only">قائمة الإذاعات</h2>
         <div class="grid-note" id="radioNote"></div>
         <div class="stations-grid" id="stationsGrid"></div>
@@ -354,6 +415,7 @@
             <label class="select-box">
               <span>الخط</span>
               <select id="quranFontSelect" aria-label="اختيار خط المصحف">
+                <option value="hafs">مصحف المدينة</option>
                 <option value="amiri">أميري قرآن</option>
                 <option value="noto">نسخ</option>
                 <option value="scheherazade">شهرزاد</option>
@@ -467,8 +529,14 @@
                 <span class="frame-corner fc-tr" aria-hidden="true"></span>
                 <span class="frame-corner fc-bl" aria-hidden="true"></span>
                 <span class="frame-corner fc-br" aria-hidden="true"></span>
+                <div class="page-chrome" id="pageChrome" hidden aria-hidden="true">
+                  <span class="pc-side" id="pageJuz">الجزء ١</span>
+                  <span class="pc-title" id="pageSurahNames">سورة الفاتحة</span>
+                  <span class="pc-side" id="pageHizb">الحزب ١</span>
+                </div>
                 <div class="bismillah" id="bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
                 <div class="verses" id="verses"></div>
+                <div class="page-foot" id="pageFoot" hidden aria-hidden="true"><span id="pageFootNum">١</span></div>
               </div>
               <p class="tafsir-hint">
                 <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-info"></use></svg>
@@ -800,7 +868,60 @@
             <span class="overline">إحصاء الزيارات</span>
             <p class="visitor-number"><strong id="visitorCount">—</strong> <span id="visitorLabel">زيارة للموقع</span></p>
             <small class="muted" id="visitorNote">عدّاد عام بسيط لا يجمع بيانات شخصية، ويُحدَّث مرة واحدة في كل جلسة تصفح.</small>
+            <a class="text-btn admin-link" href="#admin">لوحة إدارة الزيارات <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg></a>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= لوحة الإدارة ================= -->
+    <section class="page" id="admin" data-page="admin" hidden>
+      <div class="container">
+        <div class="page-head reveal">
+          <div>
+            <span class="overline">إدارة الموقع</span>
+            <h1>لوحة الزيارات والإحصاءات</h1>
+            <p>ملخص مباشر لزيارات الموقع، وتفاصيل جهازك، وخطوات تفعيل إحصاءات مفصلة لجميع الزوار (الدول والمدن والمواقع المُحيلة والأجهزة).</p>
+          </div>
+          <a class="btn btn-ghost" href="#account">رجوع للحساب</a>
+        </div>
+
+        <div class="admin-grid">
+          <section class="admin-card card reveal" aria-label="ملخص الزيارات">
+            <div class="panel-title"><h3>ملخص الزيارات</h3><span class="count-chip" id="adminUpdated">—</span></div>
+            <div class="admin-stats" id="adminStats">
+              <div class="admin-stat"><span>إجمالي الزيارات</span><strong id="statTotal">—</strong></div>
+              <div class="admin-stat"><span>اليوم</span><strong id="statToday">—</strong></div>
+              <div class="admin-stat"><span>هذا الأسبوع</span><strong id="statWeek">—</strong></div>
+              <div class="admin-stat"><span>هذا الشهر</span><strong id="statMonth">—</strong></div>
+            </div>
+            <p class="panel-hint">عدّادات مجمّعة بلا بيانات شخصية — تُحتسب كل جلسة تصفح مرة واحدة.</p>
+            <div class="admin-pages-block">
+              <h4>توزيع الزيارات على صفحات الموقع</h4>
+              <div class="admin-bars" id="adminPageBars"></div>
+            </div>
+          </section>
+
+          <section class="admin-card card reveal" aria-label="تفاصيل زيارتك الحالية">
+            <div class="panel-title"><h3>هذا الجهاز والزيارة الحالية</h3><span class="count-chip" id="adminDeviceChip">—</span></div>
+            <div class="admin-device" id="adminDevice">
+              <p class="panel-hint">جارٍ جمع تفاصيل الجهاز…</p>
+            </div>
+          </section>
+
+          <section class="admin-card card reveal admin-server" aria-label="إحصاءات جميع الزوار">
+            <div class="panel-title"><h3>مواقع الزوار بالتفصيل (كل الزوار)</h3></div>
+            <p>معرفة الدول والمدن والمواقع التي جاء منها كل الزوار تحتاج خدمة تحليلات مجانية مربوطة بالموقع. الموقع جاهز للربط فورًا:</p>
+            <ol class="admin-steps">
+              <li><strong>Cloudflare Web Analytics (موصى به — مجاني وبلا كوكيز):</strong> أنشئ حسابًا على <span class="ltr">dash.cloudflare.com</span> → Web Analytics → Add a site (اكتب رابط الموقع) → انسخ الـ Token والصقه في <span class="ltr">cloudflareAnalyticsToken</span> داخل <span class="ltr">js/config.js</span>. تعطيك اللوحة الدول والمواقع المُحيلة والصفحات والأجهزة.</li>
+              <li><strong>Google Analytics 4 (للمدن أيضًا):</strong> أنشئ مقاسًا على <span class="ltr">analytics.google.com</span> → انسخ معرّف القياس <span class="ltr">G-XXXX</span> والصقه في <span class="ltr">analyticsId</span> داخل <span class="ltr">js/config.js</span>. تعطيك المدن والأجهزة والمصادر في الوقت الفعلي.</li>
+            </ol>
+            <div class="admin-links">
+              <a class="btn btn-ghost" href="https://dash.cloudflare.com/" target="_blank" rel="noopener">لوحة Cloudflare</a>
+              <a class="btn btn-ghost" href="https://analytics.google.com/" target="_blank" rel="noopener">لوحة Google Analytics</a>
+            </div>
+            <p class="panel-hint" id="adminServerNote">حالة الربط: غير مفعّل بعد.</p>
+          </section>
         </div>
       </div>
     </section>
@@ -917,6 +1038,7 @@
       </div>
       <div class="player-eq" id="playerEq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="player-actions">
+        <button class="icon-btn" id="playerReader" type="button" aria-label="فتح متابعة الآيات" title="الآيات مع التلاوة" hidden><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></button>
         <button class="icon-btn" id="playerPrev" type="button" aria-label="الإذاعة السابقة"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-prev"></use></svg></button>
         <button class="icon-btn" id="playerNext" type="button" aria-label="الإذاعة التالية"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-next"></use></svg></button>
         <button class="icon-btn fav-btn" id="playerFav" type="button" aria-label="إضافة للمفضلة" aria-pressed="false">
