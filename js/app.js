@@ -25,64 +25,34 @@
   const KAABA = { lat: 21.4225, lng: 39.8262 };
 
   /* استماع الآية الواحدة: مجلد القارئ في mp3quran ← معرّف نسخة الآية-بآية.
-     عند عدم وجود القارئ نستخدم صوت مشاري العفاسي. */
+     هذه النسخ فقط متاحة فعليًا على cdn.islamic.network؛ غير المذكور
+     يُستمع له بصوت مشاري العفاسي مع تنبيه مرة واحدة. */
   const AYAH_AUDIO_CDN = 'https://cdn.islamic.network/quran/audio/';
   const DEFAULT_AYAH_EDITION = 'ar.alafasy';
   const AYAH_EDITIONS = {
     'mishary-alafasy': 'ar.alafasy',
-    'abdulbasit-abdulsamad': 'ar.abdulbasitmurattal',
-    'abdulrahman-sudais': 'ar.abdurrahmaansudais',
-    'saud-shuraim': 'ar.saoodshuraym',
+    'mahmoud-husary': 'ar.husary',
     'maher-muaiqly': 'ar.mahermuaiqly',
     'ahmad-ajmi': 'ar.ahmedajamy',
     'ali-hudhaifi': 'ar.hudhaify',
-    'muhammad-ayyub': 'ar.muhammadayyoub',
-    'mahmoud-husary': 'ar.husary',
-    'muhammad-minshawi': 'ar.minshawi',
     'abubakr-shatri': 'ar.shaatree',
-    'fares-abbad': 'ar.faresabbad',
-    'khalid-jalil': 'ar.khalidaljalil',
-    'nasser-qatami': 'ar.nasseralqatami',
-    'muhammad-luhaidan': 'ar.muhammadalluhaidan',
-    'adel-kalbani': 'ar.adilkalbani',
-    'abdullah-juhani': 'ar.abdullahawadaljuhani',
-    'abdulbari-thubaiti': 'ar.abdulbariaththubaity',
-    'abdulaziz-zahrani': 'ar.abdulazizazzahrani',
-    'abdulkareem-hazmi': 'ar.abdulkareemalhazmi',
-    'abdullah-matrood': 'ar.abdullahalmatrood',
-    'abdullah-basfar': 'ar.abdullahbasfar',
+    'muhammad-minshawi': 'ar.minshawi',
+    'muhammad-ayyub': 'ar.muhammadayyoub',
     'muhammad-jibreel': 'ar.muhammadjibreel',
-    'ibrahim-akhdar': 'ar.ibrahimakhbar',
-    'muhammad-tablawi': 'ar.mohamedtablawi',
-    'mahmoud-banna': 'ar.mahmoudalialbanna',
-    'mustafa-ismail': 'ar.mustafaismail',
-    'mahmoud-rifai': 'ar.mahmoodalrifai',
-    'nabil-rifai': 'ar.nabilarrifai',
+    'abdulbasit-abdulsamad': 'ar.abdulbasitmurattal',
+    'abdullah-basfar': 'ar.abdullahbasfar',
+    'abdulrahman-sudais': 'ar.abdurrahmaansudais',
     'hani-rifai': 'ar.hanirifai',
-    'yasser-dosari': 'ar.yasseraldossari',
-    'ali-souissi': 'ar.alihajjajsouissi',
-    'omar-kazabri': 'ar.omaralkazabri',
-    'hassan-saleh': 'ar.hassansaleh',
-    'zain-ahmad': 'ar.alzainmohamedahmed',
-    'dokali-alim': 'ar.muhammadalaalimaldokali',
-    'laayoun-kouchi': 'ar.laayounelkouchi',
-    'ahmad-hawashi': 'ar.ahmadalhawashy',
-    'ashri-omran': 'ar.alashryomran',
-    'husayni-azazi': 'ar.alhusaynialazazi',
-    'ahmad-tarabulsi': 'ar.ahmadkhaderaltarabulsi',
-    'ahmad-amer': 'ar.ahmedamir',
-    'ahmad-saber': 'ar.ahmedsaber',
-    'khalid-qahtani': 'ar.khaledalqahtani',
-    'muhammad-muhaisni': 'ar.mohamedalmohisni',
-    'salah-budair': 'ar.salahalbudair',
-    'jamaan-osaimi': 'ar.jamaanalosaimi',
-    'abdulmohsen-harthi': 'ar.abdulmohsenalharthy',
-    'ibrahim-dosari': 'ar.ibrahimaldossari',
-    'ibrahim-jormy': 'ar.ibrahimaljormy',
-    'abdullah-khayyat': 'ar.abdullahkhayat',
-    'yousef-shoaey': 'ar.yousufalshoaey',
-    'yasser-salama': 'ar.yassersalama'
+    'saud-shuraim': 'ar.saoodshuraym'
   };
+  /* هذه النسخ متاحة بجودة 64 فقط (قطع 128 يعيد 403). */
+  const AYAH_LOW_EDITIONS = new Set([
+    'ar.abdulbasitmurattal',
+    'ar.abdullahbasfar',
+    'ar.abdurrahmaansudais',
+    'ar.hanirifai',
+    'ar.saoodshuraym'
+  ]);
 
   const THEMES = ['dark', 'light', 'midnight', 'sepia', 'blue'];
   const LIGHT_THEMES = ['light', 'sepia'];
@@ -1868,8 +1838,19 @@
     if (!ayahActiveKey || !ayahAudio || ayahAudio.dataset.key !== ayahActiveKey) return;
     const edition = ayahAudio.dataset.edition;
     const number = ayahAudio.dataset.n;
-    if (failedUrl && failedUrl.indexOf('/64/') === -1 && edition && number) {
+    if (failedUrl && failedUrl.indexOf('/64/') === -1 && edition && number && !AYAH_LOW_EDITIONS.has(edition)) {
       playAyahSource(ayahAudioUrl(edition, number, 64));
+      return;
+    }
+    if (edition && edition !== DEFAULT_AYAH_EDITION && number) {
+      const recKey = String(state.reciter);
+      if (ayahFallbackNotified !== recKey) {
+        ayahFallbackNotified = recKey;
+        const recName = (RECITERS[state.reciter] || {}).name || '';
+        toast('تعذر تشغيل تلاوة ' + (recName || 'القارئ المختار') + ' — نستخدم صوت مشاري العفاسي', 3800);
+      }
+      ayahAudio.dataset.edition = DEFAULT_AYAH_EDITION;
+      playAyahSource(ayahAudioUrl(DEFAULT_AYAH_EDITION, number, 128));
       return;
     }
     stopAyahPlayback();
@@ -1926,7 +1907,7 @@
     audio.dataset.key = key;
     audio.dataset.edition = edition;
     audio.dataset.n = String(number);
-    playAyahSource(ayahAudioUrl(edition, number, 128));
+    playAyahSource(ayahAudioUrl(edition, number, AYAH_LOW_EDITIONS.has(edition) ? 64 : 128));
   }
 
   /* ------------------------- وضع الاستماع ------------------------- */
