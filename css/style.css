@@ -1596,11 +1596,17 @@ input[type='range']::-moz-range-thumb {
   word-spacing: 0.02em;
 }
 .verse {
-  transition: background-color 0.2s;
+  transition: background-color 0.2s, box-shadow 0.2s;
   border-radius: 6px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 .verse:hover {
   background: rgba(230, 198, 124, 0.06);
+}
+.verse.is-reciting {
+  background: var(--gold-soft);
+  box-shadow: 0 0 0 1.5px var(--gold), 0 0 16px rgba(230, 198, 124, 0.22);
 }
 .page-bar {
   display: flex;

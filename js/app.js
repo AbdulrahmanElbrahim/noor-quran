@@ -24,6 +24,66 @@
   const CAIRO = STATIONS.find((s) => s.eg && s.name.indexOf('القاهرة') > -1) || STATIONS[0];
   const KAABA = { lat: 21.4225, lng: 39.8262 };
 
+  /* استماع الآية الواحدة: مجلد القارئ في mp3quran ← معرّف نسخة الآية-بآية.
+     عند عدم وجود القارئ نستخدم صوت مشاري العفاسي. */
+  const AYAH_AUDIO_CDN = 'https://cdn.islamic.network/quran/audio/';
+  const DEFAULT_AYAH_EDITION = 'ar.alafasy';
+  const AYAH_EDITIONS = {
+    'mishary-alafasy': 'ar.alafasy',
+    'abdulbasit-abdulsamad': 'ar.abdulbasitmurattal',
+    'abdulrahman-sudais': 'ar.abdurrahmaansudais',
+    'saud-shuraim': 'ar.saoodshuraym',
+    'maher-muaiqly': 'ar.mahermuaiqly',
+    'ahmad-ajmi': 'ar.ahmedajamy',
+    'ali-hudhaifi': 'ar.hudhaify',
+    'muhammad-ayyub': 'ar.muhammadayyoub',
+    'mahmoud-husary': 'ar.husary',
+    'muhammad-minshawi': 'ar.minshawi',
+    'abubakr-shatri': 'ar.shaatree',
+    'fares-abbad': 'ar.faresabbad',
+    'khalid-jalil': 'ar.khalidaljalil',
+    'nasser-qatami': 'ar.nasseralqatami',
+    'muhammad-luhaidan': 'ar.muhammadalluhaidan',
+    'adel-kalbani': 'ar.adilkalbani',
+    'abdullah-juhani': 'ar.abdullahawadaljuhani',
+    'abdulbari-thubaiti': 'ar.abdulbariaththubaity',
+    'abdulaziz-zahrani': 'ar.abdulazizazzahrani',
+    'abdulkareem-hazmi': 'ar.abdulkareemalhazmi',
+    'abdullah-matrood': 'ar.abdullahalmatrood',
+    'abdullah-basfar': 'ar.abdullahbasfar',
+    'muhammad-jibreel': 'ar.muhammadjibreel',
+    'ibrahim-akhdar': 'ar.ibrahimakhbar',
+    'muhammad-tablawi': 'ar.mohamedtablawi',
+    'mahmoud-banna': 'ar.mahmoudalialbanna',
+    'mustafa-ismail': 'ar.mustafaismail',
+    'mahmoud-rifai': 'ar.mahmoodalrifai',
+    'nabil-rifai': 'ar.nabilarrifai',
+    'hani-rifai': 'ar.hanirifai',
+    'yasser-dosari': 'ar.yasseraldossari',
+    'ali-souissi': 'ar.alihajjajsouissi',
+    'omar-kazabri': 'ar.omaralkazabri',
+    'hassan-saleh': 'ar.hassansaleh',
+    'zain-ahmad': 'ar.alzainmohamedahmed',
+    'dokali-alim': 'ar.muhammadalaalimaldokali',
+    'laayoun-kouchi': 'ar.laayounelkouchi',
+    'ahmad-hawashi': 'ar.ahmadalhawashy',
+    'ashri-omran': 'ar.alashryomran',
+    'husayni-azazi': 'ar.alhusaynialazazi',
+    'ahmad-tarabulsi': 'ar.ahmadkhaderaltarabulsi',
+    'ahmad-amer': 'ar.ahmedamir',
+    'ahmad-saber': 'ar.ahmedsaber',
+    'khalid-qahtani': 'ar.khaledalqahtani',
+    'muhammad-muhaisni': 'ar.mohamedalmohisni',
+    'salah-budair': 'ar.salahalbudair',
+    'jamaan-osaimi': 'ar.jamaanalosaimi',
+    'abdulmohsen-harthi': 'ar.abdulmohsenalharthy',
+    'ibrahim-dosari': 'ar.ibrahimaldossari',
+    'ibrahim-jormy': 'ar.ibrahimaljormy',
+    'abdullah-khayyat': 'ar.abdullahkhayat',
+    'yousef-shoaey': 'ar.yousufalshoaey',
+    'yasser-salama': 'ar.yassersalama'
+  };
+
   const THEMES = ['dark', 'light', 'midnight', 'sepia', 'blue'];
   const LIGHT_THEMES = ['light', 'sepia'];
   const THEME_COLORS = {
@@ -482,6 +542,7 @@
     }
     if (page === 'download') refreshInstallHint();
     if (page !== 'quran' && !surahAudio.paused) surahAudio.pause();
+    if (page !== 'quran') stopAyahPlayback();
   }
 
   function router() {
@@ -1480,11 +1541,12 @@
         current = s;
       }
       html +=
-        '<span class="verse" data-s="' + (s + 1) + '" data-a="' + (i + 1) + '">' +
+        '<span class="verse" data-s="' + (s + 1) + '" data-a="' + (i + 1) + '" title="اضغط للاستماع إلى الآية">' +
         window.QURAN_TEXT[s][i] + ' ' + ayahButtonHtml(s + 1, i + 1) + '</span> ';
     });
     box.classList.add('is-pages');
     box.innerHTML = html || '<p class="panel-hint">لا توجد آيات في هذه الصفحة.</p>';
+    reattachAyahHighlight();
     const bismillah = $('#bismillah');
     if (bismillah) bismillah.hidden = true;
     const bar = $('#pageBar');
@@ -1559,6 +1621,7 @@
     const box = $('#verses');
     if (!box) return;
     if (!window.QURAN_TEXT) {
+      stopAyahPlayback();
       box.innerHTML = '<p class="panel-hint">جارٍ تحميل نص المصحف…</p>';
       return;
     }
@@ -1573,8 +1636,9 @@
     const surah = window.QURAN_TEXT[state.surah - 1];
     if (!surah) return;
     box.innerHTML = surah
-      .map((text, i) => '<span class="verse" data-s="' + state.surah + '" data-a="' + (i + 1) + '">' + text + ' ' + ayahButtonHtml(state.surah, i + 1) + '</span>')
+      .map((text, i) => '<span class="verse" data-s="' + state.surah + '" data-a="' + (i + 1) + '" title="اضغط للاستماع إلى الآية">' + text + ' ' + ayahButtonHtml(state.surah, i + 1) + '</span>')
       .join(' ');
+    reattachAyahHighlight();
     const bismillah = $('#bismillah');
     if (bismillah) bismillah.hidden = state.surah === 1 || state.surah === 9;
   }
@@ -1724,6 +1788,136 @@
     }
   }
 
+  /* ------------------------- استماع الآية الواحدة ------------------------- */
+
+  let ayahAudio = null;
+  let ayahActiveEl = null;
+  let ayahActiveKey = '';
+  let ayahFallbackNotified = '';
+  let ayahSeq = 0;
+
+  function ayahEditionForCurrentReciter() {
+    const rec = RECITERS[state.reciter];
+    if (!rec || !rec.server) return null;
+    const m = /\/audio\/([^/]+)\//.exec(rec.server);
+    return (m && AYAH_EDITIONS[m[1]]) || null;
+  }
+
+  function globalAyahNumber(surah, ayah) {
+    let total = 0;
+    for (let s = 0; s < surah - 1 && s < SURAH_META.length; s++) {
+      total += Number((SURAH_META[s] || {}).count) || 0;
+    }
+    return total + ayah;
+  }
+
+  function ayahAudioUrl(edition, number, bitrate) {
+    return AYAH_AUDIO_CDN + bitrate + '/' + edition + '/' + number + '.mp3';
+  }
+
+  function clearAyahHighlight() {
+    if (ayahActiveEl) ayahActiveEl.classList.remove('is-reciting');
+    ayahActiveEl = null;
+  }
+
+  function reattachAyahHighlight() {
+    if (!ayahActiveKey) return;
+    const parts = ayahActiveKey.split(':');
+    const box = $('#verses');
+    const el = box && parts.length === 2
+      ? box.querySelector('.verse[data-s="' + parts[0] + '"][data-a="' + parts[1] + '"]')
+      : null;
+    clearAyahHighlight();
+    if (!el) {
+      stopAyahPlayback();
+      return;
+    }
+    ayahActiveEl = el;
+    el.classList.add('is-reciting');
+  }
+
+  function stopAyahPlayback() {
+    if (ayahAudio) {
+      ayahAudio.pause();
+      ayahAudio.removeAttribute('src');
+      delete ayahAudio.dataset.key;
+      try { ayahAudio.load(); } catch (e) { /* تجاهل */ }
+    }
+    clearAyahHighlight();
+    ayahActiveKey = '';
+  }
+
+  function playAyahSource(url) {
+    const audio = ensureAyahAudio();
+    const seq = ++ayahSeq;
+    audio.src = url;
+    const playing = audio.play();
+    if (playing && playing.catch) {
+      playing.catch((err) => {
+        if (seq !== ayahSeq) return;
+        if (err && err.name === 'AbortError') return;
+        handleAyahFailure(url);
+      });
+    }
+  }
+
+  function handleAyahFailure(failedUrl) {
+    if (!ayahActiveKey || !ayahAudio || ayahAudio.dataset.key !== ayahActiveKey) return;
+    const edition = ayahAudio.dataset.edition;
+    const number = ayahAudio.dataset.n;
+    if (failedUrl && failedUrl.indexOf('/64/') === -1 && edition && number) {
+      playAyahSource(ayahAudioUrl(edition, number, 64));
+      return;
+    }
+    stopAyahPlayback();
+    toast('تعذر تشغيل الآية — تحقق من الاتصال أو جرّب قارئًا آخر');
+  }
+
+  function ensureAyahAudio() {
+    if (ayahAudio) return ayahAudio;
+    ayahAudio = new Audio();
+    ayahAudio.preload = 'none';
+    ayahAudio.addEventListener('ended', () => {
+      clearAyahHighlight();
+      ayahActiveKey = '';
+    });
+    return ayahAudio;
+  }
+
+  function playAyah(surah, ayah, verseEl) {
+    if (!surah || !ayah) return;
+    const key = surah + ':' + ayah;
+    if (ayahActiveKey === key && ayahAudio && !ayahAudio.paused) {
+      stopAyahPlayback();
+      return;
+    }
+    if (!navigator.onLine) {
+      toast('الاستماع للآية يحتاج اتصال إنترنت');
+      return;
+    }
+    const mapped = ayahEditionForCurrentReciter();
+    const edition = mapped || DEFAULT_AYAH_EDITION;
+    if (!mapped) {
+      const recKey = String(state.reciter);
+      if (ayahFallbackNotified !== recKey) {
+        ayahFallbackNotified = recKey;
+        const recName = (RECITERS[state.reciter] || {}).name || '';
+        toast('لا يتوفر تسجيل آية بآية لـ ' + (recName || 'هذا القارئ') + ' — نستخدم صوت مشاري العفاسي', 3800);
+      }
+    }
+    if (surahAudio && !surahAudio.paused) surahAudio.pause();
+    stopAyahPlayback();
+    const audio = ensureAyahAudio();
+    const number = globalAyahNumber(surah, ayah);
+    ayahActiveKey = key;
+    ayahActiveEl = verseEl || null;
+    if (ayahActiveEl) ayahActiveEl.classList.add('is-reciting');
+    audio.dataset.key = key;
+    audio.dataset.edition = edition;
+    audio.dataset.n = String(number);
+    playAyahSource(ayahAudioUrl(edition, number, 128));
+  }
+
   function initQuran() {
     loadReciter();
     renderSurahList();
@@ -1784,6 +1978,7 @@
         const rec = RECITERS[state.reciter];
         Store.set('reciter', state.reciter);
         if (rec) persistSetting('reciterServer', rec.server);
+        stopAyahPlayback();
         prepareSurahAudio(state.surah);
         if (!reciterHasSurah(rec, state.surah)) {
           if (wasPlaying) toast('أوقفنا التلاوة — القارئ الجديد لم يسجل هذه السورة');
@@ -1807,8 +2002,15 @@
     if (versesBox) {
       versesBox.addEventListener('click', (e) => {
         const btn = e.target.closest('.ayah-num');
-        if (!btn) return;
-        openTafsir(Number(btn.dataset.s), Number(btn.dataset.a));
+        if (btn) {
+          openTafsir(Number(btn.dataset.s), Number(btn.dataset.a));
+          return;
+        }
+        const verse = e.target.closest('.verse');
+        if (!verse) return;
+        const selection = window.getSelection ? String(window.getSelection()) : '';
+        if (selection.trim()) return;
+        playAyah(Number(verse.dataset.s), Number(verse.dataset.a), verse);
       });
     }
 
@@ -1825,6 +2027,7 @@
 
     if (surahAudio) {
       surahAudio.addEventListener('play', () => {
+        stopAyahPlayback();
         if (play) {
           play.classList.add('is-playing');
           play.setAttribute('aria-label', 'إيقاف السورة');
