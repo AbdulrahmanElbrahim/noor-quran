@@ -378,6 +378,7 @@
     ayahImg: {
       size: Store.get('ayahImgSize', 'square'),
       style: Store.get('ayahImgStyle', 'emerald'),
+      face: Store.get('ayahImgFace', 'hafs'),
       font: clamp(Number(Store.get('ayahImgFont', 40)) || 40, 26, 58),
       tafsir: Store.get('ayahImgTafsir', false) === true,
       count: 1
@@ -4504,6 +4505,14 @@
     wide: [1200, 675]
   };
 
+  const AYAH_IMG_FACES = {
+    hafs: { css: '"Uthmanic HAFS", "Amiri Quran", serif', scale: 1, lh: 1.78 },
+    amiri: { css: '"Amiri Quran", "Traditional Arabic", serif', scale: 1, lh: 1.9 },
+    naskh: { css: '"Noto Naskh Arabic", "Amiri Quran", serif', scale: 1.18, lh: 1.75 },
+    scheherazade: { css: '"Scheherazade New", "Amiri Quran", serif', scale: 1.12, lh: 1.9 },
+    cairo: { css: 'Cairo, "Noto Naskh Arabic", sans-serif', scale: 1, lh: 1.7 }
+  };
+
   const AYAH_IMG_STYLES = {
     emerald: {
       bg1: '#0c2a21', bg2: '#123b2d', glow: 'rgba(230,198,124,0.14)',
@@ -4657,19 +4666,20 @@
     }
 
     const ayahH = tafsirText ? totalH * 0.62 : totalH;
+    const face = AYAH_IMG_FACES[state.ayahImg.face] || AYAH_IMG_FACES.hafs;
     const ayahText = arr
       .slice(v.ayah - 1, end)
       .map((t, i) => t + '  ﴿' + arNum(v.ayah + i) + '﴾')
       .join(' ');
 
-    let fs = Math.round(clamp(Number(state.ayahImg.font) || 40, 26, 58) * (W / 700));
+    let fs = Math.round(clamp(Number(state.ayahImg.font) || 40, 26, 58) * (W / 700) * face.scale);
     let lines = [];
     for (; fs >= 22; fs -= 2) {
-      ctx.font = '400 ' + fs + 'px "Uthmanic HAFS", "Amiri Quran", serif';
+      ctx.font = '400 ' + fs + 'px ' + face.css;
       lines = wrapCanvasLines(ctx, ayahText, maxW);
-      if (lines.length * fs * 1.78 <= ayahH) break;
+      if (lines.length * fs * face.lh <= ayahH) break;
     }
-    const lh = fs * 1.78;
+    const lh = fs * face.lh;
     const maxLines = Math.max(1, Math.floor(ayahH / lh));
     if (lines.length > maxLines) {
       lines = lines.slice(0, maxLines);
@@ -4702,7 +4712,7 @@
     const groupH = blockH + (tLines.length ? gap * 2.4 + tLines.length * tlh : 0);
     const groupTop = contentTop + Math.max(0, (totalH - groupH) / 2);
 
-    ctx.font = '400 ' + fs + 'px "Uthmanic HAFS", "Amiri Quran", serif';
+    ctx.font = '400 ' + fs + 'px ' + face.css;
     ctx.fillStyle = st.text;
     lines.forEach((ln, i) => ctx.fillText(ln, W / 2, groupTop + lh / 2 + i * lh));
 
@@ -4731,6 +4741,8 @@
     if (sizeSel) sizeSel.value = state.ayahImg.size;
     const styleSel = $('#ayahImgStyle');
     if (styleSel) styleSel.value = state.ayahImg.style;
+    const faceSel = $('#ayahImgFace');
+    if (faceSel) faceSel.value = AYAH_IMG_FACES[state.ayahImg.face] ? state.ayahImg.face : 'hafs';
     const fontInput = $('#ayahImgFont');
     if (fontInput) fontInput.value = String(state.ayahImg.font);
     const fontOut = $('#ayahImgFontOut');
@@ -4745,7 +4757,9 @@
     const sample = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
     Promise.all([
       document.fonts.load('400 40px "Uthmanic HAFS"', sample),
+      document.fonts.load('400 40px "Amiri Quran"', sample),
       document.fonts.load('400 20px "Noto Naskh Arabic"', sample),
+      document.fonts.load('400 40px "Scheherazade New"', sample),
       document.fonts.load('700 22px Cairo', sample)
     ]).catch(() => null).then(drawAyahImage);
   }
@@ -4773,6 +4787,15 @@
         if (!AYAH_IMG_STYLES[style.value]) style.value = 'emerald';
         state.ayahImg.style = style.value;
         Store.set('ayahImgStyle', state.ayahImg.style);
+        drawAyahImage();
+      });
+    }
+    const face = $('#ayahImgFace');
+    if (face) {
+      face.addEventListener('change', () => {
+        if (!AYAH_IMG_FACES[face.value]) face.value = 'hafs';
+        state.ayahImg.face = face.value;
+        Store.set('ayahImgFace', state.ayahImg.face);
         drawAyahImage();
       });
     }
