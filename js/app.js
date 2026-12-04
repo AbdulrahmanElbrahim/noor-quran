@@ -629,11 +629,20 @@
     observeReveals();
 
     if (page === 'quran') {
+      if (radioSyncOn) {
+        state.surah = clamp(radioSyncPos.surah, 1, SURAH_META.length);
+        state.quranPageSurah = state.surah;
+        state.quranPage = pageOfAyah(radioSyncPos.surah, radioSyncPos.ayah);
+      }
       syncSurahHeader(state.surah);
       const list = $('#surahList');
       if (!list || list.dataset.q !== state.surahQuery || !list.children.length) renderSurahList();
       if (window.QURAN_TEXT) renderVerses();
       else ensureQuran().then(renderVerses).catch(() => {});
+      if (radioSyncOn) {
+        const el = document.querySelector('#verses .verse.is-reciting');
+        if (el) el.scrollIntoView({ block: 'center' });
+      }
     }
     if (page === 'prayer') ensurePrayer(false);
     if (page === 'radio' && !window.QURAN_TEXT) ensureQuran().catch(() => {});
@@ -653,11 +662,9 @@
     if (page === 'admin') renderAdmin();
     trackPageView(page);
     if (page !== 'quran' && !surahAudio.paused) surahAudio.pause();
-    if (page !== 'quran') {
-      if (!(radioSyncOn && page === 'radio')) stopAyahPlayback();
-      if (listenMode) exitListenMode();
-    }
-    if (page !== 'radio' && radioSyncOn) radioSyncStop();
+    if (page !== 'quran' && !(radioSyncOn && page === 'radio')) stopAyahPlayback();
+    if (page !== 'quran' && listenMode) exitListenMode();
+    if (page !== 'radio' && page !== 'quran' && radioSyncOn) radioSyncStop();
   }
 
   function router() {
@@ -1703,11 +1710,13 @@
     let current = -1;
     entries.forEach(([s, i]) => {
       if (s !== current) {
-        const meta = SURAH_META[s] || { name: '', type: '', count: 0 };
-        html +=
-          '<div class="page-surah-head"><strong>سورة ' + esc(meta.name) + '</strong><small>' +
-          esc(meta.type) + ' • ' + arNum(meta.count) + ' آية</small></div>';
-        if (s !== 0 && s !== 8) html += '<div class="page-basmala">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>';
+        if (i === 0) {
+          const meta = SURAH_META[s] || { name: '', type: '', count: 0 };
+          html +=
+            '<div class="page-surah-head"><strong>سورة ' + esc(meta.name) + '</strong><small>' +
+            esc(meta.type) + ' • ' + arNum(meta.count) + ' آية</small></div>';
+          if (s !== 0 && s !== 8) html += '<div class="page-basmala">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>';
+        }
         current = s;
       }
       html +=
@@ -2120,7 +2129,7 @@
       : null;
     clearAyahHighlight();
     if (!el) {
-      stopAyahPlayback();
+      if (!radioSyncOn && !listenMode) stopAyahPlayback();
       return;
     }
     ayahActiveEl = el;
@@ -2130,6 +2139,25 @@
   function clearWordHighlight() {
     if (wordActiveEl) wordActiveEl.classList.remove('is-word-playing');
     wordActiveEl = null;
+  }
+
+  /* أثناء التلاوة المتصلة: اقلب صفحة المصحف إلى صفحة الآية الجارية وأبرزها */
+  function followMushafPage(surah, ayah) {
+    if (state.page !== 'quran' || state.quranMode !== 'pages') return;
+    if (!(radioSyncOn || listenMode)) return;
+    if (!window.QURAN_PAGES) return;
+    const p = pageOfAyah(surah, ayah);
+    const flipped = p !== state.quranPage;
+    if (flipped) {
+      state.quranPageSurah = surah;
+      renderQuranPage(p, { keepSurah: true });
+    }
+    const el = document.querySelector('#verses .verse[data-s="' + surah + '"][data-a="' + ayah + '"]');
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (flipped || r.top < 90 || r.bottom > window.innerHeight - 40) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   }
 
   function stopAyahPlayback() {
@@ -2269,12 +2297,13 @@
     stopAyahPlayback();
     ensureAyahAudio();
     ayahActiveKey = key;
-    ayahActiveEl = verseEl || null;
+    ayahActiveEl = verseEl || document.querySelector('#verses .verse[data-s="' + surah + '"][data-a="' + ayah + '"]');
     if (ayahActiveEl) ayahActiveEl.classList.add('is-reciting');
     ayahAudio.dataset.key = key;
     ayahPlan = plan;
     ayahPlanIdx = 0;
     playAyahSource(ayahPlan[0]);
+    followMushafPage(surah, ayah);
   }
 
   function playWord(surah, ayah, word, wordEl) {

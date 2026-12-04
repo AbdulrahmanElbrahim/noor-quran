@@ -1928,6 +1928,8 @@ input[type='range']::-moz-range-thumb {
 .verse.is-reciting {
   background: var(--gold-soft);
   box-shadow: 0 0 0 1.5px var(--gold), 0 0 16px rgba(230, 198, 124, 0.22);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 .qword {
   cursor: pointer;
