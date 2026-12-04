@@ -1315,6 +1315,230 @@ body.nav-open #menuToggle .i-open {
   background: var(--gold-soft);
   color: var(--gold-text-strong);
 }
+.listen-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--gold-line);
+  border-radius: 11px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.listen-toggle .icon {
+  width: 17px;
+  height: 17px;
+}
+.listen-toggle:hover {
+  background: var(--gold-soft);
+  color: var(--gold-text-strong);
+}
+.listen-toggle[aria-pressed="true"] {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  color: var(--gold-text-strong);
+}
+
+#quran.is-listening .mushaf-tools,
+#quran.is-listening .surah-panel {
+  display: none;
+}
+#quran.is-listening .mushaf-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mushaf.is-listening .mushaf-head,
+.mushaf.is-listening .surah-audio,
+.mushaf.is-listening .mushaf-body,
+.mushaf.is-listening .mushaf-foot {
+  display: none;
+}
+
+.listen-mode {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 480px;
+  padding: 48px 28px 32px;
+  text-align: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 16%, var(--gold-soft), transparent 62%),
+    linear-gradient(180deg, var(--surface-2), transparent 72%);
+}
+.listen-mode[hidden] {
+  display: none;
+}
+.listen-ring {
+  position: absolute;
+  top: 6%;
+  left: 50%;
+  width: 280px;
+  height: 280px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border: 1px solid var(--gold-line);
+  box-shadow: 0 0 0 30px rgba(230, 198, 124, 0.03), 0 0 0 68px rgba(230, 198, 124, 0.02);
+  pointer-events: none;
+}
+.listen-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  font-weight: 700;
+  color: var(--gold-text);
+}
+.listen-stanza {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+}
+.listen-surah {
+  font-family: var(--font-quran);
+  font-size: clamp(34px, 6vw, 50px);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--text-strong);
+}
+.listen-ayah {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--gold-text-strong);
+}
+.listen-reciter {
+  font-size: 12px;
+  color: var(--muted);
+}
+.listen-progress {
+  width: min(420px, 82%);
+  height: 5px;
+  margin: 24px auto 6px;
+  border-radius: 4px;
+  background: rgba(230, 198, 124, 0.22);
+  overflow: hidden;
+}
+[data-theme="light"] .listen-progress {
+  background: rgba(169, 127, 43, 0.2);
+}
+.listen-progress span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--gold-strong), var(--gold));
+  transition: width 0.25s linear;
+}
+.listen-times {
+  width: min(420px, 82%);
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.listen-controls {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin: 24px 0 10px;
+}
+.listen-skip {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 1px solid var(--gold-line);
+  background: var(--surface-2);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s;
+}
+.listen-skip:hover {
+  background: var(--gold-soft);
+  transform: scale(1.04);
+}
+.listen-skip .icon {
+  width: 22px;
+  height: 22px;
+}
+.listen-skip:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.listen-play {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(140deg, var(--gold-strong), var(--gold));
+  color: var(--accent-ink, #13231d);
+  cursor: pointer;
+  box-shadow: 0 18px 40px -18px rgba(230, 198, 124, 0.7);
+  transition: transform 0.2s;
+}
+.listen-play:hover {
+  transform: scale(1.05);
+}
+.listen-play .icon {
+  width: 30px;
+  height: 30px;
+}
+.listen-play .pause-i {
+  display: none;
+}
+.listen-play.is-playing .play-i {
+  display: none;
+}
+.listen-play.is-playing .pause-i {
+  display: block;
+}
+.listen-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.listen-exit {
+  margin-top: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.listen-exit .icon {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 640px) {
+  .listen-mode {
+    min-height: 420px;
+    padding: 38px 18px 26px;
+  }
+  .listen-ring {
+    width: 220px;
+    height: 220px;
+  }
+  .listen-controls {
+    gap: 20px;
+  }
+  .listen-play {
+    width: 68px;
+    height: 68px;
+  }
+  .listen-skip {
+    width: 48px;
+    height: 48px;
+  }
+}
 
 .mushaf-layout {
   display: grid;

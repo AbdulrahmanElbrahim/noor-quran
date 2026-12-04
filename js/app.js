@@ -542,7 +542,10 @@
     }
     if (page === 'download') refreshInstallHint();
     if (page !== 'quran' && !surahAudio.paused) surahAudio.pause();
-    if (page !== 'quran') stopAyahPlayback();
+    if (page !== 'quran') {
+      stopAyahPlayback();
+      if (listenMode) exitListenMode();
+    }
   }
 
   function router() {
@@ -1878,9 +1881,17 @@
     ayahAudio = new Audio();
     ayahAudio.preload = 'none';
     ayahAudio.addEventListener('ended', () => {
+      if (listenMode) {
+        listenStep(1);
+        return;
+      }
       clearAyahHighlight();
       ayahActiveKey = '';
     });
+    ayahAudio.addEventListener('timeupdate', syncListenProgress);
+    ayahAudio.addEventListener('durationchange', syncListenProgress);
+    ayahAudio.addEventListener('play', syncListenPlayState);
+    ayahAudio.addEventListener('pause', syncListenPlayState);
     return ayahAudio;
   }
 
@@ -1916,6 +1927,176 @@
     audio.dataset.edition = edition;
     audio.dataset.n = String(number);
     playAyahSource(ayahAudioUrl(edition, number, 128));
+  }
+
+  /* ------------------------- وضع الاستماع ------------------------- */
+
+  let listenMode = false;
+  let listenPos = { surah: 1, ayah: 1 };
+
+  function totalAyahCount() {
+    return SURAH_META.reduce((sum, m) => sum + (Number((m || {}).count) || 0), 0);
+  }
+
+  function ayahFromGlobal(n) {
+    let total = 0;
+    for (let s = 0; s < SURAH_META.length; s++) {
+      const count = Number((SURAH_META[s] || {}).count) || 0;
+      if (n <= total + count) return { surah: s + 1, ayah: Math.max(1, n - total) };
+      total += count;
+    }
+    const last = SURAH_META.length;
+    return { surah: last, ayah: Number((SURAH_META[last - 1] || {}).count) || 1 };
+  }
+
+  function listenClock(sec) {
+    const t = Math.max(0, Math.floor(Number(sec) || 0));
+    const s = t % 60;
+    return arNum(Math.floor(t / 60)) + ':' + arNum(s < 10 ? '0' + s : String(s));
+  }
+
+  function listenKey() {
+    return listenPos.surah + ':' + listenPos.ayah;
+  }
+
+  function syncListenPlayState() {
+    const btn = $('#listenPlay');
+    if (!btn) return;
+    const active = !!(ayahAudio && ayahAudio.dataset.key === listenKey() && !ayahAudio.paused);
+    btn.classList.toggle('is-playing', active);
+    btn.setAttribute('aria-label', active ? 'إيقاف مؤقت' : 'تشغيل');
+  }
+
+  function syncListenProgress() {
+    if (!listenMode) return;
+    const fill = $('#listenFill');
+    const elapsed = $('#listenElapsed');
+    const totalEl = $('#listenTotal');
+    const cur = ayahAudio ? Number(ayahAudio.currentTime) || 0 : 0;
+    const dur = ayahAudio && isFinite(ayahAudio.duration) ? Number(ayahAudio.duration) || 0 : 0;
+    if (fill) fill.style.width = dur > 0 ? Math.min(100, (cur / dur) * 100).toFixed(1) + '%' : '0%';
+    if (elapsed) elapsed.textContent = listenClock(cur);
+    if (totalEl) totalEl.textContent = listenClock(dur);
+  }
+
+  function syncListenUI() {
+    if (!listenMode) return;
+    const meta = SURAH_META[listenPos.surah - 1] || {};
+    const surahEl = $('#listenSurah');
+    if (surahEl) surahEl.textContent = 'سورة ' + (meta.name || '');
+    const ayahEl = $('#listenAyah');
+    if (ayahEl) ayahEl.textContent = 'الآية ' + arNum(listenPos.ayah) + ' من ' + arNum(meta.count || 1);
+    const recEl = $('#listenReciter');
+    if (recEl) {
+      const rec = RECITERS[state.reciter];
+      const mapped = ayahEditionForCurrentReciter();
+      recEl.textContent = rec ? 'بصوت ' + rec.name + (mapped ? '' : ' — بتلاوة مشاري العفاسي') : '';
+    }
+    const g = globalAyahNumber(listenPos.surah, listenPos.ayah);
+    const prev = $('#listenPrev');
+    if (prev) prev.disabled = g <= 1;
+    const next = $('#listenNext');
+    if (next) next.disabled = g >= totalAyahCount();
+    syncListenPlayState();
+  }
+
+  function listenStart(surah, ayah) {
+    const s = clamp(Number(surah) || 1, 1, SURAH_META.length);
+    const count = Number((SURAH_META[s - 1] || {}).count) || 1;
+    const a = clamp(Number(ayah) || 1, 1, count);
+    listenPos = { surah: s, ayah: a };
+    if (state.surah !== s) {
+      state.surah = s;
+      Store.set('lastSurah', s);
+      prepareSurahAudio(s);
+    }
+    syncSurahHeader(s);
+    setLastRead({ surah: s, ayah: a, page: pageOfAyah(s, a) });
+    syncListenUI();
+    playAyah(s, a, null);
+    syncListenProgress();
+  }
+
+  function listenStep(delta) {
+    const g = globalAyahNumber(listenPos.surah, listenPos.ayah) + delta;
+    if (g < 1) return;
+    if (g > totalAyahCount()) {
+      stopAyahPlayback();
+      syncListenPlayState();
+      syncListenProgress();
+      toast('وصلت إلى نهاية المصحف');
+      return;
+    }
+    const next = ayahFromGlobal(g);
+    listenStart(next.surah, next.ayah);
+  }
+
+  function listenToggle() {
+    if (ayahAudio && ayahAudio.dataset.key === listenKey() && ayahAudio.src) {
+      if (ayahAudio.paused) {
+        const p = ayahAudio.play();
+        if (p && p.catch) {
+          p.catch((err) => {
+            if (!(err && err.name === 'AbortError')) listenStart(listenPos.surah, listenPos.ayah);
+          });
+        }
+      } else {
+        ayahAudio.pause();
+      }
+      return;
+    }
+    listenStart(listenPos.surah, listenPos.ayah);
+  }
+
+  function enterListenMode(pos) {
+    if (!listenMode) {
+      listenMode = true;
+      const section = $('#quran');
+      if (section) section.classList.add('is-listening');
+      const card = $('#mushafView');
+      if (card) card.classList.add('is-listening');
+      const panel = $('#listenMode');
+      if (panel) panel.hidden = false;
+      const btn = $('#modeListen');
+      if (btn) btn.setAttribute('aria-pressed', 'true');
+    }
+    if (pos && pos.surah) {
+      listenPos = { surah: pos.surah, ayah: pos.ayah };
+      syncListenUI();
+      syncListenProgress();
+    }
+    const playBtn = $('#listenPlay');
+    if (playBtn) playBtn.focus({ preventScroll: true });
+  }
+
+  function exitListenMode() {
+    if (!listenMode) return;
+    listenMode = false;
+    stopAyahPlayback();
+    const section = $('#quran');
+    if (section) section.classList.remove('is-listening');
+    const card = $('#mushafView');
+    if (card) card.classList.remove('is-listening');
+    const panel = $('#listenMode');
+    if (panel) panel.hidden = true;
+    const btn = $('#modeListen');
+    if (btn) btn.setAttribute('aria-pressed', 'false');
+    const s = listenPos.surah;
+    const a = listenPos.ayah;
+    state.surah = s;
+    Store.set('lastSurah', s);
+    syncSurahHeader(s);
+    if (state.quranMode === 'pages' && window.QURAN_PAGES) {
+      state.quranPageSurah = s;
+      state.quranPage = pageOfAyah(s, a);
+      renderQuranPage(state.quranPage, { keepSurah: true });
+    } else {
+      renderVerses();
+    }
+    setLastRead({ surah: s, ayah: a, page: pageOfAyah(s, a) });
+    const target = document.querySelector('.verse[data-s="' + s + '"][data-a="' + a + '"]');
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    else if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function initQuran() {
@@ -1979,6 +2160,7 @@
         Store.set('reciter', state.reciter);
         if (rec) persistSetting('reciterServer', rec.server);
         stopAyahPlayback();
+        if (listenMode) syncListenUI();
         prepareSurahAudio(state.surah);
         if (!reciterHasSurah(rec, state.surah)) {
           if (wasPlaying) toast('أوقفنا التلاوة — القارئ الجديد لم يسجل هذه السورة');
@@ -2010,9 +2192,39 @@
         if (!verse) return;
         const selection = window.getSelection ? String(window.getSelection()) : '';
         if (selection.trim()) return;
-        playAyah(Number(verse.dataset.s), Number(verse.dataset.a), verse);
+        const s = Number(verse.dataset.s);
+        const a = Number(verse.dataset.a);
+        playAyah(s, a, verse);
+        enterListenMode({ surah: s, ayah: a });
       });
     }
+
+    const listenBtn = $('#modeListen');
+    if (listenBtn) {
+      listenBtn.addEventListener('click', () => {
+        if (listenMode) {
+          exitListenMode();
+          return;
+        }
+        const lr = state.lastRead || { surah: state.surah, ayah: 1 };
+        const s = clamp(Number(lr.surah) || state.surah, 1, SURAH_META.length);
+        const count = Number((SURAH_META[s - 1] || {}).count) || 1;
+        const a = clamp(Number(lr.ayah) || 1, 1, count);
+        enterListenMode({ surah: s, ayah: a });
+        listenStart(s, a);
+      });
+    }
+    const listenPlayBtn = $('#listenPlay');
+    if (listenPlayBtn) listenPlayBtn.addEventListener('click', listenToggle);
+    const listenPrevBtn = $('#listenPrev');
+    if (listenPrevBtn) listenPrevBtn.addEventListener('click', () => listenStep(-1));
+    const listenNextBtn = $('#listenNext');
+    if (listenNextBtn) listenNextBtn.addEventListener('click', () => listenStep(1));
+    const listenExitBtn = $('#listenExit');
+    if (listenExitBtn) listenExitBtn.addEventListener('click', exitListenMode);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && listenMode) exitListenMode();
+    });
 
     let readingTimer = null;
     window.addEventListener(
