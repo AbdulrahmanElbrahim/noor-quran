@@ -4904,8 +4904,8 @@
   const AYAH_SHARE_TARGETS = {
     whatsapp: {
       name: 'واتساب',
-      tip: 'الصقها في محادثة واتساب (Ctrl+V)',
-      url: (text) => 'https://wa.me/?text=' + encodeURIComponent(text)
+      tip: 'افتح محادثة في واتساب والصق الصورة (Ctrl+V)',
+      url: () => 'https://web.whatsapp.com/'
     },
     telegram: {
       name: 'تلجرام',
