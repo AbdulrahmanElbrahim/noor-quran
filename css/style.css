@@ -3292,6 +3292,82 @@ button.ayah-num:focus-visible {
 .privacy-note strong { display: block; margin-bottom: 2px; }
 .privacy-note p { font-size: 12px; color: var(--muted); }
 
+.provider-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-line);
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.provider-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.provider-badge[hidden] { display: none; }
+
+.google-signin { margin-top: 14px; }
+.or-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 12px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.or-divider::before,
+.or-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--gold-line);
+}
+.google-btn { display: flex; justify-content: center; min-height: 44px; }
+.google-signin .field-hint { text-align: center; margin-top: 8px; }
+.google-signin .form-error { text-align: center; margin-top: 6px; }
+
+.visitor-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 16px 18px;
+}
+.visitor-card .feature-icon { flex: 0 0 auto; }
+.visitor-card .visitor-number {
+  margin: 4px 0 2px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.visitor-card .visitor-number strong {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--gold-text);
+  line-height: 1;
+  margin-inline-end: 4px;
+}
+.visitor-card small { font-size: 11.5px; }
+
+.profile-avatar,
+.p-avatar { overflow: hidden; }
+.profile-avatar img,
+.p-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: 50%;
+}
+
+
 /* ============================================================
    النوافذ
    ============================================================ */

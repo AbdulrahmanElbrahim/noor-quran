@@ -663,6 +663,7 @@
                 <span class="overline">الحساب الحالي</span>
                 <h2 id="profileName">—</h2>
                 <p id="profileSince">—</p>
+                <span class="provider-badge" id="profileProvider" hidden></span>
               </div>
               <button class="btn btn-ghost" id="profileAppearance" type="button">تغيير المظهر</button>
             </div>
@@ -706,6 +707,12 @@
               <p class="form-error" id="createError" role="alert"></p>
               <button class="btn btn-gold full" type="submit">إنشاء الحساب</button>
             </form>
+            <div class="google-signin" id="googleSignin" hidden>
+              <div class="or-divider"><span>أو</span></div>
+              <div class="google-btn" id="googleBtnMount"></div>
+              <p class="field-hint" id="googleHint">تسجيل الدخول بجوجل يملأ اسمك وصورتك تلقائيًا، والحساب يظل محفوظًا على هذا الجهاز.</p>
+              <p class="form-error" id="googleError" role="alert"></p>
+            </div>
             <p class="source-note">الحساب محفوظ في هذا المتصفح فقط. حذف بيانات المتصفح أو استخدام وضع التصفح الخاص يمحو الحساب، لذا صدّر نسخة احتياطية من وقت لآخر.</p>
           </div>
 
@@ -728,7 +735,16 @@
           <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-info"></use></svg>
           <div>
             <strong>خصوصيتك أولًا</strong>
-            <p>حساباتك وتقدمك محفوظة داخل متصفحك على هذا الجهاز فقط، ولا تُرسَل إلى أي خادم. رمز PIN يمنع فتح الحساب من شخص آخر على نفس الجهاز، لكنه ليس تشفيرًا كاملًا لبيانات المتصفح.</p>
+            <p>حساباتك وتقدمك محفوظة داخل متصفحك على هذا الجهاز فقط، ولا تُرسَل إلى أي خادم. رمز PIN يمنع فتح الحساب من شخص آخر على نفس الجهاز، لكنه ليس تشفيرًا كاملًا لبيانات المتصفح. وتسجيل الدخول بجوجل يمنحنا اسمك وصورتك فقط لإنشاء الحساب محليًا.</p>
+          </div>
+        </div>
+
+        <div class="visitor-card card reveal" id="visitorCard">
+          <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-globe"></use></svg></span>
+          <div>
+            <span class="overline">إحصاء الزيارات</span>
+            <p class="visitor-number"><strong id="visitorCount">—</strong> <span id="visitorLabel">زيارة للموقع</span></p>
+            <small class="muted" id="visitorNote">عدّاد عام بسيط لا يجمع بيانات شخصية، ويُحدَّث مرة واحدة في كل جلسة تصفح.</small>
           </div>
         </div>
       </div>
@@ -1051,6 +1067,7 @@
   <script src="js/data/quran-pages.js" defer></script>
   <script src="js/data/tafsirs.js" defer></script>
   <script src="js/data/languages.js" defer></script>
+  <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
   <script src="js/app.js" defer></script>
 </body>

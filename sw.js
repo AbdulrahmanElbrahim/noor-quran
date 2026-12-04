@@ -1,12 +1,13 @@
 /* عامل الخدمة — يخزّن ملفات الموقع للعمل دون إنترنت.
    البث المباشر ومواقيت الصلاة تحتاج إنترنت دائمًا. */
 
-const CACHE = 'noor-quran-v9';
+const CACHE = 'noor-quran-v10';
 const CORE = [
   './',
   './index.html',
   './manifest.webmanifest',
   './css/style.css',
+  './js/config.js',
   './js/app.js',
   './js/data/stations.js',
   './js/data/surahs.js',

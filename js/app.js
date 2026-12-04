@@ -476,7 +476,10 @@
       if (!box || (cat && box.dataset.cat !== cat.id)) renderAzkar();
     }
     if (page === 'tasbih') renderTasbih();
-    if (page === 'account') renderAccount();
+    if (page === 'account') {
+      renderAccount();
+      mountGoogleButton();
+    }
     if (page === 'download') refreshInstallHint();
     if (page !== 'quran' && !surahAudio.paused) surahAudio.pause();
   }
@@ -3090,12 +3093,17 @@
           ? 'سورة ' + info.surah + ' • صفحة ' + arNum(info.page || 1)
           : 'لم يبدأ القراءة بعد';
         const initial = (p.name || 'ن').trim().charAt(0) || 'ن';
+        const avatarUrl = safeAvatarUrl(p.avatar);
         const isCurrent = p.id === currentId;
         return (
           '<button class="profile-item' + (isCurrent ? ' is-current' : '') + '" type="button" data-id="' + esc(p.id) + '">' +
-            '<span class="p-avatar" aria-hidden="true">' + esc(initial) + '</span>' +
+            '<span class="p-avatar" aria-hidden="true">' +
+              (avatarUrl
+                ? '<img src="' + esc(avatarUrl) + '" alt="" loading="lazy" referrerpolicy="no-referrer" />'
+                : esc(initial)) +
+            '</span>' +
             '<span class="p-info"><strong>' + esc(p.name) + (isCurrent ? ' <em class="current-tag">الحالي</em>' : '') + '</strong><small>' + esc(sub) + '</small></span>' +
-            '<span class="p-pill">' + (p.pinHash ? 'PIN' : (isCurrent ? 'مفتوح' : 'دخول')) + '</span>' +
+            '<span class="p-pill">' + (p.provider === 'google' ? 'Google' : p.pinHash ? 'PIN' : (isCurrent ? 'مفتوح' : 'دخول')) + '</span>' +
           '</button>'
         );
       })
@@ -3112,9 +3120,22 @@
       const name = $('#profileName');
       if (name) name.textContent = p.name;
       const avatar = $('#profileAvatar');
-      if (avatar) avatar.textContent = (p.name || 'ن').trim().charAt(0) || 'ن';
+      if (avatar) {
+        const avatarUrl = safeAvatarUrl(p.avatar);
+        avatar.innerHTML = avatarUrl
+          ? '<img src="' + esc(avatarUrl) + '" alt="" referrerpolicy="no-referrer" />'
+          : esc((p.name || 'ن').trim().charAt(0) || 'ن');
+      }
+      const provider = $('#profileProvider');
+      if (provider) {
+        const viaGoogle = p.provider === 'google';
+        provider.hidden = !viaGoogle;
+        provider.textContent = viaGoogle ? 'مربوط بحساب Google' : '';
+      }
       const since = $('#profileSince');
-      if (since) since.textContent = 'عضو منذ ' + formatProfileDate(p.createdAt);
+      if (since) {
+        since.textContent = 'عضو منذ ' + formatProfileDate(p.createdAt) + (p.provider === 'google' && p.email ? ' • ' + p.email : '');
+      }
       const lr = p.lastRead || null;
       const page = lr ? clamp(Number(lr.page) || pageOfAyah(lr.surah, lr.ayah), 1, 604) : 0;
       const percent = page ? clamp(Math.round((page / 604) * 100), 1, 100) : 0;
@@ -3447,6 +3468,263 @@
         toast('مرحبًا ' + p.name);
       }, { startup: true });
     }
+  }
+
+  /* ------------------------- تسجيل الدخول بحساب جوجل ------------------------- */
+
+  const NOOR_CONFIG = window.NOOR_CONFIG || {};
+  const GOOGLE_GSI_SRC = 'https://accounts.google.com/gsi/client';
+
+  function googleClientId() {
+    const id = typeof NOOR_CONFIG.googleClientId === 'string' ? NOOR_CONFIG.googleClientId.trim() : '';
+    return /^[\w-]+\.apps\.googleusercontent\.com$/.test(id) ? id : '';
+  }
+
+  function safeAvatarUrl(url) {
+    const u = String(url || '').trim();
+    return /^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//i.test(u) ? u : '';
+  }
+
+  function googleError(message) {
+    const el = $('#googleError');
+    if (el) el.textContent = message;
+    toast(message, 3600);
+  }
+
+  function decodeIdToken(token) {
+    const parts = String(token || '').split('.');
+    if (parts.length !== 3) return null;
+    try {
+      let b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      b64 += '='.repeat((4 - (b64.length % 4)) % 4);
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function handleGoogleCredential(response) {
+    const errEl = $('#googleError');
+    if (errEl) errEl.textContent = '';
+    const payload = decodeIdToken(response && response.credential);
+    const clientId = googleClientId();
+    if (!payload || !payload.sub || !payload.email) {
+      googleError('تعذر قراءة بيانات حساب جوجل — حاول مرة أخرى.');
+      return;
+    }
+    const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+    if (aud.indexOf(clientId) === -1) {
+      googleError('استجابة جوجل غير صالحة لهذا الموقع — أعد المحاولة.');
+      return;
+    }
+    if (Number(payload.exp) * 1000 < Date.now()) {
+      googleError('انتهت صلاحية تسجيل الدخول — أعد المحاولة.');
+      return;
+    }
+
+    const sub = String(payload.sub);
+    const email = String(payload.email).trim().slice(0, 90);
+    const picture = safeAvatarUrl(payload.picture);
+    const givenName = String(payload.name || email.split('@')[0] || 'حساب جوجل').trim().slice(0, 30);
+    const list = getProfiles();
+    let profile = list.find((p) => p.googleId === sub);
+    if (!profile && email) {
+      profile = list.find((p) => p.email && p.email.toLowerCase() === email.toLowerCase());
+    }
+
+    if (profile) {
+      profile.googleId = sub;
+      profile.provider = 'google';
+      profile.email = email;
+      if (picture) profile.avatar = picture;
+      if (!profile.name) profile.name = givenName || 'حساب جوجل';
+      saveProfiles(list);
+    } else {
+      let name = givenName.length >= 2 ? givenName : 'حساب جوجل';
+      while (list.some((p) => p.name === name)) name = (name + ' جوجل').slice(0, 30);
+      profile = {
+        id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+        name: name,
+        createdAt: Date.now(),
+        provider: 'google',
+        googleId: sub,
+        email: email,
+        avatar: picture,
+        pinSalt: null,
+        pinHash: null,
+        settings: {
+          theme: document.documentElement.dataset.theme || 'dark',
+          accent: state.accent,
+          quranFont: state.quranFont,
+          quranFontFamily: state.quranFontFamily,
+          quranMode: state.quranMode,
+          tafsir: state.tafsir,
+          reciterServer: (RECITERS[state.reciter] || {}).server || null
+        },
+        favs: Array.from(favorites),
+        lastRead: state.lastRead || null
+      };
+      list.push(profile);
+      saveProfiles(list);
+    }
+
+    if (profile.id === activeProfileId()) {
+      toast('أنت داخل هذا الحساب بالفعل');
+      return;
+    }
+    const proceed = () => {
+      if (window.google && google.accounts && google.accounts.id) {
+        try { google.accounts.id.disableAutoSelect(); } catch (e) { /* تجاهل */ }
+      }
+      Store.set('activeProfile', profile.id);
+      markProfileUnlocked(profile.id);
+      toast('تم تسجيل الدخول باسم ' + (profile.name || 'حسابك'));
+      setTimeout(() => location.reload(), 450);
+    };
+    if (profile.pinHash && !isProfileUnlocked(profile.id)) requestUnlock(profile, proceed);
+    else proceed();
+  }
+
+  let googleScriptPromise = null;
+
+  function loadGoogleScript() {
+    if (window.google && window.google.accounts && window.google.accounts.id) return Promise.resolve(true);
+    if (googleScriptPromise) return googleScriptPromise;
+    googleScriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = GOOGLE_GSI_SRC;
+      script.async = true;
+      script.defer = true;
+      script.onload = () => resolve(true);
+      script.onerror = () => reject(new Error('google-script'));
+      document.head.appendChild(script);
+    });
+    return googleScriptPromise;
+  }
+
+  function mountGoogleButton() {
+    const wrap = $('#googleSignin');
+    const mount = $('#googleBtnMount');
+    const clientId = googleClientId();
+    if (!wrap || !mount) return;
+    if (!clientId) {
+      wrap.hidden = true;
+      return;
+    }
+    wrap.hidden = false;
+    loadGoogleScript()
+      .then(() => {
+        if (!(window.google && google.accounts && google.accounts.id)) throw new Error('google-missing');
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          callback: handleGoogleCredential,
+          ux_mode: 'popup',
+          auto_select: false,
+          cancel_on_tap_outside: true
+        });
+        mount.innerHTML = '';
+        const light = document.documentElement.dataset.theme === 'light';
+        const width = Math.min(320, Math.max(200, Math.round(mount.clientWidth || 280)));
+        window.google.accounts.id.renderButton(mount, {
+          type: 'standard',
+          theme: light ? 'outline' : 'filled_black',
+          size: 'large',
+          shape: 'pill',
+          text: 'continue_with',
+          logo_alignment: 'start',
+          locale: 'ar',
+          width: width
+        });
+      })
+      .catch(() => {
+        const hint = $('#googleHint');
+        if (hint) hint.textContent = 'تعذر تحميل تسجيل الدخول بجوجل — تحقق من اتصال الإنترنت، أو أنشئ حسابًا بالاسم.';
+        mount.hidden = true;
+      });
+  }
+
+  /* ------------------------- عدد الزوار ------------------------- */
+
+  const COUNTER_API = 'https://abacus.jasoncameron.dev';
+  const VISIT_HIT_KEY = 'noor.visitHit';
+
+  function counterConfig() {
+    const c = NOOR_CONFIG.visitorCounter || {};
+    if (!c.enabled) return null;
+    const ns = String(c.namespace || '').trim();
+    const key = String(c.key || '').trim();
+    if (!ns || !key) return null;
+    return { ns: ns, key: key, label: String(c.label || 'زيارة للموقع') };
+  }
+
+  function renderVisits(value) {
+    const count = $('#visitorCount');
+    const label = $('#visitorLabel');
+    const cfg = counterConfig();
+    if (count && Number.isFinite(value)) count.textContent = arNum(Math.max(0, Math.round(value)));
+    if (label && cfg) label.textContent = cfg.label;
+  }
+
+  function initVisitorStats() {
+    const card = $('#visitorCard');
+    const cfg = counterConfig();
+    if (!cfg) {
+      if (card) card.hidden = true;
+      return;
+    }
+    if (card) card.hidden = false;
+    const cached = Number(Store.get('visits', 0)) || 0;
+    if (cached > 0) renderVisits(cached);
+    const note = $('#visitorNote');
+    if (!navigator.onLine) {
+      if (note) note.textContent = 'لا يوجد اتصال — نعرض آخر عدد محفوظ من الزيارات.';
+      return;
+    }
+    let counted = '';
+    try { counted = sessionStorage.getItem(VISIT_HIT_KEY) || ''; } catch (e) { /* تجاهل */ }
+    const mode = counted ? 'get' : 'hit';
+    const url = COUNTER_API + '/' + mode + '/' + encodeURIComponent(cfg.ns) + '/' + encodeURIComponent(cfg.key);
+    fetch(url, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const value = data && Number(data.value);
+        if (!Number.isFinite(value)) return;
+        Store.set('visits', value);
+        renderVisits(value);
+        if (!counted) {
+          try { sessionStorage.setItem(VISIT_HIT_KEY, '1'); } catch (e) { /* تجاهل */ }
+        }
+      })
+      .catch(() => {
+        if (note && !cached) note.textContent = 'تعذر جلب عدد الزيارات الآن — سيُحدّث عند توفر الاتصال.';
+      });
+  }
+
+  /* ------------------------- إحصاءات جوجل (اختياري) ------------------------- */
+
+  function initAnalytics() {
+    const id = typeof NOOR_CONFIG.analyticsId === 'string' ? NOOR_CONFIG.analyticsId.trim() : '';
+    if (!/^G-[A-Z0-9]{4,}$/i.test(id)) return;
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id);
+    document.head.appendChild(script);
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { window.dataLayer.push(arguments); };
+    window.gtag('js', new Date());
+    window.gtag('config', id, { send_page_view: false });
+    const sendPageView = () => {
+      window.gtag('event', 'page_view', {
+        page_title: document.title,
+        page_location: location.href,
+        page_path: location.pathname + location.search + location.hash
+      });
+    };
+    sendPageView();
+    window.addEventListener('hashchange', () => setTimeout(sendPageView, 0));
   }
 
   /* ------------------------- الرئيسية والإقلاع ------------------------- */
@@ -3819,6 +4097,8 @@
     initAccount();
     initLanguage();
     initInstall();
+    initVisitorStats();
+    initAnalytics();
     initOfflineMode();
     initKeyboard();
     initServiceWorker();
