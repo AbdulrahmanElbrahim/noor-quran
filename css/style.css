@@ -1459,7 +1459,7 @@ body.nav-open #menuToggle .i-open {
   max-width: 760px;
   max-height: 34vh;
   margin: 14px auto 0;
-  padding: 0 8px;
+  padding: 3px 10px 11px;
   overflow-y: auto;
   font-family: var(--font-quran);
   font-size: clamp(21px, 3.4vw, 30px);
