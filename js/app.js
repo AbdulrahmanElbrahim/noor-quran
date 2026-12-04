@@ -4828,7 +4828,7 @@
       });
     }
     document.querySelectorAll('[data-share-image]').forEach((btn) => {
-      btn.addEventListener('click', shareAyahImage);
+      btn.addEventListener('click', btn.dataset.shareImage === 'whatsapp' ? shareToWhatsapp : shareAyahImage);
     });
   }
 
@@ -4874,6 +4874,51 @@
         toast('المشاركة غير مدعومة هنا — نُزّلت الصورة لتحميلها');
         downloadAyahImage();
       }
+    }, 'image/png');
+  }
+
+  function copyImageToClipboard(blob) {
+    if (!navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem) return Promise.resolve(false);
+    try {
+      return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(() => true).catch(() => false);
+    } catch (e) {
+      return Promise.resolve(false);
+    }
+  }
+
+  function shareToWhatsapp() {
+    const text = ayahShareText();
+    const canvas = $('#ayahImgCanvas');
+    if (!text || !canvas || !canvas.toBlob) return;
+    drawAyahImage();
+    const waUrl = 'https://wa.me/?text=' + encodeURIComponent(text);
+    const mobile = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (!mobile) {
+      window.open(waUrl, '_blank', 'noopener');
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        copyImageToClipboard(blob).then((ok) => {
+          if (ok) {
+            toast('نُسخت الصورة — الصقها في محادثة واتساب (Ctrl+V)');
+            return;
+          }
+          toast('المشاركة غير مدعومة هنا — نُزّلت الصورة لتحميلها');
+          downloadAyahImage();
+        });
+      }, 'image/png');
+      return;
+    }
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const file = new File([blob], ayahImageName(), { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: 'آية من القرآن الكريم', text }).catch(() => {});
+        return;
+      }
+      window.open(waUrl, '_blank', 'noopener');
+      copyImageToClipboard(blob).then((ok) => {
+        if (!ok) downloadAyahImage();
+      });
     }, 'image/png');
   }
 
