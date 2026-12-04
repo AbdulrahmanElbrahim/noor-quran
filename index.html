@@ -327,11 +327,13 @@
 
         <section class="radio-sync card reveal" id="radioSync" aria-label="متابعة الآيات مع التلاوة">
           <div class="radio-sync-head">
-            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span>
+            <button class="feature-icon radio-sync-toggle" id="radioSyncToggle" type="button" aria-label="تشغيل متابعة الآيات" aria-pressed="false" title="تشغيل متابعة الآيات">
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg>
+            </button>
             <div class="radio-sync-intro">
               <span class="overline">متابعة الآيات</span>
               <h2>اقرأ الآيات والتفسير مع التلاوة</h2>
-              <p>عند تشغيل أي إذاعة تظهر الآيات تلقائيًا مع تفسيرها وترجمتها حسب لغة الموقع. ولأن البث المباشر لا يكشف الآية الحالية، تُوقَف الإذاعة مؤقتًا وتُشغَّل تلاوة متصلة، وزر «إيقاف المتابعة والعودة للبث» يعيدك إلى الإذاعة. يمكنك تعطيل العرض التلقائي من الخيار بجانب الأزرار.</p>
+              <p>عند تشغيل أي إذاعة تظهر الآيات تلقائيًا مع تفسيرها وترجمتها — الإنجليزية افتراضيًا للواجهة العربية، ويمكنك اختيار أي لغة ترجمة من مربع الترجمة. ولأن البث المباشر لا يكشف الآية الحالية، تُوقَف الإذاعة مؤقتًا وتُشغَّل تلاوة متصلة، وزر «إيقاف المتابعة والعودة للبث» يعيدك إلى الإذاعة. يمكنك تعطيل العرض التلقائي من الخيار بجانب الأزرار.</p>
             </div>
             <div class="radio-sync-actions">
               <button class="btn btn-gold" id="radioSyncStart" type="button">
@@ -383,6 +385,7 @@
                 <div class="radio-sync-panel-head">
                   <h4>الترجمة</h4>
                   <small id="radioSyncTransLabel">—</small>
+                  <select id="radioSyncTransLang" aria-label="اختيار لغة الترجمة"></select>
                 </div>
                 <div class="radio-sync-translation notranslate" id="radioSyncTrans" dir="auto" translate="no"></div>
               </div>

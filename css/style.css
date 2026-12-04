@@ -4539,6 +4539,18 @@ html.font-hafs .ayah-num:focus-visible {
 .radio-sync-intro p { margin: 0; font-size: 12.5px; line-height: 1.85; color: var(--muted); }
 .radio-sync-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .radio-sync-actions .btn[hidden] { display: none; }
+.radio-sync-toggle {
+  padding: 0;
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+.radio-sync-toggle:hover {
+  transform: translateY(-2px);
+  border-color: rgba(230, 198, 124, 0.55);
+}
+.radio-sync-toggle[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--gold-soft) inset;
+  border-color: rgba(230, 198, 124, 0.55);
+}
 .radio-sync-auto {
   display: flex;
   align-items: center;

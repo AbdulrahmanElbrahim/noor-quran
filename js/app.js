@@ -372,6 +372,7 @@
       lastSalawat: 0
     },
     followAuto: Store.get('followAuto', true) !== false,
+    radioSyncTransLang: Store.get('radioSyncTransLang', ''),
     season: null
   };
 
@@ -2569,6 +2570,32 @@
     return QURAN_TRANSLATIONS[lang] || null;
   }
 
+  function radioSyncTranslationChoice() {
+    const chosen = state.radioSyncTransLang && QURAN_TRANSLATIONS[state.radioSyncTransLang];
+    if (chosen) return chosen;
+    return translationForLang(currentLang()) || QURAN_TRANSLATIONS.en;
+  }
+
+  function fillRadioSyncTransLangSelect() {
+    const select = $('#radioSyncTransLang');
+    if (!select) return;
+    if (select.dataset.ready !== '1') {
+      const seen = {};
+      const opts = ['<option value="">تلقائي — حسب لغة الموقع</option>'];
+      Object.keys(QURAN_TRANSLATIONS)
+        .sort((a, b) => QURAN_TRANSLATIONS[a].label.localeCompare(QURAN_TRANSLATIONS[b].label, 'ar'))
+        .forEach((code) => {
+          const t = QURAN_TRANSLATIONS[code];
+          if (seen[t.e]) return;
+          seen[t.e] = true;
+          opts.push('<option value="' + esc(code) + '">' + esc(t.label) + '</option>');
+        });
+      select.innerHTML = opts.join('');
+      select.dataset.ready = '1';
+    }
+    select.value = QURAN_TRANSLATIONS[state.radioSyncTransLang] ? state.radioSyncTransLang : '';
+  }
+
   function fetchVerseTranslation(key, surah, ayah) {
     const cacheKey = key + ':' + surah + ':' + ayah;
     if (radioSyncTransCache[cacheKey]) return Promise.resolve(radioSyncTransCache[cacheKey]);
@@ -2637,12 +2664,7 @@
     const label = $('#radioSyncTransLabel');
     if (!holder) return;
     const req = ++radioSyncTransReq;
-    const info = translationForLang(currentLang());
-    if (!info) {
-      if (label) label.textContent = 'العربية';
-      holder.innerHTML = '<p class="panel-hint">لغة الصفحة عربية — النص القرآني عربي أصلًا، ويظهر التفسير بالعربية.</p>';
-      return;
-    }
+    const info = radioSyncTranslationChoice();
     if (label) label.textContent = info.label;
     holder.setAttribute('dir', info.rtl ? 'rtl' : 'ltr');
     holder.innerHTML = '<p class="tafsir-loading">جارٍ تحميل الترجمة…</p>';
@@ -2735,6 +2757,15 @@
     }
   }
 
+  function syncRadioSyncToggleState() {
+    const btn = $('#radioSyncToggle');
+    if (!btn) return;
+    const labelText = radioSyncOn ? 'إيقاف متابعة الآيات والعودة للبث' : 'تشغيل متابعة الآيات';
+    btn.setAttribute('aria-pressed', radioSyncOn ? 'true' : 'false');
+    btn.setAttribute('aria-label', labelText);
+    btn.setAttribute('title', labelText);
+  }
+
   function radioSyncStart(auto) {
     const body = $('#radioSyncBody');
     if (!window.QURAN_TEXT) {
@@ -2768,6 +2799,7 @@
     const stopBtn = $('#radioSyncStop');
     if (stopBtn) stopBtn.hidden = false;
     if (body) body.hidden = false;
+    syncRadioSyncToggleState();
     syncRadioSyncUI();
     radioSyncPlayCurrent();
     const card = $('#radioSync');
@@ -2789,6 +2821,7 @@
     const resume = radioSyncPausedStation && state.currentStation && !skipResume && state.page === 'radio';
     radioSyncOn = false;
     radioSyncPausedStation = false;
+    syncRadioSyncToggleState();
     stopAyahPlayback();
     const body = $('#radioSyncBody');
     if (body) body.hidden = true;
@@ -2811,10 +2844,24 @@
 
   function initRadioSync() {
     fillRadioSyncTafsirSelect();
+    fillRadioSyncTransLangSelect();
+    const toggle = $('#radioSyncToggle');
+    if (toggle) toggle.addEventListener('click', () => {
+      if (radioSyncOn) radioSyncStop();
+      else radioSyncStart();
+    });
     const startBtn = $('#radioSyncStart');
     if (startBtn) startBtn.addEventListener('click', () => radioSyncStart());
     const stopBtn = $('#radioSyncStop');
     if (stopBtn) stopBtn.addEventListener('click', () => radioSyncStop());
+    const transLang = $('#radioSyncTransLang');
+    if (transLang) {
+      transLang.addEventListener('change', () => {
+        state.radioSyncTransLang = QURAN_TRANSLATIONS[transLang.value] ? transLang.value : '';
+        Store.set('radioSyncTransLang', state.radioSyncTransLang);
+        loadRadioSyncTranslation();
+      });
+    }
     const playBtn = $('#radioSyncPlay');
     if (playBtn) playBtn.addEventListener('click', radioSyncTogglePlay);
     const prev = $('#radioSyncPrev');
