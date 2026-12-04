@@ -555,16 +555,11 @@ img, svg {
   gap: 4px;
   flex: 0 0 auto;
 }
-#themeToggle .i-sun {
-  display: none;
+#themeToggle .icon {
+  transition: transform 0.25s;
 }
-[data-theme="light"] #themeToggle .i-moon,
-[data-theme="eid"] #themeToggle .i-moon {
-  display: none;
-}
-[data-theme="light"] #themeToggle .i-sun,
-[data-theme="eid"] #themeToggle .i-sun {
-  display: block;
+#themeToggle:hover .icon {
+  transform: rotate(-14deg) scale(1.06);
 }
 .menu-btn {
   display: none;
