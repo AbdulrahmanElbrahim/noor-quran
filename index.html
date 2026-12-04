@@ -333,7 +333,7 @@
             <div class="radio-sync-intro">
               <span class="overline">متابعة الآيات</span>
               <h2>اقرأ الآيات والتفسير مع التلاوة</h2>
-              <p>عند تشغيل أي إذاعة تظهر الآيات تلقائيًا مع تفسيرها وترجمتها — الإنجليزية افتراضيًا للواجهة العربية، ويمكنك اختيار أي لغة ترجمة من مربع الترجمة. ولأن البث المباشر لا يكشف الآية الحالية، تُوقَف الإذاعة مؤقتًا وتُشغَّل تلاوة متصلة، وزر «إيقاف المتابعة والعودة للبث» يعيدك إلى الإذاعة. يمكنك تعطيل العرض التلقائي من الخيار بجانب الأزرار.</p>
+              <p>عند تشغيل أي إذاعة تظهر الآيات تلقائيًا مع تفسيرها وترجمتها — الإنجليزية افتراضيًا للواجهة العربية، ويمكنك اختيار أي لغة ترجمة وتكبير خطها من مربع الترجمة. وإذا اخترت إذاعة قارئ (كالمنشاوي أو الحصري) ستُتلى الآيات بصوته هو ويظهر نصها مع تقدم التلاوة. ولأن البث المباشر لا يكشف الآية الحالية، تُوقَف الإذاعة مؤقتًا وتُشغَّل تلاوة متصلة، وزر «إيقاف المتابعة والعودة للبث» يعيدك إلى الإذاعة. يمكنك تعطيل العرض التلقائي من الخيار بجانب الأزرار.</p>
             </div>
             <div class="radio-sync-actions">
               <button class="btn btn-gold" id="radioSyncStart" type="button">
@@ -385,6 +385,10 @@
                 <div class="radio-sync-panel-head">
                   <h4>الترجمة</h4>
                   <small id="radioSyncTransLabel">—</small>
+                  <span class="radio-sync-trans-tools">
+                    <button class="radio-sync-font-btn" id="radioSyncTransMinus" type="button" aria-label="تصغير خط الترجمة" title="تصغير خط الترجمة">أ−</button>
+                    <button class="radio-sync-font-btn" id="radioSyncTransPlus" type="button" aria-label="تكبير خط الترجمة" title="تكبير خط الترجمة">أ+</button>
+                  </span>
                   <select id="radioSyncTransLang" aria-label="اختيار لغة الترجمة"></select>
                 </div>
                 <div class="radio-sync-translation notranslate" id="radioSyncTrans" dir="auto" translate="no"></div>

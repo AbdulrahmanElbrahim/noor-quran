@@ -373,6 +373,7 @@
     },
     followAuto: Store.get('followAuto', true) !== false,
     radioSyncTransLang: Store.get('radioSyncTransLang', ''),
+    radioSyncTransSize: Number(Store.get('radioSyncTransSize', 15)) || 15,
     season: null
   };
 
@@ -2049,6 +2050,50 @@
     return AYAH_EVERYAYAH_CDN + folder + '/' + pad(surah) + pad(ayah) + '.mp3';
   }
 
+  function normalizeArabicName(s) {
+    return String(s || '')
+      .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ة/g, 'ه')
+      .replace(/[^\u0600-\u06FFa-zA-Z0-9]/g, '')
+      .toLowerCase();
+  }
+
+  let stationReciterMap = null;
+  function reciterIndexForStation(st) {
+    if (!st || !st.name) return null;
+    if (!stationReciterMap) {
+      stationReciterMap = new Map();
+      RECITERS.forEach((rec, i) => {
+        const slug = ayahReciterSlug(rec);
+        if (!slug || (!AYAH_EVERYAYAH[slug] && !AYAH_EDITIONS[slug])) return;
+        const key = normalizeArabicName(rec.name);
+        if (key && !stationReciterMap.has(key)) stationReciterMap.set(key, i);
+      });
+    }
+    const key = normalizeArabicName(st.name);
+    if (stationReciterMap.has(key)) return stationReciterMap.get(key);
+    for (const [name, idx] of stationReciterMap) {
+      if (name.length > 6 && (key.includes(name) || name.includes(key))) return idx;
+    }
+    return null;
+  }
+
+  /* يجعل تلاوة الآيات بصوت الشيخ الذي ضغط على إذاعته إن كان له تسجيل متاح */
+  function applyStationReciter(st) {
+    const idx = reciterIndexForStation(st);
+    if (idx == null || idx === state.ayahReciter) return false;
+    state.ayahReciter = idx;
+    Store.set('ayahReciter', idx);
+    const rec = RECITERS[idx];
+    if (rec) persistSetting('ayahReciterServer', rec.server);
+    $$('#ayahReciterSelect, #listenReciterSelect, #radioSyncReciter').forEach((el) => {
+      if (el && el.value !== String(idx)) el.value = String(idx);
+    });
+    return true;
+  }
+
   function globalAyahNumber(surah, ayah) {
     let total = 0;
     for (let s = 0; s < surah - 1 && s < SURAH_META.length; s++) {
@@ -2687,6 +2732,24 @@
     btn.setAttribute('aria-label', active ? 'إيقاف مؤقت' : 'تشغيل');
   }
 
+  function setRadioSyncTransSize(size) {
+    const v = clamp(Math.round(Number(size) || 15), 13, 24);
+    state.radioSyncTransSize = v;
+    Store.set('radioSyncTransSize', v);
+    const holder = $('#radioSyncTrans');
+    if (holder) holder.style.fontSize = v + 'px';
+  }
+
+  function syncRadioSyncFallbackNote() {
+    const noteEl = $('#radioSyncFallback');
+    if (!noteEl) return;
+    const rec = RECITERS[state.ayahReciter];
+    const mapped = ayahEditionForCurrentReciter() || ayahEveryAyahFolder();
+    const note = rec && !mapped ? 'بتلاوة مشاري العفاسي' : '';
+    noteEl.textContent = note;
+    noteEl.hidden = !note;
+  }
+
   function syncRadioSyncUI() {
     if (!radioSyncOn) return;
     const meta = SURAH_META[radioSyncPos.surah - 1] || {};
@@ -2701,14 +2764,7 @@
     }
     const pick = $('#radioSyncReciter');
     if (pick && pick.value !== String(state.ayahReciter)) pick.value = String(state.ayahReciter);
-    const noteEl = $('#radioSyncFallback');
-    if (noteEl) {
-      const rec = RECITERS[state.ayahReciter];
-      const mapped = ayahEditionForCurrentReciter() || ayahEveryAyahFolder();
-      const note = rec && !mapped ? 'بتلاوة مشاري العفاسي' : '';
-      noteEl.textContent = note;
-      noteEl.hidden = !note;
-    }
+    syncRadioSyncFallbackNote();
     const textEl = $('#radioSyncText');
     if (textEl) {
       const text = window.QURAN_TEXT
@@ -2807,8 +2863,17 @@
   }
 
   function maybeFollowStation(st) {
-    if (!state.followAuto || state.page !== 'radio') return;
-    if (radioSyncOn || listenMode) return;
+    if (state.page !== 'radio') return;
+    const switched = applyStationReciter(st);
+    if (!state.followAuto) return;
+    if (radioSyncOn) {
+      if (switched) {
+        syncRadioSyncFallbackNote();
+        radioSyncPlayCurrent();
+      }
+      return;
+    }
+    if (listenMode) return;
     radioSyncStart(true);
     if (!followNoticeShown) {
       followNoticeShown = true;
@@ -2862,6 +2927,11 @@
         loadRadioSyncTranslation();
       });
     }
+    setRadioSyncTransSize(state.radioSyncTransSize);
+    const transMinus = $('#radioSyncTransMinus');
+    if (transMinus) transMinus.addEventListener('click', () => setRadioSyncTransSize(state.radioSyncTransSize - 1));
+    const transPlus = $('#radioSyncTransPlus');
+    if (transPlus) transPlus.addEventListener('click', () => setRadioSyncTransSize(state.radioSyncTransSize + 1));
     const playBtn = $('#radioSyncPlay');
     if (playBtn) playBtn.addEventListener('click', radioSyncTogglePlay);
     const prev = $('#radioSyncPrev');
