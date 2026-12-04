@@ -1417,6 +1417,21 @@ body.nav-open #menuToggle .i-open {
   font-size: 12px;
   color: var(--muted);
 }
+.listen-text {
+  max-width: 760px;
+  max-height: 34vh;
+  margin: 14px auto 0;
+  padding: 0 8px;
+  overflow-y: auto;
+  font-family: var(--font-quran);
+  font-size: clamp(21px, 3.4vw, 30px);
+  line-height: 2.05;
+  color: var(--text);
+  scrollbar-width: thin;
+}
+.listen-text[hidden] {
+  display: none;
+}
 .listen-progress {
   width: min(420px, 82%);
   height: 5px;

@@ -321,6 +321,7 @@
     sleepTimer: null,
     surah: clamp((lastRead && lastRead.surah) || Store.get('lastSurah', 1) || 1, 1, 114),
     reciter: 0,
+    ayahReciter: 0,
     quranFont: clamp(Number(settingValue('quranFont', 28)) || 28, 20, 44),
     quranPromise: null,
     quranMode: settingValue('quranMode', 'pages') === 'scroll' ? 'scroll' : 'pages',
@@ -1139,17 +1140,28 @@
     if (savedServer) idx = RECITERS.findIndex((r) => r.server === savedServer);
     if (idx === -1) idx = clamp(Number(Store.get('reciter', 0)) || 0, 0, Math.max(0, RECITERS.length - 1));
     state.reciter = Math.max(0, idx);
-    const select = $('#reciterSelect');
-    if (!select) return;
+    const ayahSaved = settingValue('ayahReciterServer', null);
+    let ayahIdx = -1;
+    if (ayahSaved) ayahIdx = RECITERS.findIndex((r) => r.server === ayahSaved);
+    if (ayahIdx === -1) ayahIdx = clamp(Number(Store.get('ayahReciter', state.reciter)) || 0, 0, Math.max(0, RECITERS.length - 1));
+    state.ayahReciter = Math.max(0, ayahIdx);
     const full = [];
     const partial = [];
     RECITERS.forEach((r, i) => (r.surahs && r.surahs.length ? partial : full).push(i));
     const option = (i) => '<option value="' + i + '">' + esc(RECITERS[i].name) + '</option>';
-    select.innerHTML =
+    const groupsHtml =
       '<optgroup label="قرّاء كاملون (المصحف كاملًا) — ' + arNum(full.length) + '">' + full.map(option).join('') + '</optgroup>' +
       (partial.length
         ? '<optgroup label="قرّاء بسور مختارة — ' + arNum(partial.length) + '">' + partial.map(option).join('') + '</optgroup>'
         : '');
+    const ayahSelect = $('#ayahReciterSelect');
+    if (ayahSelect) {
+      ayahSelect.innerHTML = groupsHtml;
+      ayahSelect.value = String(state.ayahReciter);
+    }
+    const select = $('#reciterSelect');
+    if (!select) return;
+    select.innerHTML = groupsHtml;
     select.value = String(state.reciter);
   }
 
@@ -1811,14 +1823,14 @@
   let ayahPlanIdx = 0;
 
   function ayahEditionForCurrentReciter() {
-    const rec = RECITERS[state.reciter];
+    const rec = RECITERS[state.ayahReciter];
     if (!rec || !rec.server) return null;
     const m = /\/audio\/([^/]+)\//.exec(rec.server);
     return (m && AYAH_EDITIONS[m[1]]) || null;
   }
 
   function ayahEveryAyahFolder() {
-    const rec = RECITERS[state.reciter];
+    const rec = RECITERS[state.ayahReciter];
     if (!rec || !rec.server) return null;
     const m = /\/audio\/([^/]+)\//.exec(rec.server);
     return (m && AYAH_EVERYAYAH[m[1]]) || null;
@@ -1890,10 +1902,10 @@
   }
 
   function notifyAyahFallback() {
-    const recKey = String(state.reciter);
+    const recKey = String(state.ayahReciter);
     if (ayahFallbackNotified === recKey) return;
     ayahFallbackNotified = recKey;
-    const recName = (RECITERS[state.reciter] || {}).name || '';
+    const recName = (RECITERS[state.ayahReciter] || {}).name || '';
     toast('تعذر تشغيل تلاوة ' + (recName || 'القارئ المختار') + ' — نستخدم صوت مشاري العفاسي', 3800);
   }
 
@@ -1956,10 +1968,10 @@
       if (folder) plan.push(everyAyahUrl(folder, surah, ayah));
       plan.push(ayahAudioUrl(DEFAULT_AYAH_EDITION, number, 128), ayahAudioUrl(DEFAULT_AYAH_EDITION, number, 64));
       if (!mapped && !folder) {
-        const recKey = String(state.reciter);
+        const recKey = String(state.ayahReciter);
         if (ayahFallbackNotified !== recKey) {
           ayahFallbackNotified = recKey;
-          const recName = (RECITERS[state.reciter] || {}).name || '';
+          const recName = (RECITERS[state.ayahReciter] || {}).name || '';
           toast('لا يتوفر تسجيل آية بآية لـ ' + (recName || 'هذا القارئ') + ' — نستخدم صوت مشاري العفاسي', 3800);
         }
       }
@@ -2035,16 +2047,40 @@
     if (ayahEl) ayahEl.textContent = 'الآية ' + arNum(listenPos.ayah) + ' من ' + arNum(meta.count || 1);
     const recEl = $('#listenReciter');
     if (recEl) {
-      const rec = RECITERS[state.reciter];
+      const rec = RECITERS[state.ayahReciter];
       const mapped = ayahEditionForCurrentReciter() || ayahEveryAyahFolder();
       recEl.textContent = rec ? 'بصوت ' + rec.name + (mapped ? '' : ' — بتلاوة مشاري العفاسي') : '';
     }
+    syncListenText();
     const g = globalAyahNumber(listenPos.surah, listenPos.ayah);
     const prev = $('#listenPrev');
     if (prev) prev.disabled = g <= 1;
     const next = $('#listenNext');
     if (next) next.disabled = g >= totalAyahCount();
     syncListenPlayState();
+  }
+
+  function syncListenText() {
+    const el = $('#listenText');
+    if (!el) return;
+    if (!listenMode) {
+      el.hidden = true;
+      return;
+    }
+    if (!window.QURAN_TEXT) {
+      el.hidden = true;
+      ensureQuran().then(() => { if (listenMode) syncListenText(); }).catch(() => {});
+      return;
+    }
+    const text = (window.QURAN_TEXT[listenPos.surah - 1] || [])[listenPos.ayah - 1];
+    if (!text) {
+      el.textContent = '';
+      el.hidden = true;
+      return;
+    }
+    el.textContent = '﴿ ' + text + ' ﴾';
+    el.hidden = false;
+    el.scrollTop = 0;
   }
 
   function listenStart(surah, ayah) {
@@ -2206,8 +2242,6 @@
         const rec = RECITERS[state.reciter];
         Store.set('reciter', state.reciter);
         if (rec) persistSetting('reciterServer', rec.server);
-        stopAyahPlayback();
-        if (listenMode) syncListenUI();
         prepareSurahAudio(state.surah);
         if (!reciterHasSurah(rec, state.surah)) {
           if (wasPlaying) toast('أوقفنا التلاوة — القارئ الجديد لم يسجل هذه السورة');
@@ -2217,6 +2251,22 @@
           const p = surahAudio.play();
           if (p && p.catch) p.catch(() => toast('تعذر تشغيل التلاوة'));
         }
+      });
+    }
+
+    const ayahReciter = $('#ayahReciterSelect');
+    if (ayahReciter) {
+      ayahReciter.addEventListener('change', () => {
+        state.ayahReciter = clamp(Number(ayahReciter.value) || 0, 0, RECITERS.length - 1);
+        const rec = RECITERS[state.ayahReciter];
+        Store.set('ayahReciter', state.ayahReciter);
+        if (rec) persistSetting('ayahReciterServer', rec.server);
+        if (listenMode) {
+          listenStart(listenPos.surah, listenPos.ayah);
+        } else {
+          stopAyahPlayback();
+        }
+        toast('قارئ الآيات: ' + ((rec && rec.name) || ''), 2400);
       });
     }
 
@@ -2243,6 +2293,7 @@
         const a = Number(verse.dataset.a);
         setLastRead({ surah: s, ayah: a, page: pageOfAyah(s, a) });
         playAyah(s, a, verse);
+        openTafsir(s, a);
       });
     }
 
@@ -3788,7 +3839,8 @@
         quranFontFamily: state.quranFontFamily,
         quranMode: state.quranMode,
         tafsir: state.tafsir,
-        reciterServer: (RECITERS[state.reciter] || {}).server || null
+        reciterServer: (RECITERS[state.reciter] || {}).server || null,
+        ayahReciterServer: (RECITERS[state.ayahReciter] || {}).server || null
       },
       favs: Array.from(favorites),
       lastRead: state.lastRead || null
@@ -4033,7 +4085,8 @@
           quranFontFamily: state.quranFontFamily,
           quranMode: state.quranMode,
           tafsir: state.tafsir,
-          reciterServer: (RECITERS[state.reciter] || {}).server || null
+          reciterServer: (RECITERS[state.reciter] || {}).server || null,
+        ayahReciterServer: (RECITERS[state.ayahReciter] || {}).server || null
         },
         favs: Array.from(favorites),
         lastRead: state.lastRead || null

@@ -348,6 +348,10 @@
               <select id="reciterSelect" aria-label="اختيار القارئ"></select>
             </label>
             <label class="select-box">
+              <span>قارئ الآيات</span>
+              <select id="ayahReciterSelect" aria-label="اختيار قارئ الآيات"></select>
+            </label>
+            <label class="select-box">
               <span>الخط</span>
               <select id="quranFontSelect" aria-label="اختيار خط المصحف">
                 <option value="amiri">أميري قرآن</option>
@@ -404,6 +408,7 @@
                 <p class="listen-ayah" id="listenAyah" aria-live="polite">الآية ١</p>
                 <p class="listen-reciter" id="listenReciter"></p>
               </div>
+              <p class="listen-text notranslate" id="listenText" translate="no" aria-live="polite" hidden></p>
               <div class="listen-progress" aria-hidden="true"><span id="listenFill"></span></div>
               <div class="listen-times"><span id="listenElapsed">٠:٠٠</span><span id="listenTotal">٠:٠٠</span></div>
               <div class="listen-controls">
@@ -463,7 +468,7 @@
               </div>
               <p class="tafsir-hint">
                 <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-info"></use></svg>
-                اضغط على أي آية للاستماع إليها في «وضع الاستماع» الذي تختفي فيه الآيات وتظهر شاشة تلاوة مركزة، أو اضغط على رقم الآية لعرض تفسيرها من عشرة كتب تفسير معتمدة.
+                اضغط على أي آية لتُتلى بصوت قارئ الآيات المختار ويُفتح تفسيرها مع إمكانية تغيير كتاب التفسير من القائمة، أو استخدم «وضع الاستماع» لتلاوة متصلة تعرض نص الآية.
               </p>
             </div>
 
