@@ -1413,9 +1413,47 @@ body.nav-open #menuToggle .i-open {
   font-weight: 700;
   color: var(--gold-text-strong);
 }
+.listen-reciter-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 3px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gold) 8%, transparent);
+}
+.listen-reciter-pick span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.listen-reciter-pick select {
+  max-width: min(58vw, 230px);
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.listen-reciter-pick select:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.listen-reciter-pick option {
+  color: #10231d;
+  background: #fff;
+}
 .listen-reciter {
+  margin-top: 4px;
   font-size: 12px;
   color: var(--muted);
+}
+.listen-reciter[hidden] {
+  display: none;
 }
 .listen-text {
   max-width: 760px;

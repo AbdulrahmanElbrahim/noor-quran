@@ -90,7 +90,9 @@
     'abdullah-matrood': 'Abdullah_Matroud_128kbps',
     'abdullah-juhani': 'Abdullaah_3awwaad_Al-Juhaynee_128kbps',
     'salah-budair': 'Salah_Al_Budair_128kbps',
-    'nabil-rifai': 'Nabil_Rifa3i_48kbps'
+    'nabil-rifai': 'Nabil_Rifa3i_48kbps',
+    'abdulmohsen-qasim': 'Muhsin_Al_Qasim_192kbps',
+    'a-rushdi': 'Ayman_Sowaid_64kbps'
   };
 
   const THEMES = ['dark', 'light', 'midnight', 'sepia', 'blue'];
@@ -1159,6 +1161,11 @@
       ayahSelect.innerHTML = groupsHtml;
       ayahSelect.value = String(state.ayahReciter);
     }
+    const listenSelect = $('#listenReciterSelect');
+    if (listenSelect) {
+      listenSelect.innerHTML = groupsHtml;
+      listenSelect.value = String(state.ayahReciter);
+    }
     const select = $('#reciterSelect');
     if (!select) return;
     select.innerHTML = groupsHtml;
@@ -1822,18 +1829,20 @@
   let ayahPlan = [];
   let ayahPlanIdx = 0;
 
+  function ayahReciterSlug(rec) {
+    if (!rec || !rec.server) return '';
+    const m = /\/audio\/([^/]+)\//.exec(rec.server) || /mp3quran\.net\/([^/]+)\//.exec(rec.server);
+    return (m && m[1]) || '';
+  }
+
   function ayahEditionForCurrentReciter() {
-    const rec = RECITERS[state.ayahReciter];
-    if (!rec || !rec.server) return null;
-    const m = /\/audio\/([^/]+)\//.exec(rec.server);
-    return (m && AYAH_EDITIONS[m[1]]) || null;
+    const slug = ayahReciterSlug(RECITERS[state.ayahReciter]);
+    return slug ? AYAH_EDITIONS[slug] || null : null;
   }
 
   function ayahEveryAyahFolder() {
-    const rec = RECITERS[state.ayahReciter];
-    if (!rec || !rec.server) return null;
-    const m = /\/audio\/([^/]+)\//.exec(rec.server);
-    return (m && AYAH_EVERYAYAH[m[1]]) || null;
+    const slug = ayahReciterSlug(RECITERS[state.ayahReciter]);
+    return slug ? AYAH_EVERYAYAH[slug] || null : null;
   }
 
   function everyAyahUrl(folder, surah, ayah) {
@@ -2045,11 +2054,15 @@
     if (surahEl) surahEl.textContent = 'سورة ' + (meta.name || '');
     const ayahEl = $('#listenAyah');
     if (ayahEl) ayahEl.textContent = 'الآية ' + arNum(listenPos.ayah) + ' من ' + arNum(meta.count || 1);
+    const pick = $('#listenReciterSelect');
+    if (pick && pick.value !== String(state.ayahReciter)) pick.value = String(state.ayahReciter);
     const recEl = $('#listenReciter');
     if (recEl) {
       const rec = RECITERS[state.ayahReciter];
       const mapped = ayahEditionForCurrentReciter() || ayahEveryAyahFolder();
-      recEl.textContent = rec ? 'بصوت ' + rec.name + (mapped ? '' : ' — بتلاوة مشاري العفاسي') : '';
+      const note = rec && !mapped ? 'بتلاوة مشاري العفاسي' : '';
+      recEl.textContent = note;
+      recEl.hidden = !note;
     }
     syncListenText();
     const g = globalAyahNumber(listenPos.surah, listenPos.ayah);
@@ -2182,6 +2195,20 @@
     else if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  function setAyahReciter(idx) {
+    state.ayahReciter = clamp(Number(idx) || 0, 0, RECITERS.length - 1);
+    const rec = RECITERS[state.ayahReciter];
+    Store.set('ayahReciter', state.ayahReciter);
+    if (rec) persistSetting('ayahReciterServer', rec.server);
+    ['#ayahReciterSelect', '#listenReciterSelect'].forEach((sel) => {
+      const el = $(sel);
+      if (el && el.value !== String(state.ayahReciter)) el.value = String(state.ayahReciter);
+    });
+    if (listenMode) listenStart(listenPos.surah, listenPos.ayah);
+    else stopAyahPlayback();
+    toast('قارئ الآيات: ' + ((rec && rec.name) || ''), 2400);
+  }
+
   function initQuran() {
     loadReciter();
     renderSurahList();
@@ -2256,18 +2283,11 @@
 
     const ayahReciter = $('#ayahReciterSelect');
     if (ayahReciter) {
-      ayahReciter.addEventListener('change', () => {
-        state.ayahReciter = clamp(Number(ayahReciter.value) || 0, 0, RECITERS.length - 1);
-        const rec = RECITERS[state.ayahReciter];
-        Store.set('ayahReciter', state.ayahReciter);
-        if (rec) persistSetting('ayahReciterServer', rec.server);
-        if (listenMode) {
-          listenStart(listenPos.surah, listenPos.ayah);
-        } else {
-          stopAyahPlayback();
-        }
-        toast('قارئ الآيات: ' + ((rec && rec.name) || ''), 2400);
-      });
+      ayahReciter.addEventListener('change', () => setAyahReciter(ayahReciter.value));
+    }
+    const listenReciter = $('#listenReciterSelect');
+    if (listenReciter) {
+      listenReciter.addEventListener('change', () => setAyahReciter(listenReciter.value));
     }
 
     const play = $('#surahAudioPlay');
