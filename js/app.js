@@ -1895,10 +1895,10 @@
     return ayahAudio;
   }
 
-  function playAyah(surah, ayah, verseEl) {
+  function playAyah(surah, ayah, verseEl, force) {
     if (!surah || !ayah) return;
     const key = surah + ':' + ayah;
-    if (ayahActiveKey === key && ayahAudio && !ayahAudio.paused) {
+    if (!force && ayahActiveKey === key && ayahAudio && !ayahAudio.paused) {
       stopAyahPlayback();
       return;
     }
@@ -2013,7 +2013,7 @@
     syncSurahHeader(s);
     setLastRead({ surah: s, ayah: a, page: pageOfAyah(s, a) });
     syncListenUI();
-    playAyah(s, a, null);
+    playAyah(s, a, null, true);
     syncListenProgress();
   }
 
@@ -2194,8 +2194,8 @@
         if (selection.trim()) return;
         const s = Number(verse.dataset.s);
         const a = Number(verse.dataset.a);
+        setLastRead({ surah: s, ayah: a, page: pageOfAyah(s, a) });
         playAyah(s, a, verse);
-        enterListenMode({ surah: s, ayah: a });
       });
     }
 
