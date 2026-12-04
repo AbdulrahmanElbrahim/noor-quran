@@ -4255,6 +4255,7 @@ button.ayah-num:focus-visible {
 .share-dot.tg { background: #2aabee; }
 .share-dot.x { background: #9a9a9a; }
 .share-dot.fb { background: #1877f2; }
+.ayah-share-hint { margin: 0; padding-inline-start: 4px; font-size: 10.5px; line-height: 1.8; color: var(--muted); }
 
 /* ---------- القبلة ---------- */
 

@@ -4749,7 +4749,6 @@
     if (fontOut) fontOut.textContent = arNum(state.ayahImg.font);
     const tafsirChk = $('#ayahImgTafsir');
     if (tafsirChk) tafsirChk.checked = state.ayahImg.tafsir;
-    setAyahShareLinks();
     if (!dialog.open) {
       if (typeof dialog.showModal === 'function') dialog.showModal();
       else dialog.setAttribute('open', '');
@@ -4828,23 +4827,9 @@
         if (text) copyAyahText(text);
       });
     }
-  }
-
-  const NOOR_SITE_URL = 'https://abdulrahmanelbrahim.github.io/noor-quran/';
-
-  function setAyahShareLinks() {
-    const text = ayahShareText();
-    if (!text) return;
-    const encText = encodeURIComponent(text);
-    const encUrl = encodeURIComponent(NOOR_SITE_URL);
-    const wa = $('#shareWa');
-    if (wa) wa.href = 'https://wa.me/?text=' + encText;
-    const tg = $('#shareTg');
-    if (tg) tg.href = 'https://t.me/share/url?url=' + encUrl + '&text=' + encText;
-    const x = $('#shareX');
-    if (x) x.href = 'https://twitter.com/intent/tweet?text=' + encText;
-    const fb = $('#shareFb');
-    if (fb) fb.href = 'https://www.facebook.com/sharer/sharer.php?u=' + encUrl;
+    document.querySelectorAll('[data-share-image]').forEach((btn) => {
+      btn.addEventListener('click', shareAyahImage);
+    });
   }
 
   function ayahImageName() {
@@ -4882,7 +4867,7 @@
       if (!blob) return;
       const file = new File([blob], ayahImageName(), { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file], title: 'آية من القرآن الكريم' }).catch((err) => {
+        navigator.share({ files: [file], title: 'آية من القرآن الكريم', text: ayahShareText() }).catch((err) => {
           if (!err || err.name !== 'AbortError') downloadAyahImage();
         });
       } else {
