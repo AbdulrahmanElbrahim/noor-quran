@@ -4163,13 +4163,72 @@ button.ayah-num:focus-visible {
   text-align: center;
   color: var(--gold-text-strong);
 }
-.tafsir-text { font-size: 15px; line-height: 2; }
-.tafsir-para { margin: 0 0 12px; }
+.tafsir-text { font-size: 15.5px; line-height: 2.05; text-align: center; }
+.tafsir-para { margin: 0 auto 12px; max-width: 66ch; text-align: center; }
 .tafsir-para:last-child { margin-bottom: 0; }
 .tafsir-loading,
 .tafsir-empty { padding: 16px; text-align: center; font-size: 13px; color: var(--muted); }
 .tafsir-foot { justify-content: space-between; flex-wrap: wrap; }
 .tafsir-foot .source-note { margin: 0; padding: 0; border: 0; font-size: 10.5px; }
+.tafsir-foot-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tafsir-foot-actions .btn { padding: 8px 16px; font-size: 13px; }
+
+/* ---------- نافذة صورة الآية ---------- */
+
+.ayah-img-dialog { max-width: min(980px, calc(100vw - 24px)); }
+.ayah-img-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(240px, 0.85fr);
+  gap: 18px;
+  padding: 16px 20px;
+  background: var(--field);
+  max-height: 64vh;
+  overflow: auto;
+}
+.ayah-img-preview {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  border: 1px solid var(--gold-line);
+  border-radius: 14px;
+  background: var(--surface-2);
+  min-height: 220px;
+  overflow: hidden;
+}
+.ayah-img-preview canvas {
+  width: auto;
+  max-width: 100%;
+  max-height: 46vh;
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.ayah-img-controls { display: flex; flex-direction: column; gap: 12px; }
+.ayah-img-controls .select-box { min-width: 0; }
+.range-box { display: flex; flex-direction: column; gap: 6px; }
+.range-box > span:first-child { font-size: 11px; font-weight: 700; color: var(--muted); padding-inline-start: 4px; }
+.range-row { display: flex; align-items: center; gap: 10px; }
+.range-row input[type='range'] { flex: 1; min-width: 0; }
+.range-row output {
+  min-width: 34px;
+  padding: 3px 6px;
+  border: 1px solid var(--gold-line);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--gold-text-strong);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+.check-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text);
+  cursor: pointer;
+}
+.check-line input { width: 16px; height: 16px; accent-color: var(--gold); }
+.ayah-img-foot .source-note { margin: 0; padding: 0; border: 0; font-size: 10.5px; }
 
 /* ---------- القبلة ---------- */
 
@@ -4233,6 +4292,13 @@ button.ayah-num:focus-visible {
   .dialog-foot { padding: 12px 16px; }
   .tafsir-toolbar { padding: 10px 16px; }
   .tafsir-body { max-height: 46vh; padding: 14px 16px 20px; }
+  .ayah-img-body { grid-template-columns: 1fr; padding: 12px 16px; max-height: calc(100vh - 220px); overflow: auto; }
+  .ayah-img-preview canvas { max-height: 30vh; }
+  .ayah-img-foot { flex-direction: column-reverse; align-items: stretch; }
+  .ayah-img-foot .source-note { text-align: center; }
+  .tafsir-foot-actions { width: 100%; }
+  .tafsir-foot-actions .btn { flex: 1 1 40%; justify-content: center; }
+  .tafsir-foot-actions .text-btn { flex: 1 1 100%; justify-content: center; }
   .last-read-block { flex-direction: column; align-items: stretch; }
   .last-read-block .btn { width: 100%; justify-content: center; }
   .profile-actions .btn { flex: 1 1 45%; justify-content: center; }

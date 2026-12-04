@@ -1245,7 +1245,71 @@
       <div class="tafsir-body notranslate" id="tafsirBody" translate="no" aria-live="polite" tabindex="0" aria-label="نص التفسير"></div>
       <div class="dialog-foot tafsir-foot">
         <span class="source-note">المصدر: مكتبة التفسير المفتوحة عبر jsDelivr — يلزم اتصال بالإنترنت.</span>
-        <button class="text-btn" id="tafsirGotoPage" type="button">فتح صفحة المصحف</button>
+        <div class="tafsir-foot-actions">
+          <button class="text-btn" id="tafsirGotoPage" type="button">فتح صفحة المصحف</button>
+          <button class="btn btn-ghost" id="tafsirShareAyah" type="button">مشاركة الآية</button>
+          <button class="btn btn-gold" id="tafsirImageBtn" type="button">صورة الآية</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- نافذة صورة الآية -->
+  <dialog class="app-dialog ayah-img-dialog" id="ayahImgDialog" aria-labelledby="ayahImgTitle">
+    <div class="dialog-card">
+      <div class="dialog-head">
+        <div>
+          <span class="overline">مشاركة الآية</span>
+          <h2 id="ayahImgTitle">صورة الآية</h2>
+        </div>
+        <button class="dialog-x" type="button" data-close-dialog aria-label="إغلاق نافذة صورة الآية">
+          <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <div class="ayah-img-body">
+        <div class="ayah-img-preview">
+          <canvas id="ayahImgCanvas" width="1080" height="1080" role="img" aria-label="معاينة صورة الآية"></canvas>
+        </div>
+        <div class="ayah-img-controls">
+          <label class="select-box">
+            <span>عدد الآيات</span>
+            <select id="ayahImgCount" aria-label="عدد الآيات في الصورة"></select>
+          </label>
+          <label class="select-box">
+            <span>المقاس</span>
+            <select id="ayahImgSize" aria-label="مقاس الصورة">
+              <option value="square">مربع ١٠٨٠ × ١٠٨٠</option>
+              <option value="story">ستوري ١٠٨٠ × ١٩٢٠</option>
+              <option value="wide">أفقي ١٢٠٠ × ٦٧٥</option>
+            </select>
+          </label>
+          <label class="select-box">
+            <span>الخلفية</span>
+            <select id="ayahImgStyle" aria-label="خلفية الصورة">
+              <option value="emerald">زمردي داكن</option>
+              <option value="cream">كريمي فاتح</option>
+              <option value="night">ليلي أزرق</option>
+            </select>
+          </label>
+          <label class="range-box">
+            <span>حجم خط الآية</span>
+            <span class="range-row">
+              <input type="range" id="ayahImgFont" min="26" max="58" step="2" value="40" aria-label="حجم خط الآية">
+              <output id="ayahImgFontOut" for="ayahImgFont">٤٠</output>
+            </span>
+          </label>
+          <label class="check-line ayah-img-tafsir">
+            <input type="checkbox" id="ayahImgTafsir">
+            <span>إضافة نص التفسير أسفل الآية</span>
+          </label>
+        </div>
+      </div>
+      <div class="dialog-foot ayah-img-foot">
+        <span class="source-note">تُنشأ الصورة داخل جهازك ولا تُرفَع لأي خادم.</span>
+        <div class="tafsir-foot-actions">
+          <button class="btn btn-ghost" id="ayahImgShare" type="button">مشاركة</button>
+          <button class="btn btn-gold" id="ayahImgDownload" type="button">تحميل الصورة</button>
+        </div>
       </div>
     </div>
   </dialog>

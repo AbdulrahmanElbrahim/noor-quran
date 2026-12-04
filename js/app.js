@@ -375,6 +375,13 @@
     radioSyncTransLang: Store.get('radioSyncTransLang', ''),
     radioSyncTransSize: Number(Store.get('radioSyncTransSize', 15)) || 15,
     radioSyncTafsirSize: Number(Store.get('radioSyncTafsirSize', 15)) || 15,
+    ayahImg: {
+      size: Store.get('ayahImgSize', 'square'),
+      style: Store.get('ayahImgStyle', 'emerald'),
+      font: clamp(Number(Store.get('ayahImgFont', 40)) || 40, 26, 58),
+      tafsir: Store.get('ayahImgTafsir', false) === true,
+      count: 1
+    },
     season: null
   };
 
@@ -4478,12 +4485,412 @@
     if (next) next.addEventListener('click', () => stepTafsir(1));
     const gotoBtn = $('#tafsirGotoPage');
     if (gotoBtn) gotoBtn.addEventListener('click', gotoAyahPage);
+    const shareAyahBtn = $('#tafsirShareAyah');
+    if (shareAyahBtn) shareAyahBtn.addEventListener('click', shareAyahText);
+    const imageBtn = $('#tafsirImageBtn');
+    if (imageBtn) imageBtn.addEventListener('click', openAyahImageDialog);
     const body = $('#tafsirBody');
     if (body) {
       body.addEventListener('click', (e) => {
         if (e.target.closest('#tafsirRetry')) loadTafsirText();
       });
     }
+    initAyahImageControls();
+  }
+
+  /* ------------------------- صورة الآية ومشاركتها ------------------------- */
+
+  const AYAH_IMG_SIZES = {
+    square: [1080, 1080],
+    story: [1080, 1920],
+    wide: [1200, 675]
+  };
+
+  const AYAH_IMG_STYLES = {
+    emerald: {
+      bg1: '#0c2a21', bg2: '#123b2d', glow: 'rgba(230,198,124,0.14)',
+      frame: 'rgba(201,166,89,0.95)', hair: 'rgba(201,166,89,0.32)',
+      title: '#e6c67c', text: '#f5eedb', muted: 'rgba(245,238,219,0.62)', divider: 'rgba(230,198,124,0.55)'
+    },
+    cream: {
+      bg1: '#fdf7ea', bg2: '#f2e3c2', glow: 'rgba(178,138,60,0.18)',
+      frame: 'rgba(150,112,40,0.8)', hair: 'rgba(150,112,40,0.28)',
+      title: '#8a6a2f', text: '#3a3226', muted: 'rgba(58,50,38,0.6)', divider: 'rgba(150,112,40,0.5)'
+    },
+    night: {
+      bg1: '#0c1730', bg2: '#16274a', glow: 'rgba(143,167,217,0.14)',
+      frame: 'rgba(201,178,122,0.92)', hair: 'rgba(201,178,122,0.3)',
+      title: '#e3c987', text: '#eef2fb', muted: 'rgba(238,242,251,0.62)', divider: 'rgba(201,178,122,0.5)'
+    }
+  };
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function wrapCanvasLines(ctx, text, maxW) {
+    const words = String(text || '').split(/\s+/).filter(Boolean);
+    const lines = [];
+    let line = '';
+    words.forEach((w) => {
+      const t = line ? line + ' ' + w : w;
+      if (ctx.measureText(t).width <= maxW || !line) line = t;
+      else {
+        lines.push(line);
+        line = w;
+      }
+    });
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  function fillAyahImgCount() {
+    const v = state.tafsirView;
+    const sel = $('#ayahImgCount');
+    if (!v || !sel) return;
+    const arr = (window.QURAN_TEXT && window.QURAN_TEXT[v.surah - 1]) || [];
+    const max = Math.max(1, Math.min(7, arr.length - v.ayah + 1));
+    const cur = clamp(Number(state.ayahImg.count) || 1, 1, max);
+    state.ayahImg.count = cur;
+    if (sel.dataset.max !== String(max)) {
+      let html = '';
+      for (let n = 1; n <= max; n++) {
+        const label = n === 1 ? 'آية واحدة' : n === 2 ? 'آيتان' : arNum(n) + ' آيات';
+        html += '<option value="' + n + '">' + label + '</option>';
+      }
+      sel.innerHTML = html;
+      sel.dataset.max = String(max);
+    }
+    sel.value = String(cur);
+  }
+
+  function drawAyahImage() {
+    const canvas = $('#ayahImgCanvas');
+    const v = state.tafsirView;
+    if (!canvas || !v || !window.QURAN_TEXT) return;
+    const dims = AYAH_IMG_SIZES[state.ayahImg.size] || AYAH_IMG_SIZES.square;
+    const W = dims[0];
+    const H = dims[1];
+    if (canvas.width !== W) canvas.width = W;
+    if (canvas.height !== H) canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const st = AYAH_IMG_STYLES[state.ayahImg.style] || AYAH_IMG_STYLES.emerald;
+    const meta = SURAH_META[v.surah - 1] || { name: '', count: 0 };
+    const arr = window.QURAN_TEXT[v.surah - 1] || [];
+    const maxCount = Math.max(1, arr.length - v.ayah + 1);
+    const count = clamp(Number(state.ayahImg.count) || 1, 1, maxCount);
+    const end = v.ayah + count - 1;
+    const min = Math.min(W, H);
+
+    const bg = ctx.createLinearGradient(0, 0, W * 0.6, H);
+    bg.addColorStop(0, st.bg1);
+    bg.addColorStop(1, st.bg2);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    const glow = ctx.createRadialGradient(W / 2, H * 0.24, 0, W / 2, H * 0.24, Math.max(W, H) * 0.8);
+    glow.addColorStop(0, st.glow);
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    const m = Math.round(min * 0.055);
+    ctx.lineWidth = Math.max(2, Math.round(W / 440));
+    ctx.strokeStyle = st.frame;
+    roundRectPath(ctx, m, m, W - 2 * m, H - 2 * m, min * 0.028);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = st.hair;
+    roundRectPath(ctx, m + 12, m + 12, W - 2 * m - 24, H - 2 * m - 24, min * 0.022);
+    ctx.stroke();
+
+    const pad = m + Math.round(W * 0.045);
+    const maxW = W - 2 * pad;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const titleFs = Math.round(min * 0.033);
+    ctx.fillStyle = st.title;
+    ctx.font = '700 ' + titleFs + 'px Cairo, "Noto Naskh Arabic", sans-serif';
+    const titleText =
+      'سورة ' + (meta.name || '') +
+      (count > 1 ? '  •  الآيات ' + arNum(v.ayah) + '–' + arNum(end) : '  •  الآية ' + arNum(v.ayah));
+    ctx.fillText(titleText, W / 2, m + min * 0.085);
+
+    const dy = m + min * 0.085 + titleFs * 1.5;
+    const dw = Math.round(min * 0.16);
+    const dg = ctx.createLinearGradient(W / 2 - dw, dy, W / 2 + dw, dy);
+    dg.addColorStop(0, 'rgba(0,0,0,0)');
+    dg.addColorStop(0.5, st.divider);
+    dg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.strokeStyle = dg;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - dw, dy);
+    ctx.lineTo(W / 2 + dw, dy);
+    ctx.stroke();
+    ctx.fillStyle = st.divider;
+    ctx.save();
+    ctx.translate(W / 2, dy);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillRect(-3, -3, 6, 6);
+    ctx.restore();
+
+    const footFs = Math.round(min * 0.021);
+    const footerY = H - m - min * 0.045;
+    ctx.fillStyle = st.muted;
+    ctx.font = '600 ' + footFs + 'px Cairo, sans-serif';
+    ctx.fillText('نور القرآن  •  abdulrahmanelbrahim.github.io/noor-quran', W / 2, footerY);
+
+    const contentTop = dy + min * 0.06;
+    const contentBottom = footerY - min * 0.075;
+    const totalH = contentBottom - contentTop;
+
+    let tafsirText = '';
+    if (state.ayahImg.tafsir) {
+      const holder = $('#tafsirBody .tafsir-text');
+      const paras = holder ? Array.from(holder.querySelectorAll('.tafsir-para')) : [];
+      tafsirText = paras.map((p) => p.textContent.trim()).filter(Boolean).join(' ');
+    }
+
+    const ayahH = tafsirText ? totalH * 0.62 : totalH;
+    const ayahText = arr
+      .slice(v.ayah - 1, end)
+      .map((t, i) => t + '  ﴿' + arNum(v.ayah + i) + '﴾')
+      .join(' ');
+
+    let fs = Math.round(clamp(Number(state.ayahImg.font) || 40, 26, 58) * (W / 700));
+    let lines = [];
+    for (; fs >= 22; fs -= 2) {
+      ctx.font = '400 ' + fs + 'px "Uthmanic HAFS", "Amiri Quran", serif';
+      lines = wrapCanvasLines(ctx, ayahText, maxW);
+      if (lines.length * fs * 1.78 <= ayahH) break;
+    }
+    const lh = fs * 1.78;
+    const maxLines = Math.max(1, Math.floor(ayahH / lh));
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      lines[maxLines - 1] = lines[maxLines - 1].replace(/\s+\S*$/, '') + ' …';
+    }
+    const blockH = lines.length * lh;
+    const gap = min * 0.028;
+
+    let tLines = [];
+    let tfs = 0;
+    const tlhRatio = 1.9;
+    if (tafsirText) {
+      const tMaxW = maxW * 0.94;
+      const maxTafsirH = totalH - blockH - gap * 2.4;
+      tfs = clamp(Math.round(fs * 0.52), 16, Math.round(min * 0.034));
+      for (; tfs >= 12; tfs--) {
+        ctx.font = '400 ' + tfs + 'px "Noto Naskh Arabic", "Scheherazade New", serif';
+        tLines = wrapCanvasLines(ctx, tafsirText, tMaxW);
+        if (tLines.length * tfs * tlhRatio <= maxTafsirH) break;
+      }
+      const tlh0 = tfs * tlhRatio;
+      const tMaxLines = Math.max(1, Math.floor(maxTafsirH / tlh0));
+      if (tLines.length > tMaxLines) {
+        tLines = tLines.slice(0, tMaxLines);
+        tLines[tMaxLines - 1] = tLines[tMaxLines - 1].replace(/\s+\S*$/, '') + ' …';
+      }
+    }
+
+    const tlh = tfs * tlhRatio;
+    const groupH = blockH + (tLines.length ? gap * 2.4 + tLines.length * tlh : 0);
+    const groupTop = contentTop + Math.max(0, (totalH - groupH) / 2);
+
+    ctx.font = '400 ' + fs + 'px "Uthmanic HAFS", "Amiri Quran", serif';
+    ctx.fillStyle = st.text;
+    lines.forEach((ln, i) => ctx.fillText(ln, W / 2, groupTop + lh / 2 + i * lh));
+
+    if (tLines.length) {
+      const tTop = groupTop + blockH + gap * 1.6;
+      ctx.strokeStyle = st.hair;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(W / 2 - dw * 0.6, tTop);
+      ctx.lineTo(W / 2 + dw * 0.6, tTop);
+      ctx.stroke();
+      ctx.globalAlpha = 0.82;
+      ctx.fillStyle = st.text;
+      ctx.font = '400 ' + tfs + 'px "Noto Naskh Arabic", "Scheherazade New", serif';
+      tLines.forEach((ln, i) => ctx.fillText(ln, W / 2, tTop + min * 0.014 + tlh / 2 + i * tlh));
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function openAyahImageDialog() {
+    const v = state.tafsirView;
+    const dialog = $('#ayahImgDialog');
+    if (!v || !dialog) return;
+    fillAyahImgCount();
+    const sizeSel = $('#ayahImgSize');
+    if (sizeSel) sizeSel.value = state.ayahImg.size;
+    const styleSel = $('#ayahImgStyle');
+    if (styleSel) styleSel.value = state.ayahImg.style;
+    const fontInput = $('#ayahImgFont');
+    if (fontInput) fontInput.value = String(state.ayahImg.font);
+    const fontOut = $('#ayahImgFontOut');
+    if (fontOut) fontOut.textContent = arNum(state.ayahImg.font);
+    const tafsirChk = $('#ayahImgTafsir');
+    if (tafsirChk) tafsirChk.checked = state.ayahImg.tafsir;
+    if (!dialog.open) {
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    }
+    const sample = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
+    Promise.all([
+      document.fonts.load('400 40px "Uthmanic HAFS"', sample),
+      document.fonts.load('400 20px "Noto Naskh Arabic"', sample),
+      document.fonts.load('700 22px Cairo', sample)
+    ]).catch(() => null).then(drawAyahImage);
+  }
+
+  function initAyahImageControls() {
+    const count = $('#ayahImgCount');
+    if (count) {
+      count.addEventListener('change', () => {
+        state.ayahImg.count = Number(count.value) || 1;
+        drawAyahImage();
+      });
+    }
+    const size = $('#ayahImgSize');
+    if (size) {
+      size.addEventListener('change', () => {
+        if (!AYAH_IMG_SIZES[size.value]) size.value = 'square';
+        state.ayahImg.size = size.value;
+        Store.set('ayahImgSize', state.ayahImg.size);
+        drawAyahImage();
+      });
+    }
+    const style = $('#ayahImgStyle');
+    if (style) {
+      style.addEventListener('change', () => {
+        if (!AYAH_IMG_STYLES[style.value]) style.value = 'emerald';
+        state.ayahImg.style = style.value;
+        Store.set('ayahImgStyle', state.ayahImg.style);
+        drawAyahImage();
+      });
+    }
+    const font = $('#ayahImgFont');
+    if (font) {
+      font.addEventListener('input', () => {
+        state.ayahImg.font = clamp(Number(font.value) || 40, 26, 58);
+        const out = $('#ayahImgFontOut');
+        if (out) out.textContent = arNum(state.ayahImg.font);
+        Store.set('ayahImgFont', state.ayahImg.font);
+        drawAyahImage();
+      });
+    }
+    const tafsir = $('#ayahImgTafsir');
+    if (tafsir) {
+      tafsir.addEventListener('change', () => {
+        state.ayahImg.tafsir = tafsir.checked;
+        Store.set('ayahImgTafsir', state.ayahImg.tafsir);
+        drawAyahImage();
+      });
+    }
+    const download = $('#ayahImgDownload');
+    if (download) download.addEventListener('click', downloadAyahImage);
+    const share = $('#ayahImgShare');
+    if (share) share.addEventListener('click', shareAyahImage);
+  }
+
+  function ayahImageName() {
+    const v = state.tafsirView;
+    if (!v) return 'noor-quran.png';
+    const arr = (window.QURAN_TEXT && window.QURAN_TEXT[v.surah - 1]) || [];
+    const maxCount = Math.max(1, arr.length - v.ayah + 1);
+    const count = clamp(Number(state.ayahImg.count) || 1, 1, maxCount);
+    return 'noor-quran-' + v.surah + '-' + v.ayah + (count > 1 ? '-' + (v.ayah + count - 1) : '') + '.png';
+  }
+
+  function downloadAyahImage() {
+    drawAyahImage();
+    const canvas = $('#ayahImgCanvas');
+    if (!canvas || !canvas.toBlob) return;
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      a.href = url;
+      a.download = ayahImageName();
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast('تم تحميل صورة الآية');
+    }, 'image/png');
+  }
+
+  function shareAyahImage() {
+    drawAyahImage();
+    const canvas = $('#ayahImgCanvas');
+    if (!canvas || !canvas.toBlob) return;
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const file = new File([blob], ayahImageName(), { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: 'آية من القرآن الكريم' }).catch((err) => {
+          if (!err || err.name !== 'AbortError') downloadAyahImage();
+        });
+      } else {
+        toast('المشاركة غير مدعومة هنا — نُزّلت الصورة لتحميلها');
+        downloadAyahImage();
+      }
+    }, 'image/png');
+  }
+
+  function ayahShareText() {
+    const v = state.tafsirView;
+    if (!v || !window.QURAN_TEXT) return '';
+    const verse = (window.QURAN_TEXT[v.surah - 1] || [])[v.ayah - 1] || '';
+    const meta = SURAH_META[v.surah - 1] || {};
+    return '﴿ ' + verse + ' ﴾\nسورة ' + meta.name + ' — الآية ' + arNum(v.ayah) + '\nhttps://abdulrahmanelbrahim.github.io/noor-quran/';
+  }
+
+  function copyAyahText(text) {
+    const done = () => toast('تم نسخ الآية — شاركها حيث تشاء');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => legacyCopy(text, done));
+      return;
+    }
+    legacyCopy(text, done);
+  }
+
+  function legacyCopy(text, done) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      done();
+    } catch (e) {
+      toast('تعذر النسخ — جرّب التحديد اليدوي');
+    }
+    ta.remove();
+  }
+
+  function shareAyahText() {
+    const text = ayahShareText();
+    if (!text) return;
+    if (navigator.share) {
+      navigator.share({ title: 'آية من القرآن الكريم', text }).catch((err) => {
+        if (err && err.name === 'AbortError') return;
+        copyAyahText(text);
+      });
+      return;
+    }
+    copyAyahText(text);
   }
 
   function trackVisibleAyah() {
