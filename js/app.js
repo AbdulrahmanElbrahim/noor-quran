@@ -4513,6 +4513,25 @@
     cairo: { css: 'Cairo, "Noto Naskh Arabic", sans-serif', scale: 1, lh: 1.7 }
   };
 
+  let ayahImgBlob = null;
+
+  function getAyahImageBlob(cb) {
+    if (ayahImgBlob) {
+      cb(ayahImgBlob);
+      return;
+    }
+    drawAyahImage();
+    const canvas = $('#ayahImgCanvas');
+    if (!canvas || !canvas.toBlob) {
+      cb(null);
+      return;
+    }
+    canvas.toBlob((blob) => {
+      if (blob) ayahImgBlob = blob;
+      cb(blob);
+    }, 'image/png');
+  }
+
   const AYAH_IMG_STYLES = {
     emerald: {
       bg1: '#0c2a21', bg2: '#123b2d', glow: 'rgba(230,198,124,0.14)',
@@ -4581,6 +4600,7 @@
     const canvas = $('#ayahImgCanvas');
     const v = state.tafsirView;
     if (!canvas || !v || !window.QURAN_TEXT) return;
+    ayahImgBlob = null;
     const dims = AYAH_IMG_SIZES[state.ayahImg.size] || AYAH_IMG_SIZES.square;
     const W = dims[0];
     const H = dims[1];
@@ -4736,6 +4756,7 @@
     const v = state.tafsirView;
     const dialog = $('#ayahImgDialog');
     if (!v || !dialog) return;
+    ayahImgBlob = null;
     fillAyahImgCount();
     const sizeSel = $('#ayahImgSize');
     if (sizeSel) sizeSel.value = state.ayahImg.size;
@@ -4828,7 +4849,7 @@
       });
     }
     document.querySelectorAll('[data-share-image]').forEach((btn) => {
-      btn.addEventListener('click', btn.dataset.shareImage === 'whatsapp' ? shareToWhatsapp : shareAyahImage);
+      btn.addEventListener('click', () => shareImageToPlatform(btn.dataset.shareImage));
     });
   }
 
@@ -4842,10 +4863,7 @@
   }
 
   function downloadAyahImage() {
-    drawAyahImage();
-    const canvas = $('#ayahImgCanvas');
-    if (!canvas || !canvas.toBlob) return;
-    canvas.toBlob((blob) => {
+    getAyahImageBlob((blob) => {
       if (!blob) return;
       const a = document.createElement('a');
       const url = URL.createObjectURL(blob);
@@ -4856,14 +4874,11 @@
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
       toast('تم تحميل صورة الآية');
-    }, 'image/png');
+    });
   }
 
   function shareAyahImage() {
-    drawAyahImage();
-    const canvas = $('#ayahImgCanvas');
-    if (!canvas || !canvas.toBlob) return;
-    canvas.toBlob((blob) => {
+    getAyahImageBlob((blob) => {
       if (!blob) return;
       const file = new File([blob], ayahImageName(), { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -4874,7 +4889,7 @@
         toast('المشاركة غير مدعومة هنا — نُزّلت الصورة لتحميلها');
         downloadAyahImage();
       }
-    }, 'image/png');
+    });
   }
 
   function copyImageToClipboard(blob) {
@@ -4886,40 +4901,50 @@
     }
   }
 
-  function shareToWhatsapp() {
+  const AYAH_SHARE_TARGETS = {
+    whatsapp: {
+      name: 'واتساب',
+      tip: 'الصقها في محادثة واتساب (Ctrl+V)',
+      url: (text) => 'https://wa.me/?text=' + encodeURIComponent(text)
+    },
+    telegram: {
+      name: 'تلجرام',
+      tip: 'افتح محادثة في تلجرام والصق الصورة (Ctrl+V)',
+      url: () => 'https://web.telegram.org/k/'
+    },
+    x: {
+      name: 'إكس',
+      tip: 'الصق الصورة في نافذة التغريدة (Ctrl+V)',
+      url: (text) => 'https://x.com/intent/post?text=' + encodeURIComponent(text)
+    },
+    facebook: {
+      name: 'فيسبوك',
+      tip: 'أنشئ منشورًا في فيسبوك والصق الصورة (Ctrl+V)',
+      url: () => 'https://www.facebook.com/'
+    }
+  };
+
+  function shareImageToPlatform(app) {
+    const target = AYAH_SHARE_TARGETS[app];
     const text = ayahShareText();
-    const canvas = $('#ayahImgCanvas');
-    if (!text || !canvas || !canvas.toBlob) return;
-    drawAyahImage();
-    const waUrl = 'https://wa.me/?text=' + encodeURIComponent(text);
+    if (!target || !text) return;
     const mobile = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    if (!mobile) {
-      window.open(waUrl, '_blank', 'noopener');
-      canvas.toBlob((blob) => {
-        if (!blob) return;
-        copyImageToClipboard(blob).then((ok) => {
-          if (ok) {
-            toast('نُسخت الصورة — الصقها في محادثة واتساب (Ctrl+V)');
-            return;
-          }
-          toast('المشاركة غير مدعومة هنا — نُزّلت الصورة لتحميلها');
-          downloadAyahImage();
-        });
-      }, 'image/png');
+    if (mobile) {
+      shareAyahImage();
       return;
     }
-    canvas.toBlob((blob) => {
+    window.open(target.url(text), '_blank', 'noopener');
+    getAyahImageBlob((blob) => {
       if (!blob) return;
-      const file = new File([blob], ayahImageName(), { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file], title: 'آية من القرآن الكريم', text }).catch(() => {});
-        return;
-      }
-      window.open(waUrl, '_blank', 'noopener');
       copyImageToClipboard(blob).then((ok) => {
-        if (!ok) downloadAyahImage();
+        if (ok) {
+          toast('نُسخت الصورة — ' + target.tip);
+          return;
+        }
+        toast('تعذّر نسخ الصورة — نُزّلت لتحميلها');
+        downloadAyahImage();
       });
-    }, 'image/png');
+    });
   }
 
   function ayahShareText() {
