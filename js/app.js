@@ -365,7 +365,8 @@
       salawat: Store.get('salawatOn', false) === true,
       every: [15, 30, 60].indexOf(savedEvery) > -1 ? savedEvery : 30,
       lastSalawat: 0
-    }
+    },
+    followAuto: Store.get('followAuto', true) !== false
   };
 
   const favorites = new Set(
@@ -542,6 +543,7 @@
       else ensureQuran().then(renderVerses).catch(() => {});
     }
     if (page === 'prayer') ensurePrayer(false);
+    if (page === 'radio' && !window.QURAN_TEXT) ensureQuran().catch(() => {});
     if (page === 'azkar') {
       const tabs = $('#azkarTabs');
       const box = $('#azkarList');
@@ -867,7 +869,7 @@
 
   function startStation(st) {
     if (!st || !radio) return;
-    if (radioSyncOn) radioSyncStop();
+    if (radioSyncOn) radioSyncStop(true);
     if (state.currentStation && state.currentStation.url === st.url) {
       if (radio.paused) {
         state.loading = true;
@@ -904,11 +906,13 @@
     }
     const p = radio.play();
     if (p && p.catch) {
-      p.catch(() => {
+      p.catch((err) => {
+        if (err && err.name === 'AbortError') return;
         state.loading = false;
         updatePlaybackUI();
         toast('تعذر تشغيل «' + st.name + '» — جرّب إذاعة أخرى');
       });
+      if (p.then) p.then(() => maybeFollowStation(st)).catch(() => {});
     }
 
     clearTimeout(state.loadTimeout);
@@ -1007,6 +1011,10 @@
     const playBtn = $('#playerPlay');
     if (playBtn) {
       playBtn.addEventListener('click', () => {
+        if (radioSyncOn) {
+          radioSyncStop();
+          return;
+        }
         if (!state.currentStation) startStation(CAIRO || STATIONS[0]);
         else if (radio.paused) {
           state.loading = true;
@@ -2445,6 +2453,8 @@
   };
 
   let radioSyncOn = false;
+  let radioSyncPausedStation = false;
+  let followNoticeShown = false;
   let radioSyncPos = { surah: 1, ayah: 1 };
   let radioSyncTransCache = {};
   let radioSyncTransReq = 0;
@@ -2564,7 +2574,9 @@
     const metaEl = $('#radioSyncMeta');
     if (metaEl) {
       const st = state.currentStation;
-      metaEl.textContent = st ? 'مع إذاعة: ' + st.name : 'تلاوة متصلة من المصحف';
+      metaEl.textContent = st
+        ? 'مع إذاعة: ' + st.name + (radioSyncPausedStation ? ' — البث موقوف مؤقتًا لعرض الآيات' : '')
+        : 'تلاوة متصلة من المصحف';
     }
     const pick = $('#radioSyncReciter');
     if (pick && pick.value !== String(state.ayahReciter)) pick.value = String(state.ayahReciter);
@@ -2624,14 +2636,26 @@
     }
   }
 
-  function radioSyncStart() {
+  function radioSyncStart(auto) {
     const body = $('#radioSyncBody');
     if (!window.QURAN_TEXT) {
-      ensureQuran().then(radioSyncStart).catch(() => {});
+      const startBtn = $('#radioSyncStart');
+      if (startBtn) startBtn.disabled = true;
+      if (!auto) toast('جارٍ تجهيز نص المصحف…', 2500);
+      ensureQuran()
+        .then(() => {
+          if (startBtn) startBtn.disabled = false;
+          radioSyncStart(auto);
+        })
+        .catch(() => {
+          if (startBtn) startBtn.disabled = false;
+          toast('تعذر تحميل نص المصحف — تحقق من الاتصال ثم حاول مجددًا', 4000);
+        });
       return;
     }
     if (radioSyncOn) return;
     radioSyncOn = true;
+    radioSyncPausedStation = !!(state.currentStation && radio && !radio.paused);
     if (radio) radio.pause();
     if (listenMode) exitListenMode();
     const lr = state.lastRead;
@@ -2651,9 +2675,21 @@
     if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  function radioSyncStop() {
+  function maybeFollowStation(st) {
+    if (!state.followAuto || state.page !== 'radio') return;
+    if (radioSyncOn || listenMode) return;
+    radioSyncStart(true);
+    if (!followNoticeShown) {
+      followNoticeShown = true;
+      toast('تُعرض الآيات تلقائيًا بتلاوة متصلة — البث المباشر لا يكشف الآية الحالية. اضغط «إيقاف المتابعة» للعودة للبث.', 7000);
+    }
+  }
+
+  function radioSyncStop(skipResume) {
     if (!radioSyncOn) return;
+    const resume = radioSyncPausedStation && state.currentStation && !skipResume && state.page === 'radio';
     radioSyncOn = false;
+    radioSyncPausedStation = false;
     stopAyahPlayback();
     const body = $('#radioSyncBody');
     if (body) body.hidden = true;
@@ -2661,14 +2697,25 @@
     if (startBtn) startBtn.hidden = false;
     const stopBtn = $('#radioSyncStop');
     if (stopBtn) stopBtn.hidden = true;
+    if (resume && radio) {
+      state.loading = true;
+      updatePlaybackUI();
+      const p = radio.play();
+      if (p && p.catch) {
+        p.catch(() => {
+          state.loading = false;
+          updatePlaybackUI();
+        });
+      }
+    }
   }
 
   function initRadioSync() {
     fillRadioSyncTafsirSelect();
     const startBtn = $('#radioSyncStart');
-    if (startBtn) startBtn.addEventListener('click', radioSyncStart);
+    if (startBtn) startBtn.addEventListener('click', () => radioSyncStart());
     const stopBtn = $('#radioSyncStop');
-    if (stopBtn) stopBtn.addEventListener('click', radioSyncStop);
+    if (stopBtn) stopBtn.addEventListener('click', () => radioSyncStop());
     const playBtn = $('#radioSyncPlay');
     if (playBtn) playBtn.addEventListener('click', radioSyncTogglePlay);
     const prev = $('#radioSyncPrev');
@@ -2677,6 +2724,17 @@
     if (next) next.addEventListener('click', () => radioSyncStep(1));
     const reciter = $('#radioSyncReciter');
     if (reciter) reciter.addEventListener('change', () => setAyahReciter(reciter.value));
+    const auto = $('#followAuto');
+    if (auto) {
+      auto.checked = state.followAuto;
+      auto.addEventListener('change', () => {
+        state.followAuto = auto.checked;
+        Store.set('followAuto', state.followAuto);
+        toast(state.followAuto
+          ? 'ستُعرض الآيات تلقائيًا عند تشغيل أي إذاعة'
+          : 'سيُشغّل البث المباشر دون عرض الآيات — اضغط «متابعة الآيات» متى شئت');
+      });
+    }
     const tafsir = $('#radioSyncTafsir');
     if (tafsir) {
       tafsir.addEventListener('change', () => {
@@ -3403,6 +3461,88 @@
 
   /* ------------------------- التنبيهات الصوتية ------------------------- */
 
+  const ADHAN_VOICES = [
+    { id: 'default', label: 'الأذان الافتراضي', src: 'assets/audio/adhan.mp3' },
+    { id: 'makkah', label: 'أذان المسجد الحرام — مكة', src: 'assets/audio/adhan/Adhan-Makkah.mp3' },
+    { id: 'madinah', label: 'أذان المسجد النبوي — المدينة', src: 'assets/audio/adhan/Adhan-Madinah.mp3' },
+    { id: 'aqsa', label: 'أذان المسجد الأقصى — القدس', src: 'assets/audio/adhan/Adhan-Alaqsa.mp3' },
+    { id: 'egypt', label: 'أذان مصري', src: 'assets/audio/adhan/Adhan-Egypt.mp3' },
+    { id: 'halab', label: 'أذان حلب', src: 'assets/audio/adhan/Adhan-Halab.mp3' },
+    { id: 'basit', label: 'عبد الباسط عبد الصمد', src: 'assets/audio/adhan/Abdul-Basit.mp3' },
+    { id: 'minshawi', label: 'محمد صديق المنشاوي', src: 'assets/audio/adhan/Minshawi.mp3' },
+    { id: 'hussaini', label: 'الحسيني', src: 'assets/audio/adhan/Al-Hussaini.mp3' },
+    { id: 'saber', label: 'صابر', src: 'assets/audio/adhan/Saber.mp3' },
+    { id: 'murad', label: 'حافظ مراد', src: 'assets/audio/adhan/Hafiz-Murad.mp3' },
+    { id: 'ghaffar', label: 'عبد الغفار', src: 'assets/audio/adhan/Abdul-Ghaffar.mp3' },
+    { id: 'bash', label: 'باقر باش', src: 'assets/audio/adhan/Bakir-Bash.mp3' }
+  ];
+
+  function adhanVoiceId() {
+    const id = Store.get('adhanVoice', 'default');
+    return ADHAN_VOICES.some((v) => v.id === id) ? id : 'default';
+  }
+
+  function adhanSrc() {
+    const item = ADHAN_VOICES.find((v) => v.id === adhanVoiceId());
+    return (item || ADHAN_VOICES[0]).src;
+  }
+
+  function applyAdhanVoice() {
+    const audio = $('#adhanAudio');
+    if (!audio) return;
+    const src = adhanSrc();
+    if (audio.getAttribute('src') !== src) {
+      try {
+        audio.pause();
+        audio.currentTime = 0;
+      } catch (e) {}
+      audio.setAttribute('src', src);
+      audio.load();
+    }
+  }
+
+  function fillAdhanVoices() {
+    const select = $('#adhanVoice');
+    if (!select) return;
+    if (select.dataset.ready !== '1') {
+      select.innerHTML = ADHAN_VOICES.map((v) => '<option value="' + esc(v.id) + '">' + esc(v.label) + '</option>').join('');
+      select.dataset.ready = '1';
+    }
+    select.value = adhanVoiceId();
+  }
+
+  const SALAWAT_CLIPS = [
+    { id: 'ibrahimiyyah', label: 'تلاوة: الصلاة الإبراهيمية', src: 'assets/audio/salawat/ibrahimiyyah.mp3' },
+    { id: 'jawharat', label: 'تلاوة: صلاة الجوهرة الكمال', src: 'assets/audio/salawat/jawharat.mp3' }
+  ];
+
+  function fillSalawatVoices() {
+    const select = $('#salawatVoice');
+    if (!select) return;
+    let voices = [];
+    try {
+      voices = window.speechSynthesis ? window.speechSynthesis.getVoices() || [] : [];
+    } catch (e) {
+      voices = [];
+    }
+    const arabic = voices.filter((v) => /^ar/i.test(v.lang));
+    const others = voices.filter((v) => !/^ar/i.test(v.lang));
+    let html = SALAWAT_CLIPS.map((c) => '<option value="clip:' + esc(c.id) + '">' + esc(c.label) + '</option>').join('');
+    html += '<optgroup label="أصوات القراءة الآلية (حسب جهازك)">';
+    html += '<option value="">صوت الجهاز التلقائي</option>';
+    html += arabic.map((v) => '<option value="' + esc(v.voiceURI) + '">' + esc(v.name) + '</option>').join('');
+    html += '</optgroup>';
+    if (others.length) {
+      html += '<optgroup label="أصوات بلغات أخرى">' +
+        others.slice(0, 40).map((v) => '<option value="' + esc(v.voiceURI) + '">' + esc(v.name) + ' (' + esc(v.lang) + ')</option>').join('') +
+        '</optgroup>';
+    }
+    const saved = Store.get('salawatVoice', '');
+    select.innerHTML = html;
+    const valid = SALAWAT_CLIPS.some((c) => 'clip:' + c.id === saved) || saved === '' || voices.some((v) => v.voiceURI === saved);
+    select.value = valid ? saved : '';
+  }
+
   let soundTimer = null;
   let primeTimer = null;
 
@@ -3413,6 +3553,9 @@
     if (salawatToggle) salawatToggle.setAttribute('aria-checked', state.sound.salawat ? 'true' : 'false');
     const every = $('#salawatEvery');
     if (every) every.value = String(state.sound.every);
+    fillAdhanVoices();
+    fillSalawatVoices();
+    applyAdhanVoice();
   }
 
   function primeAdhanAudio() {
@@ -3444,9 +3587,13 @@
       const utter = new SpeechSynthesisUtterance('اللهم صل على محمد وعلى آل محمد');
       utter.lang = 'ar-SA';
       utter.rate = 0.9;
-      const voices = window.speechSynthesis.getVoices();
-      const voice = voices.find((v) => /^ar/i.test(v.lang));
-      if (voice) utter.voice = voice;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const wanted = Store.get('salawatVoice', '');
+      const voice = (wanted && voices.find((v) => v.voiceURI === wanted)) || voices.find((v) => /^ar/i.test(v.lang));
+      if (voice) {
+        utter.voice = voice;
+        if (/^ar/i.test(voice.lang)) utter.lang = voice.lang;
+      }
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(utter);
       return true;
@@ -3455,12 +3602,32 @@
     }
   }
 
+  function playSalawat() {
+    const sel = Store.get('salawatVoice', '');
+    const clip = SALAWAT_CLIPS.find((c) => 'clip:' + c.id === sel);
+    if (!clip) return speakSalawat();
+    const audio = $('#salawatAudio');
+    if (!audio) return speakSalawat();
+    try {
+      if (audio.getAttribute('src') !== clip.src) audio.setAttribute('src', clip.src);
+      audio.currentTime = 0;
+      const p = audio.play();
+      if (p && p.catch) p.catch(() => toast('اضغط أي زر في الصفحة مرة واحدة لتفعيل الصوت', 5000));
+      return true;
+    } catch (e) {
+      return speakSalawat();
+    }
+  }
+
   function playAdhan(name) {
     const audio = $('#adhanAudio');
     if (!audio) return;
     clearTimeout(primeTimer);
+    applyAdhanVoice();
     if (surahAudio && !surahAudio.paused) surahAudio.pause();
     if (radio && !radio.paused) radio.pause();
+    const clipAudio = $('#salawatAudio');
+    if (clipAudio && !clipAudio.paused) clipAudio.pause();
     try {
       audio.muted = false;
       audio.volume = 1;
@@ -3497,6 +3664,8 @@
     if (document.visibilityState === 'hidden') return;
     const audio = $('#adhanAudio');
     if (audio && !audio.paused && !audio.muted) return;
+    const clipAudio = $('#salawatAudio');
+    if (clipAudio && !clipAudio.paused) return;
     if (surahAudio && !surahAudio.paused) return;
     if (radio && !radio.paused) return;
     const now = Date.now();
@@ -3506,7 +3675,7 @@
     }
     if (now - state.sound.lastSalawat < state.sound.every * 60000) return;
     state.sound.lastSalawat = now;
-    speakSalawat();
+    playSalawat();
   }
 
   function setAdhan(on) {
@@ -3532,9 +3701,16 @@
     Store.set('salawatOn', state.sound.salawat);
     state.sound.lastSalawat = Date.now();
     if (state.sound.salawat) {
-      if (speakSalawat()) toast('تم تفعيل التذكير بالصلاة على النبي');
-    } else if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+      if (playSalawat()) toast('تم تفعيل التذكير بالصلاة على النبي');
+    } else {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      const clipAudio = $('#salawatAudio');
+      if (clipAudio) {
+        try {
+          clipAudio.pause();
+          clipAudio.currentTime = 0;
+        } catch (e) {}
+      }
     }
     syncSoundUI();
   }
@@ -3558,14 +3734,44 @@
         Store.set('salawatEvery', value);
       });
     }
+    const adhanVoice = $('#adhanVoice');
+    if (adhanVoice) {
+      adhanVoice.addEventListener('change', () => {
+        const id = ADHAN_VOICES.some((v) => v.id === adhanVoice.value) ? adhanVoice.value : 'default';
+        Store.set('adhanVoice', id);
+        applyAdhanVoice();
+        toast('تم اختيار: ' + (ADHAN_VOICES.find((v) => v.id === id) || {}).label);
+      });
+    }
+    const salawatVoice = $('#salawatVoice');
+    if (salawatVoice) {
+      salawatVoice.addEventListener('change', () => {
+        Store.set('salawatVoice', salawatVoice.value);
+        if (salawatVoice.value) playSalawat();
+      });
+    }
+    if ('speechSynthesis' in window) {
+      const refresh = () => fillSalawatVoices();
+      window.speechSynthesis.addEventListener('voiceschanged', refresh);
+      setTimeout(refresh, 600);
+    }
+    const salawatTest = $('#salawatTest');
+    if (salawatTest) {
+      salawatTest.addEventListener('click', () => {
+        if (!playSalawat()) toast('تعذر تشغيل التذكير — متصفحك لا يدعم الأصوات');
+      });
+    }
     const test = $('#soundTest');
     if (test) {
       test.addEventListener('click', () => {
         const audio = $('#adhanAudio');
         if (!audio) return;
         clearTimeout(primeTimer);
+        applyAdhanVoice();
         if (surahAudio && !surahAudio.paused) surahAudio.pause();
         if (radio && !radio.paused) radio.pause();
+        const clipAudio = $('#salawatAudio');
+        if (clipAudio && !clipAudio.paused) clipAudio.pause();
         try {
           audio.muted = false;
           audio.volume = 0.85;
@@ -4867,13 +5073,57 @@
     return x.getFullYear() + 'm' + pad2(x.getMonth() + 1);
   }
 
-  function counterGet(key, nsOverride) {
+  const ADMIN_COUNTRIES = [
+    ['SA', 'السعودية'], ['EG', 'مصر'], ['AE', 'الإمارات'], ['KW', 'الكويت'], ['QA', 'قطر'],
+    ['BH', 'البحرين'], ['OM', 'عُمان'], ['JO', 'الأردن'], ['PS', 'فلسطين'], ['IQ', 'العراق'],
+    ['YE', 'اليمن'], ['SD', 'السودان'], ['LY', 'ليبيا'], ['TN', 'تونس']
+  ];
+
+  function renderAdminCountries() {
+    const holder = $('#adminCountryBars');
+    if (!holder) return;
+    if (!counterConfig()) return;
+    const results = [];
+    const step = (start) => {
+      const batch = ADMIN_COUNTRIES.slice(start, start + 7);
+      if (!batch.length) {
+        const list = results.filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 8);
+        const total = list.reduce((sum, x) => sum + x.n, 0);
+        if (!total) {
+          holder.innerHTML = '<p class="panel-hint">ستظهر دول الزوار بعد أول زيارات جديدة — يُحتسب كل جهاز مرة في الجلسة وبلا بيانات شخصية.</p>';
+          return;
+        }
+        holder.innerHTML = list.map((x) => {
+          const pct = Math.round((x.n / total) * 100);
+          return (
+            '<div class="admin-bar"><span class="admin-bar-label">' + esc(x.name) + '</span>' +
+            '<span class="admin-bar-track"><span style="width:' + Math.max(pct, 3) + '%"></span></span>' +
+            '<span class="admin-bar-value">' + arNum(x.n) + ' <small>' + arNum(pct) + '٪</small></span></div>'
+          );
+        }).join('');
+        return;
+      }
+      Promise.all(batch.map((c) => counterGet('geo-' + c[0]))).then((vals) => {
+        vals.forEach((v, i) => results.push({ name: batch[i][1], n: Number(v) || 0 }));
+        setTimeout(() => step(start + 7), 1300);
+      });
+    };
+    setTimeout(() => step(0), 900);
+  }
+
+  function counterGet(key, nsOverride, retried) {
     const cfg = counterConfig();
     if (!cfg) return Promise.resolve(null);
     const ns = nsOverride || cfg.ns;
     return fetch(COUNTER_API + '/get/' + encodeURIComponent(ns) + '/' + encodeURIComponent(key), { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (res.status === 429 && !retried) {
+          return new Promise((resolve) => setTimeout(resolve, 1600)).then(() => counterGet(key, nsOverride, true));
+        }
+        return res.ok ? res.json() : null;
+      })
       .then((data) => {
+        if (typeof data === 'number') return data;
         const v = data && Number(data.value);
         return Number.isFinite(v) ? v : null;
       })
@@ -4932,6 +5182,11 @@
     if (!counterConfig()) return;
     if (!Store.get('firstSeen', 0)) Store.set('firstSeen', Date.now());
     if (!sessionFlag('noor.deviceVisit')) Store.set('deviceVisits', (Number(Store.get('deviceVisits', 0)) || 0) + 1);
+    if (!sessionFlag('noor.geoHit')) {
+      countryLookup().then((geo) => {
+        if (geo && geo.code) counterHit('geo-' + geo.code);
+      });
+    }
     let done = '';
     try { done = sessionStorage.getItem('noor.trackHit') || ''; } catch (e) { /* تجاهل */ }
     if (done) return;
@@ -4958,6 +5213,27 @@
     else if (/Linux/.test(ua)) os = 'Linux';
     const mobile = /Mobi|Android|iPhone/.test(ua);
     return { browser, os, device: mobile ? 'هاتف' : 'كمبيوتر' };
+  }
+
+  function countryLookup() {
+    const cached = Store.get('geoCountry', null);
+    if (cached && cached.at && cached.code && Date.now() - cached.at < 7 * 86400000) return Promise.resolve(cached);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(null), 5000);
+      fetch('https://api.country.is/', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          clearTimeout(timer);
+          if (!data || !/^[A-Za-z]{2}$/.test(String(data.country || ''))) return resolve(null);
+          const info = { at: Date.now(), code: String(data.country).toUpperCase() };
+          Store.set('geoCountry', info);
+          resolve(info);
+        })
+        .catch(() => {
+          clearTimeout(timer);
+          resolve(null);
+        });
+    });
   }
 
   function geoLookup() {
@@ -5063,6 +5339,7 @@
     const updated = $('#adminUpdated');
     if (updated) updated.textContent = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
     renderAdminDevice();
+    renderAdminCountries();
     const serverNote = $('#adminServerNote');
     if (serverNote) {
       const cf = typeof NOOR_CONFIG.cloudflareAnalyticsToken === 'string' ? NOOR_CONFIG.cloudflareAnalyticsToken.trim() : '';

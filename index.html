@@ -328,14 +328,18 @@
             <div class="radio-sync-intro">
               <span class="overline">متابعة الآيات</span>
               <h2>اقرأ الآيات والتفسير مع التلاوة</h2>
-              <p>اختر إذاعة قرآنية ثم شغّل «متابعة الآيات» لعرض الآية الحالية مع تفسيرها وترجمتها حسب لغة الموقع. تعمل المتابعة بتلاوة متصلة من المصحف (البث المباشر للإذاعات لا يتيح معرفة الآية الحالية).</p>
+              <p>عند تشغيل أي إذاعة تظهر الآيات تلقائيًا مع تفسيرها وترجمتها حسب لغة الموقع. ولأن البث المباشر لا يكشف الآية الحالية، تُوقَف الإذاعة مؤقتًا وتُشغَّل تلاوة متصلة، وزر «إيقاف المتابعة والعودة للبث» يعيدك إلى الإذاعة. يمكنك تعطيل العرض التلقائي من الخيار بجانب الأزرار.</p>
             </div>
             <div class="radio-sync-actions">
               <button class="btn btn-gold" id="radioSyncStart" type="button">
                 <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-headphones"></use></svg>
                 متابعة الآيات
               </button>
-              <button class="btn btn-ghost" id="radioSyncStop" type="button" hidden>إيقاف المتابعة</button>
+              <button class="btn btn-ghost" id="radioSyncStop" type="button" hidden>إيقاف المتابعة والعودة للبث</button>
+              <label class="radio-sync-auto">
+                <input type="checkbox" id="followAuto" checked>
+                <span>عرض الآيات تلقائيًا عند تشغيل أي إذاعة</span>
+              </label>
             </div>
           </div>
 
@@ -635,6 +639,7 @@
                 <div class="sound-info">
                   <strong>الأذان عند دخول الوقت</strong>
                   <small>يعمل والموقع مفتوح فقط</small>
+                  <select class="sound-voice" id="adhanVoice" aria-label="اختيار صوت الأذان"></select>
                 </div>
                 <button class="switch" id="adhanToggle" type="button" role="switch" aria-checked="false" aria-label="تشغيل الأذان تلقائيًا"><span></span></button>
               </div>
@@ -648,14 +653,17 @@
                       <option value="60">ساعة</option>
                     </select>
                   </small>
+                  <select class="sound-voice" id="salawatVoice" aria-label="اختيار صوت التذكير"></select>
                 </div>
                 <button class="switch" id="salawatToggle" type="button" role="switch" aria-checked="false" aria-label="تشغيل تذكير الصلاة على النبي"><span></span></button>
               </div>
               <div class="sound-foot">
-                <button class="text-btn" id="soundTest" type="button">تجربة الصوت</button>
+                <button class="text-btn" id="soundTest" type="button">تجربة الأذان</button>
+                <button class="text-btn" id="salawatTest" type="button">تجربة التذكير</button>
                 <span>قد يحتاج المتصفح ضغطة واحدة لتفعيل الصوت.</span>
               </div>
               <audio id="adhanAudio" src="assets/audio/adhan.mp3" preload="none"></audio>
+              <audio id="salawatAudio" preload="none"></audio>
             </div>
           </div>
 
@@ -904,7 +912,7 @@
 
         <div class="admin-grid">
           <section class="admin-card card reveal" aria-label="ملخص الزيارات">
-            <div class="panel-title"><h3>ملخص الزيارات</h3><span class="count-chip" id="adminUpdated">—</span></div>
+            <div class="panel-title"><h2>ملخص الزيارات</h2><span class="count-chip" id="adminUpdated">—</span></div>
             <div class="admin-stats" id="adminStats">
               <div class="admin-stat"><span>إجمالي الزيارات</span><strong id="statTotal">—</strong></div>
               <div class="admin-stat"><span>اليوم</span><strong id="statToday">—</strong></div>
@@ -913,20 +921,25 @@
             </div>
             <p class="panel-hint">عدّادات مجمّعة بلا بيانات شخصية — تُحتسب كل جلسة تصفح مرة واحدة.</p>
             <div class="admin-pages-block">
-              <h4>توزيع الزيارات على صفحات الموقع</h4>
+              <h3>توزيع الزيارات على صفحات الموقع</h3>
               <div class="admin-bars" id="adminPageBars"></div>
+            </div>
+            <div class="admin-pages-block">
+              <h3>دول الزوار (مجمّعة)</h3>
+              <div class="admin-bars" id="adminCountryBars"><p class="panel-hint">جارٍ تحميل دول الزوار…</p></div>
+              <p class="panel-hint">تُعرض الدول العربية الأكثر شيوعًا. لتفاصيل المدن لكل الزوار اربط Cloudflare Web Analytics أو GA4 بالخطوات المجاورة.</p>
             </div>
           </section>
 
           <section class="admin-card card reveal" aria-label="تفاصيل زيارتك الحالية">
-            <div class="panel-title"><h3>هذا الجهاز والزيارة الحالية</h3><span class="count-chip" id="adminDeviceChip">—</span></div>
+            <div class="panel-title"><h2>هذا الجهاز والزيارة الحالية</h2><span class="count-chip" id="adminDeviceChip">—</span></div>
             <div class="admin-device" id="adminDevice">
               <p class="panel-hint">جارٍ جمع تفاصيل الجهاز…</p>
             </div>
           </section>
 
           <section class="admin-card card reveal admin-server" aria-label="إحصاءات جميع الزوار">
-            <div class="panel-title"><h3>مواقع الزوار بالتفصيل (كل الزوار)</h3></div>
+            <div class="panel-title"><h2>مواقع الزوار بالتفصيل (كل الزوار)</h2></div>
             <p>معرفة الدول والمدن والمواقع التي جاء منها كل الزوار تحتاج خدمة تحليلات مجانية مربوطة بالموقع. الموقع جاهز للربط فورًا:</p>
             <ol class="admin-steps">
               <li><strong>Cloudflare Web Analytics (موصى به — مجاني وبلا كوكيز):</strong> أنشئ حسابًا على <span class="ltr">dash.cloudflare.com</span> → Web Analytics → Add a site (اكتب رابط الموقع) → انسخ الـ Token والصقه في <span class="ltr">cloudflareAnalyticsToken</span> داخل <span class="ltr">js/config.js</span>. تعطيك اللوحة الدول والمواقع المُحيلة والصفحات والأجهزة.</li>
