@@ -4650,7 +4650,27 @@ html.font-hafs .ayah-num:focus-visible {
   color: var(--text);
   scrollbar-width: thin;
 }
-.radio-sync-translation { font-size: 14px; }
+.radio-sync-translation {
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  text-align: center;
+  min-height: 138px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: radial-gradient(120% 95% at 50% 0%, var(--gold-soft), transparent 68%);
+  font-size: 15px;
+  line-height: 2.05;
+  color: var(--text-strong);
+}
+.radio-sync-translation::before {
+  content: '';
+  width: 46px;
+  height: 2px;
+  margin-bottom: 10px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(230, 198, 124, 0.8), transparent);
+}
 .radio-sync-panel .panel-hint { margin: 0; font-size: 12px; }
 
 /* ============================================================
