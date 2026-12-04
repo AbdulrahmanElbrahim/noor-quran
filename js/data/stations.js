@@ -134,16 +134,6 @@ window.STATIONS = [
   "eg": true
  },
  {
-  "name": "ON Sport FM",
-  "url": "https://carina.streamerr.co:2020/stream/OnSportFM",
-  "cats": [
-   "عامة",
-   "مصر"
-  ],
-  "sub": "رياضة",
-  "eg": true
- },
- {
   "name": "2 محمد أيوب",
   "url": "https://qurango.net/radio/ayyoub2",
   "cats": [
