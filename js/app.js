@@ -53,6 +53,45 @@
     'ar.hanirifai',
     'ar.saoodshuraym'
   ]);
+  /* مصدر إضافي لتلاوة الآية بصوت الشيخ المختار: مجلدات everyayah.com
+     بصيغة SSSAAA.mp3، تغطي شيوخًا ليسوا على cdn.islamic.network. */
+  const AYAH_EVERYAYAH_CDN = 'https://everyayah.com/data/';
+  const AYAH_EVERYAYAH = {
+    'ibrahim-akhdar': 'Ibrahim_Akhdar_32kbps',
+    'abdulbasit-abdulsamad': 'Abdul_Basit_Murattal_64kbps',
+    'abdulrahman-sudais': 'Abdurrahmaan_As-Sudais_64kbps',
+    'saud-shuraim': 'Saood_ash-Shuraym_64kbps',
+    'maher-muaiqly': 'MaherAlMuaiqly128kbps',
+    'ahmad-ajmi': 'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net',
+    'ali-hudhaifi': 'Hudhaify_128kbps',
+    'mahmoud-husary': 'Husary_128kbps',
+    'muhammad-minshawi': 'Minshawy_Murattal_128kbps',
+    'muhammad-ayyub': 'Muhammad_Ayyoub_128kbps',
+    'muhammad-jibreel': 'Muhammad_Jibreel_128kbps',
+    'abubakr-shatri': 'Abu_Bakr_Ash-Shaatree_128kbps',
+    'abdullah-basfar': 'Abdullah_Basfar_64kbps',
+    'hani-rifai': 'Hani_Rifai_64kbps',
+    'saad-ghamdi': 'Ghamadi_40kbps',
+    'fares-abbad': 'Fares_Abbad_64kbps',
+    'mustafa-ismail': 'Mustafa_Ismail_48kbps',
+    'muhammad-tablawi': 'Mohammad_al_Tablaway_128kbps',
+    'muhammad-abdulkareem': 'Muhammad_AbdulKareem_128kbps',
+    'nasser-qatami': 'Nasser_Alqatami_128kbps',
+    'yasser-dosari': 'Yasser_Ad-Dussary_128kbps',
+    'yasser-salama': 'Yaser_Salamah_128kbps',
+    'khalid-qahtani': 'Khaalid_Abdullaah_al-Qahtaanee_192kbps',
+    'ahmad-naina': 'Ahmed_Neana_128kbps',
+    'akram-alaqmi': 'Akram_AlAlaqimy_128kbps',
+    'ali-souissi': 'Ali_Hajjaj_AlSuesy_128kbps',
+    'ali-jaber': 'Ali_Jaber_64kbps',
+    'sahl-yassin': 'Sahl_Yassin_128kbps',
+    'khalifa-tunaiji': 'khalefa_al_tunaiji_64kbps',
+    'mahmoud-banna': 'mahmoud_ali_al_banna_32kbps',
+    'abdullah-matrood': 'Abdullah_Matroud_128kbps',
+    'abdullah-juhani': 'Abdullaah_3awwaad_Al-Juhaynee_128kbps',
+    'salah-budair': 'Salah_Al_Budair_128kbps',
+    'nabil-rifai': 'Nabil_Rifa3i_48kbps'
+  };
 
   const THEMES = ['dark', 'light', 'midnight', 'sepia', 'blue'];
   const LIGHT_THEMES = ['light', 'sepia'];
@@ -1768,12 +1807,26 @@
   let ayahActiveKey = '';
   let ayahFallbackNotified = '';
   let ayahSeq = 0;
+  let ayahPlan = [];
+  let ayahPlanIdx = 0;
 
   function ayahEditionForCurrentReciter() {
     const rec = RECITERS[state.reciter];
     if (!rec || !rec.server) return null;
     const m = /\/audio\/([^/]+)\//.exec(rec.server);
     return (m && AYAH_EDITIONS[m[1]]) || null;
+  }
+
+  function ayahEveryAyahFolder() {
+    const rec = RECITERS[state.reciter];
+    if (!rec || !rec.server) return null;
+    const m = /\/audio\/([^/]+)\//.exec(rec.server);
+    return (m && AYAH_EVERYAYAH[m[1]]) || null;
+  }
+
+  function everyAyahUrl(folder, surah, ayah) {
+    const pad = (n) => String(n).padStart(3, '0');
+    return AYAH_EVERYAYAH_CDN + folder + '/' + pad(surah) + pad(ayah) + '.mp3';
   }
 
   function globalAyahNumber(surah, ayah) {
@@ -1816,6 +1869,8 @@
       delete ayahAudio.dataset.key;
       try { ayahAudio.load(); } catch (e) { /* تجاهل */ }
     }
+    ayahPlan = [];
+    ayahPlanIdx = 0;
     clearAyahHighlight();
     ayahActiveKey = '';
   }
@@ -1834,23 +1889,23 @@
     }
   }
 
+  function notifyAyahFallback() {
+    const recKey = String(state.reciter);
+    if (ayahFallbackNotified === recKey) return;
+    ayahFallbackNotified = recKey;
+    const recName = (RECITERS[state.reciter] || {}).name || '';
+    toast('تعذر تشغيل تلاوة ' + (recName || 'القارئ المختار') + ' — نستخدم صوت مشاري العفاسي', 3800);
+  }
+
   function handleAyahFailure(failedUrl) {
     if (!ayahActiveKey || !ayahAudio || ayahAudio.dataset.key !== ayahActiveKey) return;
-    const edition = ayahAudio.dataset.edition;
-    const number = ayahAudio.dataset.n;
-    if (failedUrl && failedUrl.indexOf('/64/') === -1 && edition && number && !AYAH_LOW_EDITIONS.has(edition)) {
-      playAyahSource(ayahAudioUrl(edition, number, 64));
-      return;
-    }
-    if (edition && edition !== DEFAULT_AYAH_EDITION && number) {
-      const recKey = String(state.reciter);
-      if (ayahFallbackNotified !== recKey) {
-        ayahFallbackNotified = recKey;
-        const recName = (RECITERS[state.reciter] || {}).name || '';
-        toast('تعذر تشغيل تلاوة ' + (recName || 'القارئ المختار') + ' — نستخدم صوت مشاري العفاسي', 3800);
+    if (ayahPlanIdx + 1 < ayahPlan.length) {
+      const next = ayahPlan[ayahPlanIdx + 1];
+      if (ayahPlan[0].indexOf('/' + DEFAULT_AYAH_EDITION + '/') === -1 && next.indexOf('/' + DEFAULT_AYAH_EDITION + '/') > -1) {
+        notifyAyahFallback();
       }
-      ayahAudio.dataset.edition = DEFAULT_AYAH_EDITION;
-      playAyahSource(ayahAudioUrl(DEFAULT_AYAH_EDITION, number, 128));
+      ayahPlanIdx++;
+      playAyahSource(next);
       return;
     }
     stopAyahPlayback();
@@ -1888,26 +1943,37 @@
       return;
     }
     const mapped = ayahEditionForCurrentReciter();
-    const edition = mapped || DEFAULT_AYAH_EDITION;
-    if (!mapped) {
-      const recKey = String(state.reciter);
-      if (ayahFallbackNotified !== recKey) {
-        ayahFallbackNotified = recKey;
-        const recName = (RECITERS[state.reciter] || {}).name || '';
-        toast('لا يتوفر تسجيل آية بآية لـ ' + (recName || 'هذا القارئ') + ' — نستخدم صوت مشاري العفاسي', 3800);
+    const folder = ayahEveryAyahFolder();
+    const number = globalAyahNumber(surah, ayah);
+    const plan = [];
+    if (mapped === DEFAULT_AYAH_EDITION) {
+      plan.push(ayahAudioUrl(mapped, number, 128), ayahAudioUrl(mapped, number, 64));
+    } else {
+      if (mapped) {
+        if (AYAH_LOW_EDITIONS.has(mapped)) plan.push(ayahAudioUrl(mapped, number, 64));
+        else plan.push(ayahAudioUrl(mapped, number, 128), ayahAudioUrl(mapped, number, 64));
+      }
+      if (folder) plan.push(everyAyahUrl(folder, surah, ayah));
+      plan.push(ayahAudioUrl(DEFAULT_AYAH_EDITION, number, 128), ayahAudioUrl(DEFAULT_AYAH_EDITION, number, 64));
+      if (!mapped && !folder) {
+        const recKey = String(state.reciter);
+        if (ayahFallbackNotified !== recKey) {
+          ayahFallbackNotified = recKey;
+          const recName = (RECITERS[state.reciter] || {}).name || '';
+          toast('لا يتوفر تسجيل آية بآية لـ ' + (recName || 'هذا القارئ') + ' — نستخدم صوت مشاري العفاسي', 3800);
+        }
       }
     }
     if (surahAudio && !surahAudio.paused) surahAudio.pause();
     stopAyahPlayback();
-    const audio = ensureAyahAudio();
-    const number = globalAyahNumber(surah, ayah);
+    ensureAyahAudio();
     ayahActiveKey = key;
     ayahActiveEl = verseEl || null;
     if (ayahActiveEl) ayahActiveEl.classList.add('is-reciting');
-    audio.dataset.key = key;
-    audio.dataset.edition = edition;
-    audio.dataset.n = String(number);
-    playAyahSource(ayahAudioUrl(edition, number, AYAH_LOW_EDITIONS.has(edition) ? 64 : 128));
+    ayahAudio.dataset.key = key;
+    ayahPlan = plan;
+    ayahPlanIdx = 0;
+    playAyahSource(ayahPlan[0]);
   }
 
   /* ------------------------- وضع الاستماع ------------------------- */
@@ -1970,7 +2036,7 @@
     const recEl = $('#listenReciter');
     if (recEl) {
       const rec = RECITERS[state.reciter];
-      const mapped = ayahEditionForCurrentReciter();
+      const mapped = ayahEditionForCurrentReciter() || ayahEveryAyahFolder();
       recEl.textContent = rec ? 'بصوت ' + rec.name + (mapped ? '' : ' — بتلاوة مشاري العفاسي') : '';
     }
     const g = globalAyahNumber(listenPos.surah, listenPos.ayah);
