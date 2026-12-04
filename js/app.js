@@ -3161,6 +3161,7 @@
       }
     }
     renderProfilesList();
+    renderGoogleLink();
   }
 
   function randomSalt() {
@@ -3447,6 +3448,8 @@
     if (exp2) exp2.addEventListener('click', exportProfiles);
     const appearance = $('#profileAppearance');
     if (appearance) appearance.addEventListener('click', openAppearance);
+    const googleUnlink = $('#googleUnlink');
+    if (googleUnlink) googleUnlink.addEventListener('click', unlinkGoogle);
     const importBtn = $('#importBtn');
     const importFile = $('#importFile');
     if (importBtn && importFile) {
@@ -3529,6 +3532,12 @@
     const email = String(payload.email).trim().slice(0, 90);
     const picture = safeAvatarUrl(payload.picture);
     const givenName = String(payload.name || email.split('@')[0] || 'حساب جوجل').trim().slice(0, 30);
+
+    if (activeProfile()) {
+      linkGoogleToProfile(sub, email, picture);
+      return;
+    }
+
     const list = getProfiles();
     let profile = list.find((p) => p.googleId === sub);
     if (!profile && email) {
@@ -3588,7 +3597,77 @@
     else proceed();
   }
 
+  function linkGoogleToProfile(sub, email, picture) {
+    const current = activeProfile();
+    if (!current) return;
+    const list = getProfiles();
+    const other = list.find((p) => p.id !== current.id && (p.googleId === sub || (email && p.email && p.email.toLowerCase() === email.toLowerCase())));
+    if (other) {
+      googleError('حساب جوجل هذا مربوط بالفعل بحساب آخر على هذا الجهاز: ' + other.name);
+      return;
+    }
+    const target = list.find((p) => p.id === current.id);
+    if (!target) {
+      googleError('تعذر العثور على الحساب الحالي — أعد تحميل الصفحة.');
+      return;
+    }
+    target.googleId = sub;
+    target.provider = 'google';
+    target.email = email;
+    if (picture) target.avatar = picture;
+    saveProfiles(list);
+    renderAccount();
+    toast('تم ربط حسابك بجوجل بنجاح');
+  }
+
+  function unlinkGoogle() {
+    const p = activeProfile();
+    if (!p || p.provider !== 'google') return;
+    if (!window.confirm('إلغاء ربط جوجل عن حساب «' + p.name + '»؟ يبقى الحساب وتقدمك كما هو.')) return;
+    updateActiveProfile((profile) => {
+      profile.googleId = null;
+      profile.provider = null;
+      profile.email = null;
+      profile.avatar = null;
+    });
+    renderAccount();
+    toast('تم إلغاء ربط جوجل');
+  }
+
+  function renderGoogleLink() {
+    const box = $('#googleLinkBox');
+    const mount = $('#googleLinkMount');
+    const unlink = $('#googleUnlink');
+    const title = $('#googleLinkTitle');
+    const text = $('#googleLinkText');
+    const p = activeProfile();
+    if (!box || !mount) return;
+    if (!p || !googleClientId()) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    const linked = p.provider === 'google' && !!p.googleId;
+    if (unlink) unlink.hidden = !linked;
+    if (title) title.textContent = linked ? 'حسابك مربوط بجوجل' : 'اربط حسابك بجوجل';
+    if (text) {
+      text.textContent = linked
+        ? (p.email ? 'البريد: ' + p.email + ' — يمكنك إلغاء الربط في أي وقت.' : 'يمكنك إلغاء الربط في أي وقت.')
+        : 'تربط صورة وبريد جوجل بحسابك الحالي مع الاحتفاظ بتقدمك على هذا الجهاز.';
+    }
+    if (linked) {
+      mount.innerHTML = '';
+      mount.hidden = true;
+      return;
+    }
+    mount.hidden = false;
+    renderGoogleButtonInto(mount, () => {
+      box.hidden = true;
+    });
+  }
+
   let googleScriptPromise = null;
+  let googleReady = false;
 
   function loadGoogleScript() {
     if (window.google && window.google.accounts && window.google.accounts.id) return Promise.resolve(true);
@@ -3605,19 +3684,12 @@
     return googleScriptPromise;
   }
 
-  function mountGoogleButton() {
-    const wrap = $('#googleSignin');
-    const mount = $('#googleBtnMount');
+  function ensureGoogleReady() {
     const clientId = googleClientId();
-    if (!wrap || !mount) return;
-    if (!clientId) {
-      wrap.hidden = true;
-      return;
-    }
-    wrap.hidden = false;
-    loadGoogleScript()
-      .then(() => {
-        if (!(window.google && google.accounts && google.accounts.id)) throw new Error('google-missing');
+    if (!clientId) return Promise.reject(new Error('no-client'));
+    return loadGoogleScript().then(() => {
+      if (!(window.google && window.google.accounts && window.google.accounts.id)) throw new Error('google-missing');
+      if (!googleReady) {
         window.google.accounts.id.initialize({
           client_id: clientId,
           callback: handleGoogleCredential,
@@ -3625,6 +3697,16 @@
           auto_select: false,
           cancel_on_tap_outside: true
         });
+        googleReady = true;
+      }
+      return true;
+    });
+  }
+
+  function renderGoogleButtonInto(mount, onError) {
+    if (!mount) return;
+    ensureGoogleReady()
+      .then(() => {
         mount.innerHTML = '';
         const light = document.documentElement.dataset.theme === 'light';
         const width = Math.min(320, Math.max(200, Math.round(mount.clientWidth || 280)));
@@ -3640,10 +3722,24 @@
         });
       })
       .catch(() => {
-        const hint = $('#googleHint');
-        if (hint) hint.textContent = 'تعذر تحميل تسجيل الدخول بجوجل — تحقق من اتصال الإنترنت، أو أنشئ حسابًا بالاسم.';
-        mount.hidden = true;
+        if (typeof onError === 'function') onError();
       });
+  }
+
+  function mountGoogleButton() {
+    const wrap = $('#googleSignin');
+    const mount = $('#googleBtnMount');
+    if (!wrap || !mount) return;
+    if (!googleClientId() || activeProfile()) {
+      wrap.hidden = true;
+      return;
+    }
+    wrap.hidden = false;
+    renderGoogleButtonInto(mount, () => {
+      const hint = $('#googleHint');
+      if (hint) hint.textContent = 'تعذر تحميل تسجيل الدخول بجوجل — تحقق من اتصال الإنترنت، أو أنشئ حسابًا بالاسم.';
+      mount.hidden = true;
+    });
   }
 
   /* ------------------------- عدد الزوار ------------------------- */
