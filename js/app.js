@@ -426,12 +426,28 @@
     if (THEMES.indexOf(theme) === -1) theme = 'dark';
     document.documentElement.dataset.theme = theme;
     applyAccent(state.accent, false);
-    if (save !== false) persistSetting('theme', theme);
+    if (save !== false) {
+      persistSetting('theme', theme);
+      Store.set(LIGHT_THEMES.indexOf(theme) > -1 ? 'lightTheme' : 'darkTheme', theme);
+    }
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', THEME_COLORS[theme] || THEME_COLORS.dark);
     $$('input[name="siteTheme"]').forEach((radio) => {
       radio.checked = radio.value === theme;
     });
+  }
+
+  function savedThemeChoice(kind, fallback) {
+    const v = Store.get(kind, fallback);
+    return THEMES.indexOf(v) > -1 ? v : fallback;
+  }
+
+  function toggleLightDark() {
+    const current = document.documentElement.dataset.theme || 'dark';
+    const light = LIGHT_THEMES.indexOf(current) > -1;
+    const target = light ? savedThemeChoice('darkTheme', 'dark') : savedThemeChoice('lightTheme', 'light');
+    if (state.season && state.season.theme) Store.set('seasonOptOut', state.season.stamp);
+    applyTheme(target);
   }
 
   function openAppearance() {
@@ -457,6 +473,8 @@
 
     const btn = $('#themeToggle');
     if (btn) btn.addEventListener('click', openAppearance);
+    const modeBtn = $('#modeToggle');
+    if (modeBtn) modeBtn.addEventListener('click', toggleLightDark);
 
     $$('input[name="siteTheme"]').forEach((radio) => {
       radio.addEventListener('change', () => {
