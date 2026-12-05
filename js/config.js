@@ -2,6 +2,18 @@
    املأ القيم التالية بعد إنشائها، ثم ارفع الملف إلى جيت هب.
    اترك أي قيمة فارغة لتعطيل ميزتها بهدوء. */
 window.NOOR_CONFIG = {
+  /* مزامنة الحساب السحابية (Supabase) — اختيارية.
+     الخطوات الكاملة في README قسم «المزامنة السحابية»:
+     1) أنشئ مشروعًا مجانيًا على supabase.com.
+     2) من SQL Editor نفّذ ملف supabase/schema.sql الموجود بالمستودع.
+     3) Authentication → URL Configuration: ضع رابط الموقع في Site URL
+        وأضف رابط الموقع في Redirect URLs.
+     4) من Project Settings → API انسخ Project URL و anon public key هنا.
+     مفتاح anon عام بطبيعته ولا يضر نشره؛ الحماية عبر سياسات RLS في القاعدة.
+     اتركهما فارغين لإخفاء بطاقة المزامنة تمامًا. */
+  supabaseUrl: '',
+  supabaseAnonKey: '',
+
   /* معرّف عميل OAuth من Google Cloud Console.
      الخطوات: console.cloud.google.com → APIs & Services → Credentials →
      Create credentials → OAuth client ID → Web application.

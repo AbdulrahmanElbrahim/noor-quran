@@ -5171,6 +5171,7 @@
     }
     renderProfilesList();
     renderGoogleLink();
+    syncRender();
   }
 
   function randomSalt() {
@@ -6782,11 +6783,11 @@
       ? String(raw.startedAt)
       : todayKey();
     const history = raw && raw.history && typeof raw.history === 'object' ? raw.history : {};
-    return { startPage: startPage, currentPage: currentPage, daily: daily, startedAt: startedAt, history: history };
+    return { startPage: startPage, currentPage: currentPage, daily: daily, startedAt: startedAt, history: history, savedAt: raw && raw.savedAt ? String(raw.savedAt) : '' };
   }
 
   function saveWirdPlan(plan) {
-    Store.set(WIRD_KEY, plan);
+    Store.set(WIRD_KEY, Object.assign({}, plan, { savedAt: new Date().toISOString() }));
   }
 
   function wirdReadOfDay(plan, day) {
@@ -6971,6 +6972,7 @@
     data.currency = cur ? cur.value : 'جنيه مصري';
     const basis = $('#zakatBasis');
     data.basis = basis && basis.value === 'silver' ? 'silver' : 'gold';
+    data.savedAt = new Date().toISOString();
     Store.set(ZAKAT_KEY, data);
     return data;
   }
@@ -7463,7 +7465,601 @@
     renderRamadan();
   }
 
+  /* ------------------------- المزامنة السحابية (Supabase) ------------------------- */
+
+  const SYNC_SETTING_KEYS = [
+    'quranFont', 'quranFontFamily', 'quranMode', 'tapMode', 'tafsir',
+    'reciterServer', 'ayahReciterServer', 'adhanVoice', 'salawatVoice', 'radioSyncTransLang'
+  ];
+  let syncBusy = false;
+  let syncSyncedHash = '';
+  let syncTimer = null;
+
+  function syncConfig() {
+    const cfg = window.NOOR_CONFIG || {};
+    const url = typeof cfg.supabaseUrl === 'string' ? cfg.supabaseUrl.replace(/\/+$/, '') : '';
+    const key = typeof cfg.supabaseAnonKey === 'string' ? cfg.supabaseAnonKey : '';
+    return url && key ? { url: url, key: key } : null;
+  }
+
+  function syncSession() {
+    const s = Store.get('syncSession', null);
+    return s && s.access_token && s.user && s.user.id ? s : null;
+  }
+
+  function syncSessionValid(s) {
+    return !!(s && s.expires_at && Date.now() < Number(s.expires_at) - 45000);
+  }
+
+  function jwtPayload(token) {
+    try {
+      const part = String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const pad = part + '==='.slice((part.length + 3) % 4);
+      return JSON.parse(atob(pad));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function syncHashParams() {
+    const raw = location.hash ? location.hash.slice(1) : '';
+    if (!raw || raw.indexOf('=') === -1) return null;
+    if (raw.indexOf('access_token=') === -1 && raw.indexOf('error_description=') === -1) return null;
+    try {
+      return new URLSearchParams(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function consumeSyncAuthHash() {
+    const params = syncHashParams();
+    if (!params) return false;
+    try {
+      if (params.get('error_description')) {
+        try { sessionStorage.setItem('noor.syncHashError', params.get('error_description')); } catch (e) {}
+        history.replaceState(null, '', '#account');
+        return false;
+      }
+      const token = params.get('access_token');
+      if (!token) return false;
+      const payload = jwtPayload(token) || {};
+      const session = {
+        access_token: token,
+        refresh_token: params.get('refresh_token') || '',
+        expires_at: Date.now() + (Number(params.get('expires_in')) || 3600) * 1000,
+        user: {
+          id: payload.sub || params.get('user_id') || '',
+          email: payload.email || ''
+        }
+      };
+      if (!session.user.id) return false;
+      Store.set('syncSession', session);
+      try { sessionStorage.setItem('noor.syncJustSignedIn', '1'); } catch (e) {}
+      history.replaceState(null, '', '#account');
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function syncRefresh() {
+    const s = syncSession();
+    if (!s) return false;
+    if (syncSessionValid(s)) return true;
+    if (!s.refresh_token) return false;
+    const cfg = syncConfig();
+    if (!cfg) return false;
+    try {
+      const res = await fetch(cfg.url + '/auth/v1/token?grant_type=refresh_token', {
+        method: 'POST',
+        headers: { apikey: cfg.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: s.refresh_token })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.access_token) return false;
+      const payload = jwtPayload(data.access_token) || {};
+      Store.set('syncSession', {
+        access_token: data.access_token,
+        refresh_token: data.refresh_token || s.refresh_token,
+        expires_at: Date.now() + (Number(data.expires_in) || 3600) * 1000,
+        user: {
+          id: (data.user && data.user.id) || payload.sub || s.user.id,
+          email: (data.user && data.user.email) || payload.email || s.user.email
+        }
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function sbFetch(path, options) {
+    const cfg = syncConfig();
+    if (!cfg) throw new Error('sync-off');
+    const session = syncSession();
+    const headers = Object.assign({
+      apikey: cfg.key,
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + (session ? session.access_token : cfg.key)
+    }, (options && options.headers) || {});
+    const res = await fetch(cfg.url + path, Object.assign({ cache: 'no-store' }, options, { headers: headers }));
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+    if (!res.ok) {
+      const err = new Error((data && (data.msg || data.error_description || data.error || data.message)) || ('HTTP ' + res.status));
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function syncErrorText(err) {
+    if (!navigator.onLine) return 'لا يوجد اتصال بالإنترنت الآن — سنحاول تلقائيًا عند عودته.';
+    const status = err && err.status;
+    if (status === 429) return 'تم إرسال رابط حديثًا. انتظر دقيقة ثم أعد المحاولة.';
+    if (status === 400) return 'تحقق من صحة البريد الإلكتروني.';
+    if (status === 401) return 'انتهت الجلسة — أرسل رابط دخول جديدًا.';
+    return 'تعذّر الاتصال بالمزامنة الآن. تأكد من إعداد المشروع ثم أعد المحاولة.';
+  }
+
+  async function syncSendLink(email) {
+    const cfg = syncConfig();
+    if (!cfg) throw new Error('sync-off');
+    const res = await fetch(cfg.url + '/auth/v1/otp', {
+      method: 'POST',
+      headers: {
+        apikey: cfg.key,
+        Authorization: 'Bearer ' + cfg.key,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ email: email, create_user: true })
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      const err = new Error((data && (data.msg || data.error_description || data.error || data.message)) || ('HTTP ' + res.status));
+      err.status = res.status;
+      throw err;
+    }
+    return true;
+  }
+
+  function syncCollect() {
+    const settings = {};
+    SYNC_SETTING_KEYS.forEach((key) => {
+      const value = settingValue(key, undefined);
+      if (value !== undefined && value !== null) settings[key] = value;
+    });
+    return {
+      app: 'noor-islam',
+      schema: 1,
+      settings: settings,
+      favs: Array.from(favorites).slice(0, 500),
+      lastRead: state.lastRead || null,
+      wird: Store.get('wirdPlan', null),
+      prayerLog: Store.get('prayerLog', null),
+      fastingLog: Store.get('fastingLog', null),
+      zakat: Store.get('zakatData', null),
+      friday: Store.get('fridaySalawat', null),
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  function syncTs(value) {
+    if (typeof value === 'number' && isFinite(value)) return value;
+    const t = Date.parse(value || '');
+    return isFinite(t) ? t : 0;
+  }
+
+  function syncPickNewer(a, b, field) {
+    if (!a) return b || null;
+    if (!b) return a;
+    return syncTs(b[field]) > syncTs(a[field]) ? b : a;
+  }
+
+  function mergeWirdData(local, remote) {
+    if (!local) return remote || null;
+    if (!remote) return local;
+    const base = syncTs(remote.savedAt || remote.startedAt) > syncTs(local.savedAt || local.startedAt) ? remote : local;
+    const history = {};
+    const addHistory = (plan) => {
+      if (!plan || !plan.history || typeof plan.history !== 'object') return;
+      Object.keys(plan.history).forEach((day) => {
+        const n = Math.max(0, Number(plan.history[day]) || 0);
+        if (n > 0) history[day] = Math.max(history[day] || 0, n);
+      });
+    };
+    addHistory(local);
+    addHistory(remote);
+    const kept = {};
+    Object.keys(history).sort().slice(-120).forEach((day) => { kept[day] = history[day]; });
+    return {
+      startPage: Math.max(1, Number(base.startPage) || 1),
+      currentPage: Math.max(1, Number(local.currentPage) || 1, Number(remote.currentPage) || 1),
+      daily: Math.max(1, Number(base.daily) || 4),
+      startedAt: base.startedAt || new Date().toISOString().slice(0, 10),
+      history: kept,
+      savedAt: new Date().toISOString()
+    };
+  }
+
+  function mergePrayerData(local, remote) {
+    if (!local) return remote || null;
+    if (!remote) return local;
+    const out = Object.assign({}, local);
+    Object.keys(remote).forEach((day) => {
+      const a = local[day] && typeof local[day] === 'object' ? local[day] : {};
+      const b = remote[day] && typeof remote[day] === 'object' ? remote[day] : {};
+      const merged = Object.assign({}, a);
+      Object.keys(b).forEach((prayer) => { merged[prayer] = !!(a[prayer] || b[prayer]); });
+      out[day] = merged;
+    });
+    return out;
+  }
+
+  function mergeDayFlags(local, remote) {
+    if (!local) return remote || null;
+    if (!remote) return local;
+    const out = Object.assign({}, local);
+    Object.keys(remote).forEach((day) => { out[day] = !!(local[day] || remote[day]); });
+    return out;
+  }
+
+  function mergeFridayData(local, remote) {
+    if (!local) return remote || null;
+    if (!remote) return local;
+    if (local.date === remote.date) {
+      return { date: local.date, count: Math.max(Number(local.count) || 0, Number(remote.count) || 0) };
+    }
+    return String(remote.date || '') > String(local.date || '') ? remote : local;
+  }
+
+  function mergeSyncData(local, remote) {
+    const remoteNewer = syncTs(remote.updatedAt) > syncTs(Store.get('syncLocalStamp', 0));
+    const settings = {};
+    SYNC_SETTING_KEYS.forEach((key) => {
+      const lv = local.settings ? local.settings[key] : undefined;
+      const rv = remote.settings ? remote.settings[key] : undefined;
+      const chosen = remoteNewer ? (rv !== undefined ? rv : lv) : (lv !== undefined ? lv : rv);
+      if (chosen !== undefined) settings[key] = chosen;
+    });
+    const favs = [];
+    const seen = {};
+    (local.favs || []).concat(remote.favs || []).forEach((url) => {
+      if (typeof url === 'string' && !seen[url]) { seen[url] = 1; favs.push(url); }
+    });
+    return {
+      app: 'noor-islam',
+      schema: 1,
+      settings: settings,
+      favs: favs.slice(0, 500),
+      lastRead: syncPickNewer(local.lastRead, remote.lastRead, 'at'),
+      wird: mergeWirdData(local.wird, remote.wird),
+      prayerLog: mergePrayerData(local.prayerLog, remote.prayerLog),
+      fastingLog: mergeDayFlags(local.fastingLog, remote.fastingLog),
+      zakat: syncPickNewer(local.zakat, remote.zakat, 'savedAt'),
+      friday: mergeFridayData(local.friday, remote.friday),
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  function syncApply(data) {
+    const result = { changed: false, settings: false };
+    if (!data) return result;
+    if (Array.isArray(data.favs)) {
+      const next = new Set(data.favs.filter((u) => typeof u === 'string').slice(0, 500));
+      const same = next.size === favorites.size && Array.from(next).every((u) => favorites.has(u));
+      if (!same) {
+        favorites.clear();
+        next.forEach((u) => favorites.add(u));
+        const list = Array.from(favorites);
+        if (activeProfileId()) updateActiveProfile((p) => { p.favs = list; });
+        else Store.set('favs', list);
+        renderRadioTabs();
+        renderRadio();
+        renderHomeFeatured();
+        result.changed = true;
+      }
+    }
+    if (data.lastRead && typeof data.lastRead === 'object') {
+      const current = state.lastRead;
+      if (!current || syncTs(data.lastRead.at) > syncTs(current.at)) {
+        state.lastRead = data.lastRead;
+        if (activeProfileId()) updateActiveProfile((p) => { p.lastRead = data.lastRead; Store.set('lastRead', data.lastRead); });
+        else Store.set('lastRead', data.lastRead);
+        result.changed = true;
+      }
+    }
+    if (data.wird) {
+      const current = Store.get('wirdPlan', null);
+      if (JSON.stringify(current) !== JSON.stringify(data.wird)) {
+        Store.set('wirdPlan', data.wird);
+        result.changed = true;
+      }
+    }
+    if (data.prayerLog) {
+      if (JSON.stringify(Store.get('prayerLog', null)) !== JSON.stringify(data.prayerLog)) {
+        Store.set('prayerLog', data.prayerLog);
+        result.changed = true;
+      }
+    }
+    if (data.fastingLog) {
+      if (JSON.stringify(Store.get('fastingLog', null)) !== JSON.stringify(data.fastingLog)) {
+        Store.set('fastingLog', data.fastingLog);
+        result.changed = true;
+      }
+    }
+    if (data.zakat) {
+      if (JSON.stringify(Store.get('zakatData', null)) !== JSON.stringify(data.zakat)) {
+        Store.set('zakatData', data.zakat);
+        result.changed = true;
+      }
+    }
+    if (data.friday) {
+      if (JSON.stringify(Store.get('fridaySalawat', null)) !== JSON.stringify(data.friday)) {
+        Store.set('fridaySalawat', data.friday);
+        result.changed = true;
+      }
+    }
+    if (data.settings) {
+      Object.keys(data.settings).forEach((key) => {
+        if (SYNC_SETTING_KEYS.indexOf(key) === -1) return;
+        const current = settingValue(key, undefined);
+        if (String(current) !== String(data.settings[key])) {
+          persistSetting(key, data.settings[key]);
+          result.settings = true;
+          result.changed = true;
+        }
+      });
+    }
+    return result;
+  }
+
+  function syncRenderUI() {
+    renderWird();
+    renderZakat(true);
+    renderRamadan();
+    renderDashboard();
+    renderNotifySetting();
+    renderAccount();
+  }
+
+  function syncMaybeReload(settingsChanged) {
+    if (!settingsChanged) return;
+    try {
+      const last = Number(sessionStorage.getItem('noor.syncReloadAt')) || 0;
+      if (Date.now() - last < 15000) return;
+      sessionStorage.setItem('noor.syncReloadAt', String(Date.now()));
+      location.reload();
+    } catch (e) {}
+  }
+
+  function syncSetStatus(kind, text) {
+    const chip = $('#syncState');
+    if (!chip) return;
+    chip.classList.toggle('is-on', kind === 'on');
+    chip.classList.toggle('is-error', kind === 'error');
+    chip.textContent = text;
+  }
+
+  function syncRender() {
+    const card = $('#syncCard');
+    if (!card) return;
+    if (!syncConfig()) { card.hidden = true; return; }
+    card.hidden = false;
+    const session = syncSession();
+    const signedOut = $('#syncSignedOut');
+    const signedIn = $('#syncSignedIn');
+    if (signedOut) signedOut.hidden = !!session;
+    if (signedIn) signedIn.hidden = !session;
+    if (session) {
+      const email = $('#syncUserEmail');
+      if (email) email.textContent = session.user.email || 'حسابك السحابي';
+      const lastAt = $('#syncLastAt');
+      if (lastAt) {
+        const stamp = Number(Store.get('syncLastAt', 0)) || 0;
+        lastAt.textContent = stamp
+          ? 'آخر مزامنة: ' + new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(stamp))
+          : 'لم تُزامن بعد على هذا الجهاز';
+      }
+      syncSetStatus(navigator.onLine ? 'on' : 'off', navigator.onLine ? 'متصل' : 'دون اتصال');
+    } else {
+      syncSetStatus('off', 'محلي فقط');
+      try {
+        const hashError = sessionStorage.getItem('noor.syncHashError');
+        if (hashError) {
+          const err = $('#syncError');
+          if (err) err.textContent = 'تعذّر إكمال الدخول: ' + hashError;
+          sessionStorage.removeItem('noor.syncHashError');
+        }
+      } catch (e) {}
+    }
+  }
+
+  async function syncRun(manual) {
+    const session = syncSession();
+    if (!session || syncBusy) return;
+    if (!navigator.onLine) {
+      syncSetStatus('off', 'دون اتصال');
+      if (manual) toast('لا يوجد اتصال — ستتم المزامنة تلقائيًا عند عودته');
+      Store.set('syncPending', true);
+      return;
+    }
+    syncBusy = true;
+    syncSetStatus('off', 'جارٍ المزامنة…');
+    try {
+      if (!(await syncRefresh())) throw Object.assign(new Error('expired'), { status: 401 });
+      const current = syncSession();
+      let remote = null;
+      try {
+        const rows = await sbFetch('/rest/v1/progress?select=data,updated_at&user_id=eq.' + encodeURIComponent(current.user.id));
+        remote = Array.isArray(rows) && rows[0] ? rows[0].data : null;
+      } catch (err) {
+        if (err.status !== 404) throw err;
+      }
+      const local = syncCollect();
+      const merged = remote ? mergeSyncData(local, remote) : local;
+      merged.updatedAt = new Date().toISOString();
+      const applied = syncApply(merged);
+      await sbFetch('/rest/v1/progress', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify([{ user_id: current.user.id, data: merged, updated_at: merged.updatedAt }])
+      });
+      Store.set('syncLocalStamp', merged.updatedAt);
+      Store.set('syncLastAt', Date.now());
+      Store.set('syncPending', false);
+      syncSyncedHash = JSON.stringify(Object.assign({}, merged, { updatedAt: '' }));
+      syncRenderUI();
+      syncSetStatus('on', 'متصل');
+      if (manual) toast(applied.changed ? 'تمت المزامنة وتحديث بياناتك' : 'كل شيء محدَّث بالفعل');
+      syncMaybeReload(applied.settings);
+    } catch (err) {
+      if (err && err.status === 401) {
+        Store.set('syncSession', null);
+        syncSetStatus('error', 'انتهت الجلسة');
+        renderSyncCardSafe();
+        if (manual) toast('انتهت الجلسة — أرسل رابط دخول جديدًا');
+      } else {
+        Store.set('syncPending', true);
+        syncSetStatus('error', navigator.onLine ? 'تعذّرت المزامنة' : 'دون اتصال');
+        if (manual) toast(syncErrorText(err));
+      }
+    } finally {
+      syncBusy = false;
+    }
+  }
+
+  function renderSyncCardSafe() {
+    try { syncRender(); } catch (e) {}
+  }
+
+  function syncTick() {
+    const session = syncSession();
+    if (!session || syncBusy || !navigator.onLine) return;
+    const snapshot = syncCollect();
+    const hash = JSON.stringify(Object.assign({}, snapshot, { updatedAt: '' }));
+    if (hash === syncSyncedHash) return;
+    syncRun(false);
+  }
+
+  function initSync() {
+    const card = $('#syncCard');
+    if (!card) return;
+    if (!syncConfig()) { card.hidden = true; return; }
+    card.hidden = false;
+    syncRender();
+
+    const form = $('#syncForm');
+    if (form) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = $('#syncEmail');
+        const errEl = $('#syncError');
+        const btn = $('#syncSendBtn');
+        const email = input ? String(input.value || '').trim() : '';
+        if (errEl) errEl.textContent = '';
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          if (errEl) errEl.textContent = 'أدخل بريدًا إلكترونيًا صحيحًا.';
+          if (input) input.focus();
+          return;
+        }
+        if (btn) btn.disabled = true;
+        try {
+          await syncSendLink(email);
+          toast('أرسلنا رابط الدخول إلى ' + email + ' — افتح بريدك واضغط الرابط');
+          const hint = $('#syncHint');
+          if (hint) hint.textContent = 'تم إرسال الرابط. إن لم يظهر خلال دقيقة، تحقق من مجلد غير المرغوب فيه ثم أعد المحاولة.';
+          if (input) input.value = '';
+        } catch (err) {
+          if (errEl) errEl.textContent = syncErrorText(err);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+    }
+
+    const now = $('#syncNow');
+    if (now) now.addEventListener('click', () => { syncRun(true); });
+    const out = $('#syncSignOut');
+    if (out) {
+      out.addEventListener('click', () => {
+        Store.set('syncSession', null);
+        Store.set('syncPending', false);
+        Store.set('syncLastAt', 0);
+        Store.set('syncLocalStamp', 0);
+        syncSyncedHash = '';
+        syncRender();
+        toast('قُطع الاتصال السحابي من هذا الجهاز — بياناتك المحلية باقية');
+      });
+    }
+
+    window.addEventListener('online', () => {
+      syncRender();
+      if (syncSession()) syncRun(false);
+    });
+    window.addEventListener('offline', () => { syncRender(); });
+
+    if (syncSession()) {
+      setTimeout(() => {
+        let fresh = false;
+        try {
+          fresh = sessionStorage.getItem('noor.syncJustSignedIn') === '1';
+          if (fresh) sessionStorage.removeItem('noor.syncJustSignedIn');
+        } catch (e) {}
+        if (fresh) toast('تم تسجيل الدخول — جارٍ مزامنة بياناتك');
+        syncRun(true);
+      }, 700);
+    }
+    clearInterval(syncTimer);
+    syncTimer = setInterval(() => {
+      if (syncSession() && !document.hidden) syncTick();
+    }, 20000);
+
+    window.addEventListener('pagehide', () => {
+      const session = syncSession();
+      if (!session || !navigator.onLine) return;
+      const snapshot = syncCollect();
+      const hash = JSON.stringify(Object.assign({}, snapshot, { updatedAt: '' }));
+      if (hash === syncSyncedHash) return;
+      const cfg = syncConfig();
+      if (!cfg) return;
+      snapshot.updatedAt = new Date().toISOString();
+      try {
+        fetch(cfg.url + '/rest/v1/progress', {
+          method: 'POST',
+          keepalive: true,
+          headers: {
+            apikey: cfg.key,
+            Authorization: 'Bearer ' + session.access_token,
+            'Content-Type': 'application/json',
+            Prefer: 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify([{ user_id: session.user.id, data: snapshot, updated_at: snapshot.updatedAt }])
+        }).catch(() => {});
+      } catch (e) {}
+    });
+  }
+
+  function openShortcutsDialog() {
+    const dialog = $('#shortcutsDialog');
+    if (!dialog) return;
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+    }
+  }
+
   function initKeyboard() {
+    document.addEventListener('click', (e) => {
+      const trigger = e.target.closest('[data-open-shortcuts]');
+      if (trigger) {
+        e.preventDefault();
+        openShortcutsDialog();
+      }
+    });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeMenu();
@@ -7474,10 +8070,64 @@
           if (btn) btn.setAttribute('aria-expanded', 'false');
         }
       }
-      if (e.code === 'Space' && state.page === 'tasbih') {
-        if (e.target.closest('button, input, select, textarea, a')) return;
+      const target = e.target;
+      const typing = target && target.closest && target.closest('input, textarea, select, [contenteditable="true"]');
+      if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[1-8]$/.test(e.code)) {
         e.preventDefault();
-        tapTasbih();
+        const order = ['home', 'quran', 'radio', 'prayer', 'azkar', 'wird', 'more', 'account'];
+        location.hash = '#' + order[Number(e.code.slice(5)) - 1];
+        return;
+      }
+      if (typing) return;
+      if ((e.key === '?' || e.key === '؟' || (e.shiftKey && e.code === 'Slash')) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        openShortcutsDialog();
+        return;
+      }
+      if (e.code === 'KeyD' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        const toggle = $('#modeToggle');
+        if (toggle) toggle.click();
+        return;
+      }
+      if (e.code === 'Space') {
+        if (state.page === 'tasbih') {
+          e.preventDefault();
+          tapTasbih();
+          return;
+        }
+        if (state.page === 'radio') {
+          e.preventDefault();
+          const bar = $('#playerBar');
+          const play = $('#playerPlay');
+          if (state.currentStation && bar && !bar.hidden && play) play.click();
+          else playCairo();
+          return;
+        }
+      }
+      if (state.page === 'quran' && state.quranMode === 'pages' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        const total = 604;
+        const current = Number(state.quranPage) || 1;
+        let next = 0;
+        if (e.key === 'ArrowLeft') next = clamp(current + 1, 1, total);
+        else if (e.key === 'ArrowRight') next = clamp(current - 1, 1, total);
+        else if (e.key === 'Home') next = 1;
+        else if (e.key === 'End') next = total;
+        if (next && next !== current) {
+          e.preventDefault();
+          gotoPage(next);
+          return;
+        }
+        if (e.key === '+' || e.key === '=') {
+          e.preventDefault();
+          setQuranFont(state.quranFont + 2);
+          return;
+        }
+        if (e.key === '-') {
+          e.preventDefault();
+          setQuranFont(state.quranFont - 2);
+          return;
+        }
       }
     });
   }
@@ -7773,6 +8423,7 @@
   }
 
   function init() {
+    consumeSyncAuthHash();
     initTheme();
     initSeason();
     initMenu();
@@ -7789,6 +8440,7 @@
     initHome();
     initDaily();
     initAccount();
+    initSync();
     initLanguage();
     initInstall();
     initTrack();
@@ -7803,8 +8455,9 @@
     router();
     setInterval(updateTimers, 1000);
     setTimeout(() => {
-      if (state.page === 'quran' || !window.QURAN_TEXT) {
-        ensureQuran().then(renderVerses).catch(() => {});
+      if (!window.QURAN_TEXT) {
+        if (state.page === 'quran') ensureQuran().then(renderVerses).catch(() => {});
+        else ensureQuran().catch(() => {});
       }
     }, 2500);
   }

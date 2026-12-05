@@ -927,10 +927,50 @@
       <div class="container">
         <div class="page-head reveal">
           <div>
-            <span class="overline">حسابك المحلي</span>
+            <span class="overline">حسابك المحلي ومزامنته</span>
             <h1>حسابي وتقدمي في القراءة</h1>
-            <p>سجّل حسابًا على جهازك ليحفظ موضعك في المصحف ومفضلتك وإعدادات المظهر، ويعرض لك كم تبقّى من القراءة.</p>
+            <p>سجّل حسابًا على جهازك ليحفظ موضعك في المصحف ومفضلتك وإعدادات المظهر. ويمكنك تفعيل المزامنة السحابية الاختيارية لتصل تقدمك من أي جهاز.</p>
           </div>
+        </div>
+
+        <div class="sync-card card reveal" id="syncCard" hidden>
+          <div class="sync-head">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-globe"></use></svg></span>
+            <div class="sync-title">
+              <span class="overline">المزامنة السحابية</span>
+              <h2>تقدمك معك على كل أجهزتك</h2>
+              <p id="syncLead">مفضلاتك وآخر موضع قراءة وخطة الختمة وصلواتك تُزامَن بأمان بين أندرويد وآيفون وويندوز وماك. التطبيق يعمل كاملًا بدون حساب، والمزامنة اختيارية.</p>
+            </div>
+            <span class="sync-state" id="syncState">محلي فقط</span>
+          </div>
+          <div class="sync-signedout" id="syncSignedOut">
+            <form id="syncForm" novalidate>
+              <label class="field">
+                <span>البريد الإلكتروني</span>
+                <input id="syncEmail" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" required aria-describedby="syncHint syncError" />
+              </label>
+              <button class="btn btn-gold" id="syncSendBtn" type="submit">أرسل رابط الدخول</button>
+            </form>
+            <p class="field-hint" id="syncHint">بدون كلمة سر: نرسل لك رابطًا سحريًا على بريدك، وبعد الضغط عليه تُفعَّل المزامنة على هذا الجهاز تلقائيًا.</p>
+            <p class="form-error" id="syncError" role="alert"></p>
+          </div>
+          <div class="sync-signedin" id="syncSignedIn" hidden>
+            <div class="sync-user">
+              <span class="sync-dot" aria-hidden="true"></span>
+              <div>
+                <strong id="syncUserEmail">—</strong>
+                <small id="syncLastAt">لم تُزامن بعد</small>
+              </div>
+            </div>
+            <div class="sync-actions">
+              <button class="btn btn-gold" id="syncNow" type="button">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-refresh"></use></svg>
+                زامن الآن
+              </button>
+              <button class="btn btn-ghost" id="syncSignOut" type="button">قطع المزامنة من هذا الجهاز</button>
+            </div>
+          </div>
+          <p class="sync-note" id="syncNote">نُزامن: المفضلة، آخر موضع قراءة، خطة الختمة، سجل الصلوات والصيام، وحاسبة الزكاة، وإعدادات المصحف. لا نزامن سجل الزيارات ولا أي بيانات شخصية أخرى.</p>
         </div>
 
         <div class="account-grid">
@@ -1025,7 +1065,7 @@
           <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-info"></use></svg>
           <div>
             <strong>خصوصيتك أولًا</strong>
-            <p>حساباتك وتقدمك محفوظة داخل متصفحك على هذا الجهاز فقط، ولا تُرسَل إلى أي خادم. رمز PIN يمنع فتح الحساب من شخص آخر على نفس الجهاز، لكنه ليس تشفيرًا كاملًا لبيانات المتصفح. وتسجيل الدخول بجوجل يمنحنا اسمك وصورتك فقط لإنشاء الحساب محليًا.</p>
+            <p>حساباتك وتقدمك محفوظان داخل متصفحك على هذا الجهاز. وتبقى البيانات محلية بالكامل حتى تفعّل المزامنة السحابية الاختيارية؛ عندها تُرسَل بيانات تقدمك المذكورة أعلاه فقط إلى حسابك السحابي المحمي، ولا تُرسل عناوين IP أو سجل الزيارات. تسجيل الدخول بجوجل يمنحنا اسمك وصورتك فقط لإنشاء الحساب محليًا.</p>
           </div>
         </div>
 
@@ -1176,10 +1216,35 @@
             <span class="dl-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-monitor"></use></svg></span>
             <div class="dl-body">
               <h3>ويندوز وماك ولينكس</h3>
-              <p>ثبّت من كروم أو إيدج مباشرة، أو نزّل نسخة سطح المكتب عند صدورها.</p>
+              <p>ثبّت من كروم أو إيدج مباشرة كتطبيق بنافذة مستقلة، أو ابنِ حزمة سطح المكتب من مجلد <code>desktop</code> في المستودع.</p>
             </div>
-            <span class="soon-tag">قريبًا</span>
+            <span class="soon-tag is-ready">من المتصفح</span>
           </article>
+        </div>
+
+        <div class="desktop-features card reveal" aria-labelledby="desktopTitle">
+          <div class="desktop-features-head">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-monitor"></use></svg></span>
+            <div>
+              <span class="overline">نسخة سطح المكتب</span>
+              <h2 id="desktopTitle">مصممة للحاسوب كما للهاتف</h2>
+              <p>واجهة تتكيف مع حجم الشاشة، ودعم كامل للوحة المفاتيح والماوس، وعمل دون إنترنت بعد أول فتح. على ويندوز وماك ثبّت من المتصفح لتحصل على أيقونة ونافذة مستقلة وتحديث تلقائي.</p>
+            </div>
+          </div>
+          <div class="desktop-grid">
+            <div class="desktop-point">
+              <strong>تثبيت بنقرة</strong>
+              <p>كروم وإيدج: أيقونة التثبيت في شريط العنوان ← «تثبيت». سفاري على ماك: قائمة «مشاركة» ← «إضافة إلى Dock».</p>
+            </div>
+            <div class="desktop-point">
+              <strong>اختصارات لوحة المفاتيح</strong>
+              <p>تنقّل سريع بين الأقسام، وتقليب صفحات المصحف، وتشغيل الإذاعة، وتبديل الوضع الليلي. <button class="text-btn" type="button" data-open-shortcuts>عرض كل الاختصارات</button></p>
+            </div>
+            <div class="desktop-point">
+              <strong>عمل دون إنترنت</strong>
+              <p>المصحف والأذكار والورد والزكاة ورمضان تعمل بلا اتصال بعد أول زيارة. المزامنة تُؤجل تلقائيًا حتى يعود الإنترنت.</p>
+            </div>
+          </div>
         </div>
 
         <div class="download-note card reveal">
@@ -1465,6 +1530,7 @@
         <a href="#more">المزيد</a>
         <a href="#account">حسابي</a>
         <a href="#download">تحميل التطبيق</a>
+        <a href="#shortcuts" data-open-shortcuts>اختصارات لوحة المفاتيح</a>
       </div>
       <div class="footer-links">
         <h3>مصادر البيانات</h3>
@@ -1771,6 +1837,34 @@
         <button class="btn btn-gold" type="submit">دخول</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- نافذة اختصارات لوحة المفاتيح -->
+  <dialog class="app-dialog" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
+    <div class="dialog-card">
+      <div class="dialog-head">
+        <div>
+          <span class="overline">سطح المكتب</span>
+          <h2 id="shortcutsTitle">اختصارات لوحة المفاتيح</h2>
+        </div>
+        <button class="dialog-x" type="button" data-close-dialog aria-label="إغلاق نافذة الاختصارات">
+          <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <dl class="shortcut-list">
+          <div><dt><kbd>Alt</kbd> + <kbd>1</kbd>…<kbd>8</kbd></dt><dd>التنقل بين أقسام الموقع بالترتيب</dd></div>
+          <div><dt><kbd>?</kbd></dt><dd>فتح هذه النافذة</dd></div>
+          <div><dt><kbd>D</kbd></dt><dd>تبديل الوضع الليلي والنهاري</dd></div>
+          <div><dt><kbd>Space</kbd></dt><dd>تشغيل أو إيقاف الإذاعة / عدّاد السبحة</dd></div>
+          <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>تقليب صفحات المصحف في وضع الصفحات</dd></div>
+          <div><dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>تكبير أو تصغير خط المصحف</dd></div>
+          <div><dt><kbd>Home</kbd> <kbd>End</kbd></dt><dd>الانتقال لأول أو آخر صفحة في المصحف</dd></div>
+          <div><dt><kbd>Esc</kbd></dt><dd>إغلاق النوافذ والقوائم</dd></div>
+        </dl>
+        <p class="field-hint">تعمل الاختصارات داخل المتصفح وفي نسخة سطح المكتب المثبتة. لا تعمل أثناء الكتابة في الحقول.</p>
+      </div>
+    </div>
   </dialog>
 
   <!-- نافذة اللغة -->

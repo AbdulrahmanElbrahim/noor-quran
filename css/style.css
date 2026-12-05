@@ -5713,3 +5713,128 @@ html.font-hafs .ayah-num:focus-visible {
     font-size: 28px;
   }
 }
+
+/* ---------- المزامنة السحابية (v45) ---------- */
+.sync-card {
+  padding: 22px;
+  margin-bottom: 18px;
+}
+.sync-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.sync-title { flex: 1; }
+.sync-title h2 { font-size: 1.25rem; margin: 2px 0 6px; }
+.sync-title p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.85; }
+.sync-state {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-line);
+  background: var(--gold-soft);
+  color: var(--gold-text-strong);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sync-state.is-on { color: #7fd6ab; border-color: rgba(46,158,107,.4); background: rgba(46,158,107,.16); }
+[data-theme="light"] .sync-state.is-on { color: #1f7a50; }
+.sync-state.is-error { color: #f2a3a3; border-color: rgba(200,70,70,.4); background: rgba(200,70,70,.14); }
+[data-theme="light"] .sync-state.is-error { color: #a32b2b; }
+.sync-signedout { margin-top: 16px; }
+.sync-signedout form {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sync-signedout .field { flex: 1; min-width: 220px; margin: 0; }
+.sync-signedin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.sync-user { display: flex; align-items: center; gap: 10px; }
+.sync-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #2e9e6b;
+  box-shadow: 0 0 0 4px rgba(46,158,107,.16);
+}
+.sync-user strong { display: block; font-size: 14px; }
+.sync-user small { color: var(--muted); font-size: 12px; }
+.sync-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.sync-note {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--gold-line);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.85;
+}
+
+/* ---------- اختصارات لوحة المفاتيح ---------- */
+.shortcut-list { display: grid; gap: 8px; margin: 0; }
+.shortcut-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.shortcut-list dt { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.shortcut-list dd { margin: 0; color: var(--muted); font-size: 13px; text-align: start; }
+kbd {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--gold-line);
+  background: var(--surface);
+  box-shadow: 0 1px 0 var(--gold-line);
+}
+
+/* ---------- نسخة سطح المكتب ---------- */
+.desktop-features { padding: 22px; margin-top: 18px; }
+.desktop-features-head { display: flex; align-items: flex-start; gap: 14px; }
+.desktop-features-head h2 { font-size: 1.25rem; margin: 2px 0 6px; }
+.desktop-features-head p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.85; }
+.desktop-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 16px;
+}
+.desktop-point {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--gold-line);
+  background: var(--surface-2);
+}
+.desktop-point strong { display: block; margin-bottom: 5px; }
+.desktop-point p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.85; }
+.soon-tag.is-ready {
+  color: #7fd6ab;
+  background: rgba(46,158,107,.16);
+  border-color: rgba(46,158,107,.4);
+}
+[data-theme="light"] .soon-tag.is-ready { color: #1f7a50; }
+
+@media (max-width: 900px) {
+  .desktop-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .sync-head { flex-wrap: wrap; }
+  .sync-state { order: -1; }
+  .sync-signedout form { flex-direction: column; align-items: stretch; }
+  .sync-signedout .field { min-width: 0; }
+  .shortcut-list > div { flex-direction: column; align-items: flex-start; gap: 4px; }
+}
