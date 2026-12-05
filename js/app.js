@@ -5837,30 +5837,145 @@
     ['CA', 'كندا'], ['GB', 'المملكة المتحدة'], ['FR', 'فرنسا'], ['DE', 'ألمانيا'], ['NL', 'هولندا'],
     ['SE', 'السويد'], ['AU', 'أستراليا']
   ];
+  const ADMIN_NAME_MAP = ADMIN_COUNTRIES.reduce((m, e) => { m[e[0]] = e[1]; return m; }, {});
+  const ADMIN_ISO = ['AD', 'AE', 'AF', 'AG', 'AI', 'AL', 'AM', 'AO', 'AQ', 'AR', 'AS', 'AT', 'AU', 'AW', 'AX', 'AZ', 'BA', 'BB', 'BD', 'BE', 'BF', 'BG', 'BH', 'BI', 'BJ', 'BL', 'BM', 'BN', 'BO', 'BQ', 'BR', 'BS', 'BT', 'BV', 'BW', 'BY', 'BZ', 'CA', 'CC', 'CD', 'CF', 'CG', 'CH', 'CI', 'CK', 'CL', 'CM', 'CN', 'CO', 'CR', 'CU', 'CV', 'CW', 'CX', 'CY', 'CZ', 'DE', 'DJ', 'DK', 'DM', 'DO', 'DZ', 'EC', 'EE', 'EG', 'EH', 'ER', 'ES', 'ET', 'FI', 'FJ', 'FK', 'FM', 'FO', 'FR', 'GA', 'GB', 'GD', 'GE', 'GF', 'GG', 'GH', 'GI', 'GL', 'GM', 'GN', 'GP', 'GQ', 'GR', 'GS', 'GT', 'GU', 'GW', 'GY', 'HK', 'HM', 'HN', 'HR', 'HT', 'HU', 'ID', 'IE', 'IL', 'IM', 'IN', 'IO', 'IQ', 'IR', 'IS', 'IT', 'JE', 'JM', 'JO', 'JP', 'KE', 'KG', 'KH', 'KI', 'KM', 'KN', 'KP', 'KR', 'KW', 'KY', 'KZ', 'LA', 'LB', 'LC', 'LI', 'LK', 'LR', 'LS', 'LT', 'LU', 'LV', 'LY', 'MA', 'MC', 'MD', 'ME', 'MF', 'MG', 'MH', 'MK', 'ML', 'MM', 'MN', 'MO', 'MP', 'MQ', 'MR', 'MS', 'MT', 'MU', 'MV', 'MW', 'MX', 'MY', 'MZ', 'NA', 'NC', 'NE', 'NF', 'NG', 'NI', 'NL', 'NO', 'NP', 'NR', 'NU', 'NZ', 'OM', 'PA', 'PE', 'PF', 'PG', 'PH', 'PK', 'PL', 'PM', 'PN', 'PR', 'PS', 'PT', 'PW', 'PY', 'QA', 'RE', 'RO', 'RS', 'RU', 'RW', 'SA', 'SB', 'SC', 'SD', 'SE', 'SG', 'SH', 'SI', 'SJ', 'SK', 'SL', 'SM', 'SN', 'SO', 'SR', 'SS', 'ST', 'SV', 'SX', 'SY', 'SZ', 'TC', 'TD', 'TF', 'TG', 'TH', 'TJ', 'TK', 'TL', 'TM', 'TN', 'TO', 'TR', 'TT', 'TV', 'TW', 'TZ', 'UA', 'UG', 'UM', 'US', 'UY', 'UZ', 'VA', 'VC', 'VE', 'VG', 'VI', 'VN', 'VU', 'WF', 'WS', 'YE', 'YT', 'ZA', 'ZM', 'ZW'];
+  const ADMIN_CITIES = {
+    EG: [['cairo', 'القاهرة'], ['alexandria', 'الإسكندرية'], ['giza', 'الجيزة'], ['mansoura', 'المنصورة', 'el mansoura', 'al mansurah'], ['tanta', 'طنطا'], ['asyut', 'أسيوط', 'assiut'], ['port-said', 'بورسعيد', 'portsaid'], ['suez', 'السويس']],
+    SA: [['riyadh', 'الرياض'], ['jeddah', 'جدة'], ['makkah', 'مكة المكرمة', 'mecca'], ['madinah', 'المدينة المنورة', 'medina', 'al madinah'], ['dammam', 'الدمام'], ['khobar', 'الخبر', 'al khobar'], ['taif', 'الطائف', 'at taif'], ['tabuk', 'تبوك']],
+    AE: [['dubai', 'دبي'], ['abu-dhabi', 'أبوظبي', 'abudhabi'], ['sharjah', 'الشارقة'], ['al-ain', 'العين', 'alain'], ['ajman', 'عجمان'], ['ras-al-khaimah', 'رأس الخيمة'], ['fujairah', 'الفجيرة']],
+    KW: [['kuwait-city', 'مدينة الكويت', 'kuwait'], ['hawalli', 'حولي'], ['salmiya', 'السالمية'], ['ahmadi', 'الأحمدي', 'al ahmadi'], ['farwaniya', 'الفروانية'], ['jahra', 'الجهراء', 'al jahra']],
+    QA: [['doha', 'الدوحة'], ['al-rayyan', 'الريان', 'rayyan'], ['al-wakrah', 'الوكرة', 'wakrah'], ['al-khor', 'الخور', 'khor'], ['lusail', 'لوسيل'], ['umm-salal', 'أم صلال']],
+    BH: [['manama', 'المنامة'], ['riffa', 'الرفاع', 'ar rifa'], ['muharraq', 'المحرق', 'al muharraq'], ['hamad-town', 'مدينة حمد'], ['isa-town', 'مدينة عيسى'], ['sitra', 'سترة']],
+    OM: [['muscat', 'مسقط', 'masqat'], ['seeb', 'السيب', 'as sib'], ['salalah', 'صلالة'], ['sohar', 'صحار'], ['nizwa', 'نزوى'], ['sur', 'صور']],
+    JO: [['amman', 'عمّان'], ['zarqa', 'الزرقاء', 'az zarqa'], ['irbid', 'إربد'], ['aqaba', 'العقبة'], ['madaba', 'مادبا'], ['salt', 'السلط', 'as salt']],
+    PS: [['gaza', 'غزة'], ['hebron', 'الخليل', 'al khalil'], ['nablus', 'نابلس'], ['ramallah', 'رام الله'], ['jenin', 'جنين'], ['khan-yunis', 'خان يونس', 'khan younis']],
+    IQ: [['baghdad', 'بغداد'], ['basra', 'البصرة', 'basrah'], ['mosul', 'الموصل'], ['erbil', 'أربيل', 'arbil', 'hawler'], ['najaf', 'النجف'], ['karbala', 'كربلاء'], ['kirkuk', 'كركوك'], ['sulaymaniyah', 'السليمانية']],
+    YE: [['sanaa', 'صنعاء'], ['aden', 'عدن'], ['taiz', 'تعز'], ['hodeidah', 'الحديدة', 'al hudaydah'], ['ibb', 'إب'], ['mukalla', 'المكلا']],
+    SD: [['khartoum', 'الخرطوم'], ['omdurman', 'أم درمان'], ['port-sudan', 'بورتسودان'], ['kassala', 'كسلا'], ['nyala', 'نيالا'], ['el-obeid', 'الأبيض', 'el obeid']],
+    LY: [['tripoli', 'طرابلس'], ['benghazi', 'بنغازي'], ['misrata', 'مصراتة', 'misratah'], ['sabha', 'سبها'], ['bayda', 'البيضاء', 'al bayda'], ['zawiya', 'الزاوية', 'az zawiyah']],
+    TN: [['tunis', 'تونس'], ['sfax', 'صفاقس'], ['sousse', 'سوسة', 'susah'], ['kairouan', 'القيروان'], ['bizerte', 'بنزرت'], ['gabes', 'قابس']],
+    DZ: [['algiers', 'الجزائر', 'alger'], ['oran', 'وهران'], ['constantine', 'قسنطينة'], ['annaba', 'عنابة'], ['setif', 'سطيف'], ['batna', 'باتنة']],
+    MA: [['casablanca', 'الدار البيضاء'], ['rabat', 'الرباط'], ['marrakesh', 'مراكش', 'marrakech'], ['fes', 'فاس', 'fez'], ['tangier', 'طنجة', 'tanger'], ['agadir', 'أكادير'], ['meknes', 'مكناس']],
+    MR: [['nouakchott', 'نواكشوط'], ['nouadhibou', 'نواذيبو'], ['kiffa', 'كيفة'], ['rosso', 'روسو'], ['atar', 'أطار']],
+    SO: [['mogadishu', 'مقديشو', 'muqdisho'], ['hargeisa', 'هرجيسا'], ['bosaso', 'بوصاصو'], ['kismayo', 'كيسمايو'], ['baidoa', 'بيدوا']],
+    DJ: [['djibouti', 'جيبوتي'], ['ali-sabieh', 'علي صبيح'], ['tadjoura', 'تاجورة'], ['obock', 'أبوك'], ['dikhil', 'ديخيل']],
+    KM: [['moroni', 'موروني'], ['mutsamudu', 'موتسامودو'], ['fomboni', 'فومبوني'], ['domoni', 'دوموني']],
+    LB: [['beirut', 'بيروت', 'bayrut'], ['sidon', 'صيدا', 'sayda'], ['tyre', 'صور', 'sur'], ['zahle', 'زحلة'], ['jounieh', 'جونية']],
+    SY: [['damascus', 'دمشق', 'dimashq'], ['aleppo', 'حلب', 'halab'], ['homs', 'حمص'], ['hama', 'حماة'], ['latakia', 'اللاذقية', 'al ladhiqiyah'], ['deir-ezzor', 'دير الزور', 'deir ez zor']],
+    TR: [['istanbul', 'إسطنبول'], ['ankara', 'أنقرة'], ['izmir', 'إزمير', 'smyrna'], ['bursa', 'بورصة'], ['antalya', 'أنطاليا'], ['konya', 'قونية'], ['gaziantep', 'غازي عنتاب'], ['adana', 'أضنة']],
+    PK: [['karachi', 'كراتشي'], ['lahore', 'لاهور'], ['islamabad', 'إسلام آباد'], ['rawalpindi', 'راولبندي'], ['faisalabad', 'فيصل آباد'], ['peshawar', 'بيشاور'], ['multan', 'ملتان'], ['quetta', 'كويتا']],
+    IN: [['mumbai', 'مومباي', 'bombay'], ['delhi', 'دلهي', 'new delhi'], ['bengaluru', 'بنغالورو', 'bangalore'], ['hyderabad', 'حيدر آباد'], ['chennai', 'تشيناي', 'madras'], ['kolkata', 'كولكاتا', 'calcutta'], ['pune', 'بونه'], ['ahmedabad', 'أحمد آباد']],
+    BD: [['dhaka', 'دكا'], ['chittagong', 'شيتاغونغ', 'chattogram'], ['khulna', 'خولنا'], ['rajshahi', 'راجشاهي'], ['sylhet', 'سيلهيت'], ['barisal', 'باريزال']],
+    ID: [['jakarta', 'جاكرتا'], ['surabaya', 'سورابايا'], ['bandung', 'باندونغ'], ['medan', 'ميدان'], ['semarang', 'سمارانغ'], ['makassar', 'ماكاسار'], ['palembang', 'باليمبانغ'], ['denpasar', 'دنباسار']],
+    MY: [['kuala-lumpur', 'كوالالمبور'], ['george-town', 'جورج تاون', 'penang'], ['johor-bahru', 'جوهور بهرو'], ['ipoh', 'إيبوه'], ['shah-alam', 'شاه عالم'], ['kota-kinabalu', 'كوتا كينابالو'], ['kuching', 'كوتشينغ']],
+    NG: [['lagos', 'لاغوس'], ['abuja', 'أبوجا'], ['kano', 'كانو'], ['ibadan', 'إبادان'], ['port-harcourt', 'بورت هاركورت'], ['benin-city', 'بنين سيتي'], ['kaduna', 'كادونا'], ['enugu', 'إينوغو']],
+    US: [['new-york', 'نيويورك'], ['los-angeles', 'لوس أنجلوس'], ['chicago', 'شيكاغو'], ['houston', 'هيوستن'], ['miami', 'ميامي'], ['washington', 'واشنطن'], ['dallas', 'دالاس'], ['san-francisco', 'سان فرانسيسكو'], ['seattle', 'سياتل'], ['boston', 'بوسطن'], ['atlanta', 'أتلانتا'], ['detroit', 'ديترويت']],
+    CA: [['toronto', 'تورونتو'], ['montreal', 'مونتريال'], ['vancouver', 'فانكوفر'], ['calgary', 'كالجاري'], ['ottawa', 'أوتاوا'], ['edmonton', 'إدمونتون'], ['winnipeg', 'وينيبيغ'], ['quebec', 'كيبيك']],
+    GB: [['london', 'لندن'], ['birmingham', 'برمنغهام'], ['manchester', 'مانشستر'], ['glasgow', 'غلاسكو'], ['liverpool', 'ليفربول'], ['leeds', 'ليدز'], ['edinburgh', 'إدنبرة'], ['bristol', 'بريستول'], ['cardiff', 'كارديف'], ['newcastle', 'نيوكاسل']],
+    FR: [['paris', 'باريس'], ['marseille', 'مرسيليا'], ['lyon', 'ليون'], ['toulouse', 'تولوز'], ['nice', 'نيس'], ['nantes', 'نانت'], ['strasbourg', 'ستراسبورغ'], ['bordeaux', 'بوردو'], ['lille', 'ليل'], ['montpellier', 'مونبلييه']],
+    DE: [['berlin', 'برلين'], ['hamburg', 'هامبورغ'], ['munich', 'ميونخ', 'munchen'], ['cologne', 'كولونيا', 'koln'], ['frankfurt', 'فرانكفورت'], ['stuttgart', 'شتوتغارت'], ['dusseldorf', 'دوسلدورف'], ['dortmund', 'دورتموند'], ['essen', 'إيسن'], ['leipzig', 'لايبزيغ']],
+    NL: [['amsterdam', 'أمستردام'], ['rotterdam', 'روتردام'], ['the-hague', 'لاهاي', 'den haag', 'hague'], ['utrecht', 'أوترخت'], ['eindhoven', 'آيندهوفن'], ['groningen', 'خرونينغن'], ['tilburg', 'تيلبورغ']],
+    SE: [['stockholm', 'ستوكهولم'], ['gothenburg', 'غوتنبرغ', 'goteborg'], ['malmo', 'مالمو'], ['uppsala', 'أوبسالا'], ['vasteras', 'فاستيروس'], ['orebro', 'أوربرو'], ['linkoping', 'لينشوبينغ']],
+    AU: [['sydney', 'سيدني'], ['melbourne', 'ملبورن'], ['brisbane', 'بريزبين'], ['perth', 'بيرث'], ['adelaide', 'أديلايد'], ['canberra', 'كانبرا'], ['gold-coast', 'غولد كوست'], ['hobart', 'هوبارت']]
+  };
 
   let adminGeoCache = null;
   let adminGeoAt = 0;
   let adminGeoSeq = 0;
+  let adminCityCache = {};
+  let adminCitySeq = 0;
+  const cityMapCache = {};
+  const ADMIN_GEO_STORE = 'adminGeoExtra';
 
   function flagEmoji(code) {
     return code.replace(/[A-Z]/g, (c) => String.fromCodePoint(127397 + c.charCodeAt(0)));
+  }
+
+  function adminCountryName(code) {
+    if (ADMIN_NAME_MAP[code]) return ADMIN_NAME_MAP[code];
+    try {
+      const dn = new Intl.DisplayNames(['ar'], { type: 'region' });
+      const name = dn.of(code);
+      if (name && name !== code) return name;
+    } catch (e) { /* متصفح قديم */ }
+    return code;
+  }
+
+  function citySlug(text) {
+    return String(text || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/['’`]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
+  function cityMapFor(cc) {
+    if (cityMapCache[cc]) return cityMapCache[cc];
+    const map = {};
+    (ADMIN_CITIES[cc] || []).forEach((entry) => {
+      const key = entry[0];
+      map[citySlug(key)] = key;
+      for (let i = 1; i < entry.length; i += 1) {
+        const slug = citySlug(entry[i]);
+        if (slug) map[slug] = key;
+      }
+    });
+    cityMapCache[cc] = map;
+    return map;
+  }
+
+  function cityKeyFor(cc, city, region) {
+    if (!ADMIN_CITIES[cc]) return 'other';
+    const map = cityMapFor(cc);
+    const aliases = Object.keys(map);
+    const match = (name) => {
+      const slug = citySlug(name);
+      if (!slug) return '';
+      if (map[slug]) return map[slug];
+      const hit = aliases.find((a) => slug.indexOf(a + '-') === 0);
+      return hit ? map[hit] : '';
+    };
+    return match(city) || match(region) || 'other';
+  }
+
+  function storedAdminGeo() {
+    const value = Store.get(ADMIN_GEO_STORE, null);
+    if (!value || typeof value !== 'object') return { counts: {}, scanAt: 0 };
+    const counts = value.counts && typeof value.counts === 'object' ? value.counts : {};
+    return { counts, scanAt: Number(value.scanAt) || 0 };
+  }
+
+  function saveStoredAdminGeo(counts, scanAt) {
+    Store.set(ADMIN_GEO_STORE, { counts, scanAt });
+  }
+
+  function setGeoScanNote(text) {
+    const note = $('#adminGeoScanNote');
+    if (!note) return;
+    note.textContent = text;
+    note.hidden = !text;
   }
 
   function paintAdminCountries(results) {
     const holder = $('#adminCountryBars');
     if (!holder) return;
     const total = results.reduce((sum, x) => sum + x.n, 0);
-    const list = results.filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 8);
+    const list = results.filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
     if (!total) {
       holder.innerHTML = '<p class="panel-hint">ستظهر دول الزوار بعد أول زيارات جديدة — يُحتسب كل جهاز مرة في الجلسة وبلا بيانات شخصية.</p>';
       return;
     }
+    const open = holder.dataset.open || '';
     holder.innerHTML = list.map((x) => {
       const pct = Math.round((x.n / total) * 100);
+      const active = x.code === open ? ' is-open' : '';
       return (
-        '<div class="admin-bar"><span class="admin-bar-label">' + flagEmoji(x.code) + ' ' + esc(x.name) + '</span>' +
+        '<button class="admin-bar admin-bar-btn' + active + '" type="button" data-cc="' + esc(x.code) + '" data-name="' + esc(x.name) + '" aria-expanded="' + (active ? 'true' : 'false') + '">' +
+        '<span class="admin-bar-label">' + flagEmoji(x.code) + ' ' + esc(x.name) + '</span>' +
         '<span class="admin-bar-track"><span style="width:' + Math.max(pct, 3) + '%"></span></span>' +
-        '<span class="admin-bar-value">' + arNum(x.n) + ' <small>' + arNum(pct) + '٪</small></span></div>'
+        '<span class="admin-bar-value">' + arNum(x.n) + ' <small>' + arNum(pct) + '٪</small></span></button>'
       );
     }).join('');
   }
@@ -5876,23 +5991,152 @@
     holder.innerHTML = '<p class="panel-hint">جارٍ قراءة دول الزوار…</p>';
     const seq = ++adminGeoSeq;
     const results = [];
-    const step = (start) => {
+    const byCode = {};
+    const curated = ADMIN_COUNTRIES.map((e) => e[0]);
+    const add = (code, n) => {
+      if (byCode[code]) { byCode[code].n = n; return; }
+      byCode[code] = { code, name: adminCountryName(code), n };
+      results.push(byCode[code]);
+    };
+    curated.forEach((c) => add(c, 0));
+    const stored = storedAdminGeo();
+    const storedExtras = Object.keys(stored.counts).filter((c) => curated.indexOf(c) === -1);
+    storedExtras.forEach((c) => add(c, Number(stored.counts[c]) || 0));
+
+    const save = (scanAt) => {
+      const counts = {};
+      results.forEach((r) => { if (r.n > 0 && curated.indexOf(r.code) === -1) counts[r.code] = r.n; });
+      saveStoredAdminGeo(counts, scanAt);
+      adminGeoCache = results.slice();
+      adminGeoAt = Date.now();
+    };
+
+    const runQueue = (codes, size, gap, done) => {
+      let i = 0;
+      const step = () => {
+        if (seq !== adminGeoSeq) return;
+        if (i >= codes.length) { if (done) done(); return; }
+        const batch = codes.slice(i, i + size);
+        i += size;
+        Promise.all(batch.map((c) => counterGet('geo-' + c))).then((vals) => {
+          if (seq !== adminGeoSeq) return;
+          vals.forEach((v, idx) => add(batch[idx], Number(v) || 0));
+          paintAdminCountries(results);
+          setTimeout(step, gap);
+        });
+      };
+      step();
+    };
+
+    runQueue(curated, 6, 2000, () => {
       if (seq !== adminGeoSeq) return;
-      const batch = ADMIN_COUNTRIES.slice(start, start + 6);
-      if (!batch.length) {
-        adminGeoCache = results;
-        adminGeoAt = Date.now();
-        paintAdminCountries(results);
+      runQueue(storedExtras, 6, 2000, () => {
+        if (seq !== adminGeoSeq) return;
+        const due = force || Date.now() - stored.scanAt > 86400000;
+        if (!due) {
+          save(stored.scanAt);
+          paintAdminCountries(results);
+          return;
+        }
+        setGeoScanNote('جارٍ فحص دول العالم تلقائيًا لإضافة كل دولة ظهرت منها زيارة…');
+        const remaining = ADMIN_ISO.filter((c) => byCode[c] === undefined);
+        runQueue(remaining, 10, 3400, () => {
+          if (seq !== adminGeoSeq) return;
+          setGeoScanNote('');
+          save(Date.now());
+          paintAdminCountries(results);
+        });
+      });
+    });
+  }
+
+  function paintAdminCities(cc, items) {
+    const holder = $('#adminCityBars');
+    const hint = $('#adminCityHint');
+    if (!holder) return;
+    if (cc !== holder.dataset.cc) return;
+    const list = items.filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
+    const total = items.reduce((sum, x) => sum + x.n, 0);
+    if (!total) {
+      holder.innerHTML = '';
+      if (hint) hint.textContent = 'لا توجد بيانات مدن لهذه الدولة بعد. يبدأ تجميع المدن من الزيارات الجديدة، والزيارات السابقة محسوبة على مستوى الدولة فقط.';
+      return;
+    }
+    holder.innerHTML = list.map((x) => {
+      const pct = Math.round((x.n / total) * 100);
+      return (
+        '<div class="admin-bar"><span class="admin-bar-label">' + esc(x.label) + '</span>' +
+        '<span class="admin-bar-track"><span style="width:' + Math.max(pct, 3) + '%"></span></span>' +
+        '<span class="admin-bar-value">' + arNum(x.n) + ' <small>' + arNum(pct) + '٪</small></span></div>'
+      );
+    }).join('');
+    if (hint) hint.textContent = 'أعداد مجمّعة من زيارة كل جهاز مرة بالجلسة، بلا أي بيانات شخصية أو عناوين IP.';
+  }
+
+  function openAdminCities(cc, name) {
+    const panel = $('#adminCityPanel');
+    const holder = $('#adminCityBars');
+    if (!panel || !holder) return;
+    panel.hidden = false;
+    const title = $('#adminCityTitle');
+    if (title) title.textContent = flagEmoji(cc) + ' ' + name;
+    const barsHolder = $('#adminCountryBars');
+    if (barsHolder) barsHolder.dataset.open = cc;
+    document.querySelectorAll('#adminCountryBars .admin-bar-btn').forEach((b) => {
+      const on = b.dataset.cc === cc;
+      b.classList.toggle('is-open', on);
+      b.setAttribute('aria-expanded', on ? 'true' : 'false');
+    });
+    holder.dataset.cc = cc;
+    const seq = ++adminCitySeq;
+    const hint = $('#adminCityHint');
+    if (!ADMIN_CITIES[cc]) {
+      holder.innerHTML = '';
+      if (hint) hint.textContent = 'لا توجد قائمة مدن مرصودة لهذه الدولة. لتفاصيل المدن لكل الزوار اربط GA4 أو Cloudflare Web Analytics بالخطوات أسفل الصفحة.';
+      return;
+    }
+    const cached = adminCityCache[cc];
+    if (cached && Date.now() - cached.at < 300000) {
+      paintAdminCities(cc, cached.items);
+      return;
+    }
+    holder.innerHTML = '<p class="panel-hint">جارٍ قراءة مدن ' + esc(name) + '…</p>';
+    if (hint) hint.textContent = '';
+    const entries = ADMIN_CITIES[cc].map((e) => ({ key: e[0], label: e[1] }));
+    entries.push({ key: 'other', label: 'مدن أخرى' });
+    const items = [];
+    let i = 0;
+    const step = () => {
+      if (seq !== adminCitySeq) return;
+      if (i >= entries.length) {
+        adminCityCache[cc] = { at: Date.now(), items: items.slice() };
+        paintAdminCities(cc, items);
         return;
       }
-      Promise.all(batch.map((c) => counterGet('geo-' + c[0]))).then((vals) => {
-        if (seq !== adminGeoSeq) return;
-        vals.forEach((v, i) => results.push({ code: batch[i][0], name: batch[i][1], n: Number(v) || 0 }));
-        paintAdminCountries(results);
-        setTimeout(() => step(start + 6), 2000);
+      const batch = entries.slice(i, i + 6);
+      i += 6;
+      Promise.all(batch.map((e) => counterGet('city-' + cc + '-' + e.key))).then((vals) => {
+        if (seq !== adminCitySeq) return;
+        vals.forEach((v, idx) => items.push({ key: batch[idx].key, label: batch[idx].label, n: Number(v) || 0 }));
+        paintAdminCities(cc, items);
+        setTimeout(step, 2000);
       });
     };
-    step(0);
+    step();
+  }
+
+  function closeAdminCities() {
+    adminCitySeq += 1;
+    const panel = $('#adminCityPanel');
+    if (panel) panel.hidden = true;
+    const barsHolder = $('#adminCountryBars');
+    if (barsHolder) {
+      delete barsHolder.dataset.open;
+      barsHolder.querySelectorAll('.admin-bar-btn').forEach((b) => {
+        b.classList.remove('is-open');
+        b.setAttribute('aria-expanded', 'false');
+      });
+    }
   }
 
   function counterGet(key, nsOverride, retried) {
@@ -5969,6 +6213,13 @@
     if (!sessionFlag('noor.geoHit')) {
       countryLookup().then((geo) => {
         if (geo && geo.code) counterHit('geo-' + geo.code);
+      });
+    }
+    if (navigator.onLine && !sessionFlag('noor.cityHit')) {
+      geoLookup().then((geo) => {
+        if (!geo || !geo.code || !geo.city) return;
+        const cc = String(geo.code).toUpperCase();
+        counterHit('city-' + cc + '-' + cityKeyFor(cc, geo.city, geo.region));
       });
     }
     let done = '';
@@ -6242,6 +6493,7 @@
     if (out) {
       out.addEventListener('click', () => {
         adminSessionSet(false);
+        closeAdminCities();
         const userEl = $('#adminUser');
         const passEl = $('#adminPass');
         if (userEl) userEl.value = '';
@@ -6250,6 +6502,16 @@
         toast('تم قفل لوحة الإدارة');
       });
     }
+    const countryBars = $('#adminCountryBars');
+    if (countryBars) {
+      countryBars.addEventListener('click', (e) => {
+        const btn = e.target.closest('.admin-bar-btn');
+        if (!btn || !btn.dataset.cc) return;
+        openAdminCities(btn.dataset.cc, btn.dataset.name || adminCountryName(btn.dataset.cc));
+      });
+    }
+    const cityClose = $('#adminCityClose');
+    if (cityClose) cityClose.addEventListener('click', closeAdminCities);
   }
 
   /* ------------------------- إحصاءات جوجل (اختياري) ------------------------- */

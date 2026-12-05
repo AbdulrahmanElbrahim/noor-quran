@@ -4886,6 +4886,40 @@ html.font-hafs .ayah-num:focus-visible {
 }
 .admin-bar-value { text-align: left; color: var(--text); font-weight: 700; font-size: 12px; }
 .admin-bar-value small { color: var(--muted-2); font-weight: 400; }
+#adminCountryBars {
+  max-height: 320px;
+  overflow-y: auto;
+  padding-inline-end: 2px;
+}
+.admin-bar-btn {
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.admin-bar-btn:hover, .admin-bar-btn.is-open { background: var(--gold-soft); }
+.admin-bar-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.admin-city-panel {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--gold-line);
+  border-radius: 12px;
+  background: var(--field);
+}
+.admin-city-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.admin-city-head h3 { margin: 0; font-size: 14px; color: var(--text); }
+#adminCityBars { max-height: 220px; overflow-y: auto; }
 
 .admin-device { display: flex; flex-direction: column; gap: 2px; }
 .admin-row {

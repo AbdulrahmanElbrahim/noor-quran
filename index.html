@@ -963,8 +963,17 @@
             </div>
             <div class="admin-pages-block">
               <h3>دول الزوار (مجمّعة)</h3>
-              <div class="admin-bars" id="adminCountryBars"><p class="panel-hint">جارٍ تحميل دول الزوار…</p></div>
-              <p class="panel-hint">أكثر الدول زيارة من قائمة 37 دولة مرصودة، ويُحتسب كل جهاز مرة واحدة في الجلسة. لمعرفة المدن بدقة لكل الزوار اربط Cloudflare Web Analytics أو GA4 بالخطوات المجاورة.</p>
+              <div class="admin-bars admin-country-list" id="adminCountryBars" tabindex="0" role="region" aria-label="دول الزوار"><p class="panel-hint">جارٍ تحميل دول الزوار…</p></div>
+              <p class="panel-hint" id="adminGeoScanNote" hidden></p>
+              <div class="admin-city-panel" id="adminCityPanel" hidden>
+                <div class="admin-city-head">
+                  <h3 id="adminCityTitle">تفصيل المدن</h3>
+                  <button class="admin-refresh" id="adminCityClose" type="button">إغلاق</button>
+                </div>
+                <div class="admin-bars" id="adminCityBars" tabindex="0" role="region" aria-label="مدن الدولة"></div>
+                <p class="panel-hint" id="adminCityHint"></p>
+              </div>
+              <p class="panel-hint">تُضاف تلقائيًا كل دولة ظهرت منها زيارة (فحص يومي)، واضغط على أي دولة لعرض مدنها. تُعرض أعداد مجمّعة بلا بيانات شخصية. لتفاصيل المدن لكل الزوار اربط Cloudflare Web Analytics أو GA4 بالخطوات المجاورة.</p>
             </div>
           </section>
 
