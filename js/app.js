@@ -5830,39 +5830,69 @@
   const ADMIN_COUNTRIES = [
     ['SA', 'السعودية'], ['EG', 'مصر'], ['AE', 'الإمارات'], ['KW', 'الكويت'], ['QA', 'قطر'],
     ['BH', 'البحرين'], ['OM', 'عُمان'], ['JO', 'الأردن'], ['PS', 'فلسطين'], ['IQ', 'العراق'],
-    ['YE', 'اليمن'], ['SD', 'السودان'], ['LY', 'ليبيا'], ['TN', 'تونس']
+    ['YE', 'اليمن'], ['SD', 'السودان'], ['LY', 'ليبيا'], ['TN', 'تونس'], ['DZ', 'الجزائر'],
+    ['MA', 'المغرب'], ['MR', 'موريتانيا'], ['SO', 'الصومال'], ['DJ', 'جيبوتي'], ['KM', 'جزر القمر'],
+    ['LB', 'لبنان'], ['SY', 'سوريا'], ['TR', 'تركيا'], ['PK', 'باكستان'], ['IN', 'الهند'],
+    ['BD', 'بنغلاديش'], ['ID', 'إندونيسيا'], ['MY', 'ماليزيا'], ['NG', 'نيجيريا'], ['US', 'الولايات المتحدة'],
+    ['CA', 'كندا'], ['GB', 'المملكة المتحدة'], ['FR', 'فرنسا'], ['DE', 'ألمانيا'], ['NL', 'هولندا'],
+    ['SE', 'السويد'], ['AU', 'أستراليا']
   ];
 
-  function renderAdminCountries() {
+  let adminGeoCache = null;
+  let adminGeoAt = 0;
+  let adminGeoSeq = 0;
+
+  function flagEmoji(code) {
+    return code.replace(/[A-Z]/g, (c) => String.fromCodePoint(127397 + c.charCodeAt(0)));
+  }
+
+  function paintAdminCountries(results) {
+    const holder = $('#adminCountryBars');
+    if (!holder) return;
+    const total = results.reduce((sum, x) => sum + x.n, 0);
+    const list = results.filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 8);
+    if (!total) {
+      holder.innerHTML = '<p class="panel-hint">ستظهر دول الزوار بعد أول زيارات جديدة — يُحتسب كل جهاز مرة في الجلسة وبلا بيانات شخصية.</p>';
+      return;
+    }
+    holder.innerHTML = list.map((x) => {
+      const pct = Math.round((x.n / total) * 100);
+      return (
+        '<div class="admin-bar"><span class="admin-bar-label">' + flagEmoji(x.code) + ' ' + esc(x.name) + '</span>' +
+        '<span class="admin-bar-track"><span style="width:' + Math.max(pct, 3) + '%"></span></span>' +
+        '<span class="admin-bar-value">' + arNum(x.n) + ' <small>' + arNum(pct) + '٪</small></span></div>'
+      );
+    }).join('');
+  }
+
+  function renderAdminCountries(force) {
     const holder = $('#adminCountryBars');
     if (!holder) return;
     if (!counterConfig()) return;
+    if (!force && adminGeoCache && Date.now() - adminGeoAt < 120000) {
+      paintAdminCountries(adminGeoCache);
+      return;
+    }
+    holder.innerHTML = '<p class="panel-hint">جارٍ قراءة دول الزوار…</p>';
+    const seq = ++adminGeoSeq;
     const results = [];
     const step = (start) => {
-      const batch = ADMIN_COUNTRIES.slice(start, start + 7);
+      if (seq !== adminGeoSeq) return;
+      const batch = ADMIN_COUNTRIES.slice(start, start + 6);
       if (!batch.length) {
-        const list = results.filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 8);
-        const total = list.reduce((sum, x) => sum + x.n, 0);
-        if (!total) {
-          holder.innerHTML = '<p class="panel-hint">ستظهر دول الزوار بعد أول زيارات جديدة — يُحتسب كل جهاز مرة في الجلسة وبلا بيانات شخصية.</p>';
-          return;
-        }
-        holder.innerHTML = list.map((x) => {
-          const pct = Math.round((x.n / total) * 100);
-          return (
-            '<div class="admin-bar"><span class="admin-bar-label">' + esc(x.name) + '</span>' +
-            '<span class="admin-bar-track"><span style="width:' + Math.max(pct, 3) + '%"></span></span>' +
-            '<span class="admin-bar-value">' + arNum(x.n) + ' <small>' + arNum(pct) + '٪</small></span></div>'
-          );
-        }).join('');
+        adminGeoCache = results;
+        adminGeoAt = Date.now();
+        paintAdminCountries(results);
         return;
       }
       Promise.all(batch.map((c) => counterGet('geo-' + c[0]))).then((vals) => {
-        vals.forEach((v, i) => results.push({ name: batch[i][1], n: Number(v) || 0 }));
-        setTimeout(() => step(start + 7), 1300);
+        if (seq !== adminGeoSeq) return;
+        vals.forEach((v, i) => results.push({ code: batch[i][0], name: batch[i][1], n: Number(v) || 0 }));
+        paintAdminCountries(results);
+        setTimeout(() => step(start + 6), 2000);
       });
     };
-    setTimeout(() => step(0), 900);
+    step(0);
   }
 
   function counterGet(key, nsOverride, retried) {
@@ -6088,12 +6118,12 @@
     }).join('');
   }
 
-  function renderAdmin() {
+  function renderAdmin(forceGeo) {
     const cfg = counterConfig();
     const updated = $('#adminUpdated');
     if (updated) updated.textContent = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
     renderAdminDevice();
-    renderAdminCountries();
+    renderAdminCountries(forceGeo);
     const serverNote = $('#adminServerNote');
     if (serverNote) {
       const cf = typeof NOOR_CONFIG.cloudflareAnalyticsToken === 'string' ? NOOR_CONFIG.cloudflareAnalyticsToken.trim() : '';
@@ -6123,6 +6153,15 @@
     });
     Promise.all(ADMIN_PAGES.map((p) => counterGet('pages-' + p))).then((vals) => {
       renderAdminPages(vals.map((v) => Number(v) || 0));
+    });
+  }
+
+  function initAdminPanel() {
+    const btn = $('#adminRefresh');
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      renderAdmin(true);
+      toast('جارٍ تحديث الإحصاءات من الشبكة');
     });
   }
 
@@ -6531,6 +6570,7 @@
     initInstall();
     initTrack();
     initVisitorStats();
+    initAdminPanel();
     initAnalytics();
     initRadioSync();
     initOfflineMode();

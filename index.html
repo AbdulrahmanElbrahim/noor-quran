@@ -919,14 +919,14 @@
           <div>
             <span class="overline">إدارة الموقع</span>
             <h1>لوحة الزيارات والإحصاءات</h1>
-            <p>ملخص مباشر لزيارات الموقع، وتفاصيل جهازك، وخطوات تفعيل إحصاءات مفصلة لجميع الزوار (الدول والمدن والمواقع المُحيلة والأجهزة).</p>
+            <p>ملخص مباشر لزيارات الموقع ودول الزوار وتفاصيل جهازك. للوصول إليها لاحقًا أضف <span class="ltr">#admin</span> إلى رابط الموقع، أو افتحها من صفحة الحساب ← «لوحة إدارة الزيارات».</p>
           </div>
           <a class="btn btn-ghost" href="#account">رجوع للحساب</a>
         </div>
 
         <div class="admin-grid">
           <section class="admin-card card reveal" aria-label="ملخص الزيارات">
-            <div class="panel-title"><h2>ملخص الزيارات</h2><span class="count-chip" id="adminUpdated">—</span></div>
+            <div class="panel-title"><h2>ملخص الزيارات</h2><div class="admin-head-actions"><span class="count-chip" id="adminUpdated">—</span><button class="admin-refresh" id="adminRefresh" type="button" aria-label="تحديث الإحصاءات">تحديث</button></div></div>
             <div class="admin-stats" id="adminStats">
               <div class="admin-stat"><span>إجمالي الزيارات</span><strong id="statTotal">—</strong></div>
               <div class="admin-stat"><span>اليوم</span><strong id="statToday">—</strong></div>
@@ -941,7 +941,7 @@
             <div class="admin-pages-block">
               <h3>دول الزوار (مجمّعة)</h3>
               <div class="admin-bars" id="adminCountryBars"><p class="panel-hint">جارٍ تحميل دول الزوار…</p></div>
-              <p class="panel-hint">تُعرض الدول العربية الأكثر شيوعًا. لتفاصيل المدن لكل الزوار اربط Cloudflare Web Analytics أو GA4 بالخطوات المجاورة.</p>
+              <p class="panel-hint">أكثر الدول زيارة من قائمة 37 دولة مرصودة، ويُحتسب كل جهاز مرة واحدة في الجلسة. لمعرفة المدن بدقة لكل الزوار اربط Cloudflare Web Analytics أو GA4 بالخطوات المجاورة.</p>
             </div>
           </section>
 
