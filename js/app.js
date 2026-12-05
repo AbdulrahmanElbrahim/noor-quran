@@ -1,5 +1,5 @@
 /* ============================================================
-   نور القرآن — منطق الموقع
+   نور الإسلام — منطق الموقع
    الأقسام: التنقل، الإذاعات، المشغل، المصحف، الصلاة، الأذكار، السبحة
    ============================================================ */
 (function () {
@@ -299,15 +299,19 @@
   const initialLastPage = lastRead && lastRead.page ? lastRead.page : 1;
 
   const titles = {
-    home: 'نور القرآن — إذاعة القرآن الكريم والمصحف ومواقيت الصلاة',
-    radio: 'إذاعات القرآن الكريم — نور القرآن',
-    quran: 'المصحف الشريف كاملًا — نور القرآن',
-    prayer: 'مواقيت الصلاة والقبلة — نور القرآن',
-    azkar: 'الأذكار والأدعية اليومية — نور القرآن',
-    tasbih: 'السبحة الإلكترونية — نور القرآن',
-    account: 'حسابي وتقدم القراءة — نور القرآن',
-    admin: 'لوحة الزيارات والإحصاءات — نور القرآن',
-    download: 'تحميل تطبيق نور القرآن — نور القرآن'
+    home: 'نور الإسلام — رفيق المسلم اليومي',
+    radio: 'إذاعات القرآن الكريم — نور الإسلام',
+    quran: 'المصحف الشريف كاملًا — نور الإسلام',
+    prayer: 'مواقيت الصلاة والقبلة — نور الإسلام',
+    azkar: 'الأذكار والأدعية اليومية — نور الإسلام',
+    tasbih: 'السبحة الإلكترونية — نور الإسلام',
+    wird: 'الورد وخطة الختمة — نور الإسلام',
+    zakat: 'حاسبة الزكاة والصدقات — نور الإسلام',
+    ramadan: 'رمضان والصيام — نور الإسلام',
+    more: 'كل الأقسام — نور الإسلام',
+    account: 'حسابي وتقدم القراءة — نور الإسلام',
+    admin: 'لوحة الزيارات والإحصاءات — نور الإسلام',
+    download: 'تحميل تطبيق نور الإسلام'
   };
 
   /* ------------------------- الحالة ------------------------- */
@@ -618,7 +622,7 @@
 
   /* ------------------------- التنقل ------------------------- */
 
-  const PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'tasbih', 'account', 'admin', 'download'];
+  const PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'tasbih', 'wird', 'zakat', 'ramadan', 'more', 'account', 'admin', 'download'];
 
   function showPage(page) {
     if (PAGES.indexOf(page) === -1) page = 'home';
@@ -653,6 +657,10 @@
         if (el) el.scrollIntoView({ block: 'center' });
       }
     }
+    if (page === 'home') {
+      renderDashboard();
+      ensurePrayer(false).then(renderDashboard).catch(() => {});
+    }
     if (page === 'prayer') ensurePrayer(false);
     if (page === 'radio' && !window.QURAN_TEXT) ensureQuran().catch(() => {});
     if (page === 'azkar') {
@@ -663,6 +671,12 @@
       if (!box || (cat && box.dataset.cat !== cat.id)) renderAzkar();
     }
     if (page === 'tasbih') renderTasbih();
+    if (page === 'wird') renderWird();
+    if (page === 'zakat') renderZakat();
+    if (page === 'ramadan') {
+      renderRamadan();
+      ensurePrayer(false).then(renderRamadan).catch(() => {});
+    }
     if (page === 'account') {
       renderAccount();
       mountGoogleButton();
@@ -689,12 +703,12 @@
     }
     if (!raw) {
       try {
-        history.replaceState(null, '', '#quran');
+        history.replaceState(null, '', '#home');
       } catch (e) {
         /* تجاهل */
       }
     }
-    showPage(PAGES.indexOf(hash) > -1 ? hash : 'quran');
+    showPage(PAGES.indexOf(hash) > -1 ? hash : 'home');
   }
 
   function initRouter() {
@@ -975,7 +989,7 @@
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: st.name,
-        artist: 'نور القرآن — بث مباشر',
+        artist: 'نور الإسلام — بث مباشر',
         album: (st.cats || []).join(' • '),
         artwork: [{ src: new URL('assets/favicon.svg', location.href).href, sizes: 'any', type: 'image/svg+xml' }]
       });
@@ -3429,6 +3443,7 @@
     const homeHijri = $('#homeHijri');
     if (homeHijri) homeHijri.textContent = state.hijriShort || '—';
     updateHomeNext();
+    renderDashboard();
   }
 
   function recalcNext() {
@@ -3460,6 +3475,7 @@
       cell.classList.toggle('is-next', cell.dataset.time === found.key);
     });
     updateHomeNext();
+    renderDashboard();
     updateTimers();
   }
 
@@ -3471,8 +3487,10 @@
   }
 
   function updateTimers() {
+    updateRamadanCountdown();
+    checkPrayerNotify();
     if (!state.next) {
-      ['#homeCountdown', '#prayerCountdown'].forEach((sel) => {
+      ['#homeCountdown', '#prayerCountdown', '#dashCountdown'].forEach((sel) => {
         const el = $(sel);
         if (el) el.textContent = '--:--:--';
       });
@@ -3485,7 +3503,7 @@
     }
     const total = Math.max(0, Math.floor(diff / 1000));
     const txt = pad2(Math.floor(total / 3600)) + ':' + pad2(Math.floor((total % 3600) / 60)) + ':' + pad2(total % 60);
-    ['#homeCountdown', '#prayerCountdown'].forEach((sel) => {
+    ['#homeCountdown', '#prayerCountdown', '#dashCountdown'].forEach((sel) => {
       const el = $(sel);
       if (el) el.textContent = txt;
     });
@@ -4673,7 +4691,7 @@
     const footerY = H - m - min * 0.045;
     ctx.fillStyle = st.muted;
     ctx.font = '600 ' + footFs + 'px Cairo, sans-serif';
-    ctx.fillText('نور القرآن  •  abdulrahmanelbrahim.github.io/noor-quran', W / 2, footerY);
+    ctx.fillText('نور الإسلام  •  abdulrahmanelbrahim.github.io/noor-quran', W / 2, footerY);
 
     const contentTop = dy + min * 0.06;
     const contentBottom = footerY - min * 0.075;
@@ -5796,14 +5814,18 @@
 
   /* ------------------------- لوحة إدارة الزيارات ------------------------- */
 
-  const ADMIN_PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'tasbih', 'account', 'download'];
+  const ADMIN_PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'tasbih', 'wird', 'zakat', 'ramadan', 'more', 'account', 'download'];
   const ADMIN_PAGE_AR = {
-    home: 'الرئيسية',
+    home: 'يومي',
     radio: 'الإذاعات',
     quran: 'المصحف',
     prayer: 'الصلاة',
     azkar: 'الأذكار',
     tasbih: 'السبحة',
+    wird: 'الورد',
+    zakat: 'الزكاة',
+    ramadan: 'رمضان',
+    more: 'المزيد',
     account: 'الحساب',
     admin: 'الإدارة',
     download: 'التحميل'
@@ -6616,6 +6638,831 @@
     }
   }
 
+  /* ------------------------- يومي والورد والزكاة ورمضان ------------------------- */
+
+  const PRAYER_LOG_KEY = 'prayerLog';
+  const WIRD_KEY = 'wirdPlan';
+  const FAST_KEY = 'fastingLog';
+  const ZAKAT_KEY = 'zakatData';
+  const NOTIFY_STORE = 'notifyPrayer';
+  const NOTIFY_LOG = 'notifyLog';
+  const QURAN_PAGES_TOTAL = 604;
+
+  const dayKeyOf = (d) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+
+  function dateKeyOffset(offset) {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return dayKeyOf(d);
+  }
+
+  function keyToDate(key) {
+    const p = String(key || '').split('-').map(Number);
+    return new Date(p[0] || 2026, (p[1] || 1) - 1, p[2] || 1);
+  }
+
+  function arabicDay(key) {
+    try {
+      return new Intl.DateTimeFormat('ar-EG', { weekday: 'short' }).format(keyToDate(key));
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function arabicFullDate(d) {
+    try {
+      return new Intl.DateTimeFormat('ar-EG', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      }).format(d);
+    } catch (e) {
+      return d.toLocaleDateString();
+    }
+  }
+
+  function hijriFallback() {
+    try {
+      const text = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      }).format(new Date());
+      return /هـ/.test(text) ? text : text + ' هـ';
+    } catch (e) {
+      return '—';
+    }
+  }
+
+  function dayWord(n) {
+    if (n === 0) return '٠ أيام';
+    if (n === 1) return 'يوم واحد';
+    if (n === 2) return 'يومان';
+    return arNum(n) + ' أيام';
+  }
+
+  function money(n, currency) {
+    try {
+      return new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }).format(n) + ' ' + currency;
+    } catch (e) {
+      return arNum(Math.round(n)) + ' ' + currency;
+    }
+  }
+
+  /* ----- متابعة الصلوات ----- */
+
+  function prayerLog() {
+    const log = Store.get(PRAYER_LOG_KEY, {});
+    return log && typeof log === 'object' ? log : {};
+  }
+
+  function prayerDayComplete(day) {
+    const log = prayerLog();
+    const row = log[day];
+    return !!row && PRAYER_ORDER.every((p) => row[p[0]] === true);
+  }
+
+  function prayerStreak() {
+    let offset = prayerDayComplete(dayKeyOf(new Date())) ? 0 : -1;
+    let count = 0;
+    for (let i = 0; i < 500; i++) {
+      if (!prayerDayComplete(dateKeyOffset(offset - i))) break;
+      count++;
+    }
+    return count;
+  }
+
+  function renderPrayerTracker() {
+    const holder = $('#prayerChecks');
+    if (!holder) return;
+    const today = prayerLog()[dayKeyOf(new Date())] || {};
+    holder.innerHTML = PRAYER_ORDER.map(([key]) => {
+      const on = today[key] === true;
+      return (
+        '<button class="pcheck' + (on ? ' is-on' : '') + '" type="button" data-prayer="' + key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+          '<span class="pcheck-mark" aria-hidden="true">' + (on ? '✓' : '') + '</span>' +
+          '<span>' + prayerName(key) + '</span>' +
+        '</button>'
+      );
+    }).join('');
+    const done = PRAYER_ORDER.filter((p) => today[p[0]] === true).length;
+    const hint = $('#prayerToday');
+    if (hint) {
+      hint.textContent = done === 5
+        ? 'أتممت صلوات اليوم — تقبل الله منك.'
+        : done
+          ? 'سجّلت ' + arNum(done) + ' من ٥ صلوات اليوم. علّم كل صلاة بعد أدائها.'
+          : 'اضغط على كل صلاة بعد أدائها لتتابع التزامك اليومي.';
+    }
+    const streak = $('#prayerStreak');
+    if (streak) streak.textContent = dayWord(prayerStreak());
+  }
+
+  function togglePrayer(key) {
+    if (!PRAYER_ORDER.some((p) => p[0] === key)) return;
+    const log = prayerLog();
+    const day = dayKeyOf(new Date());
+    log[day] = log[day] || {};
+    log[day][key] = !log[day][key];
+    Store.set(PRAYER_LOG_KEY, log);
+    renderPrayerTracker();
+    const done = PRAYER_ORDER.filter((p) => log[day][p[0]] === true).length;
+    if (done === 5) toast('أتممت صلوات اليوم — تقبل الله منك');
+  }
+
+  /* ----- الورد وخطة الختمة ----- */
+
+  function wirdPlan() {
+    const raw = Store.get(WIRD_KEY, null);
+    const startPage = clamp(Number(raw && raw.startPage) || 1, 1, QURAN_PAGES_TOTAL);
+    const currentPage = clamp(Number(raw && raw.currentPage) || startPage, 1, QURAN_PAGES_TOTAL);
+    const daily = clamp(Number(raw && raw.daily) || 4, 1, 60);
+    const startedAt = raw && /^\d{4}-\d{2}-\d{2}$/.test(String(raw.startedAt || ''))
+      ? String(raw.startedAt)
+      : todayKey();
+    const history = raw && raw.history && typeof raw.history === 'object' ? raw.history : {};
+    return { startPage: startPage, currentPage: currentPage, daily: daily, startedAt: startedAt, history: history };
+  }
+
+  function saveWirdPlan(plan) {
+    Store.set(WIRD_KEY, plan);
+  }
+
+  function wirdReadOfDay(plan, day) {
+    return Number(plan.history[day]) || 0;
+  }
+
+  function wirdStreak(plan) {
+    let offset = wirdReadOfDay(plan, dayKeyOf(new Date())) > 0 ? 0 : -1;
+    let count = 0;
+    for (let i = 0; i < 500; i++) {
+      if (wirdReadOfDay(plan, dateKeyOffset(offset - i)) <= 0) break;
+      count++;
+    }
+    return count;
+  }
+
+  function wirdStats(plan) {
+    const total = Math.max(1, QURAN_PAGES_TOTAL - plan.startPage + 1);
+    const read = clamp(plan.currentPage - plan.startPage, 0, total);
+    const pct = plan.currentPage >= QURAN_PAGES_TOTAL ? 100 : Math.round((read / total) * 100);
+    const remaining = Math.max(0, QURAN_PAGES_TOTAL - plan.currentPage + 1);
+    const daysLeft = Math.ceil(remaining / plan.daily);
+    const finish = new Date();
+    finish.setDate(finish.getDate() + daysLeft);
+    return {
+      pct: clamp(pct, 0, 100),
+      remaining: remaining,
+      daysLeft: daysLeft,
+      finish: finish,
+      today: wirdReadOfDay(plan, dayKeyOf(new Date())),
+      streak: wirdStreak(plan)
+    };
+  }
+
+  function renderWird() {
+    const plan = wirdPlan();
+    const stats = wirdStats(plan);
+    const setVal = (sel, value) => {
+      const el = $(sel);
+      if (el) el.value = String(value);
+    };
+    setVal('#wirdStart', plan.startPage);
+    setVal('#wirdCurrent', plan.currentPage);
+    setVal('#wirdDaily', plan.daily);
+    const pct = $('#wirdPct');
+    if (pct) pct.textContent = arNum(stats.pct) + '٪';
+    const bar = $('#wirdProgressBar');
+    if (bar) bar.style.width = stats.pct + '%';
+    const note = $('#wirdPlanNote');
+    if (note) {
+      note.textContent =
+        'تبدأ من صفحة ' + arNum(plan.startPage) +
+        ' — أنت الآن عند صفحة ' + arNum(plan.currentPage) +
+        ' من ' + arNum(QURAN_PAGES_TOTAL) +
+        ' — وردك اليومي ' + arNum(plan.daily) + ' صفحة.';
+    }
+    const remaining = $('#wirdRemaining');
+    if (remaining) remaining.textContent = arNum(stats.remaining) + ' صفحة';
+    const daysLeft = $('#wirdDaysLeft');
+    if (daysLeft) daysLeft.textContent = stats.daysLeft ? arNum(stats.daysLeft) + ' يوم' : 'اكتملت';
+    const finish = $('#wirdFinish');
+    if (finish) {
+      finish.textContent = stats.remaining
+        ? new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' }).format(stats.finish)
+        : 'تمت الختمة';
+    }
+    const streak = $('#wirdStreak');
+    if (streak) streak.textContent = dayWord(stats.streak);
+    const recordNote = $('#wirdRecordNote');
+    if (recordNote) {
+      recordNote.textContent = stats.today
+        ? 'سجّلت ' + arNum(stats.today) + ' صفحة اليوم — واصل بارك الله فيك.'
+        : 'لم تُسجّل قراءة اليوم بعد.';
+    }
+    const history = $('#wirdHistory');
+    if (history) {
+      let html = '';
+      for (let i = 6; i >= 0; i--) {
+        const key = dateKeyOffset(-i);
+        const pages = wirdReadOfDay(plan, key);
+        html +=
+          '<span class="day-chip' + (pages ? ' is-on' : '') + '">' +
+            '<b>' + arabicDay(key) + '</b>' +
+            '<small>' + (pages ? arNum(pages) : '—') + '</small>' +
+          '</span>';
+      }
+      history.innerHTML = html;
+    }
+    renderWirdMini();
+  }
+
+  function renderWirdMini() {
+    const plan = wirdPlan();
+    const stats = wirdStats(plan);
+    const pct = $('#wirdMiniPct');
+    if (pct) pct.textContent = arNum(stats.pct) + '٪';
+    const bar = $('#wirdMiniBar');
+    if (bar) bar.style.width = stats.pct + '%';
+    const text = $('#wirdMiniText');
+    if (text) {
+      text.textContent =
+        'صفحة ' + arNum(plan.currentPage) + ' من ' + arNum(QURAN_PAGES_TOTAL) +
+        ' • اليوم ' + arNum(stats.today) + ' صفحة' +
+        ' • المتبقي ' + (stats.remaining ? arNum(stats.daysLeft) + ' يوم تقريبًا' : 'اكتملت الختمة');
+    }
+  }
+
+  function recordWird() {
+    const input = $('#wirdPagesRead');
+    const pages = clamp(Number(input && input.value) || 0, 0, 60);
+    if (!pages) {
+      toast('أدخل عدد الصفحات التي قرأتها');
+      return;
+    }
+    const plan = wirdPlan();
+    if (plan.currentPage >= QURAN_PAGES_TOTAL) {
+      toast('أتممت الختمة — تقبل الله منك، ابدأ خطة جديدة');
+      return;
+    }
+    const day = dayKeyOf(new Date());
+    plan.history[day] = (Number(plan.history[day]) || 0) + pages;
+    plan.currentPage = clamp(plan.currentPage + pages, 1, QURAN_PAGES_TOTAL);
+    if (plan.currentPage < plan.startPage) plan.currentPage = plan.startPage;
+    saveWirdPlan(plan);
+    Store.set('lastRead', {
+      surah: state.lastRead && state.lastRead.surah ? state.lastRead.surah : 1,
+      ayah: state.lastRead && state.lastRead.ayah ? state.lastRead.ayah : 1,
+      page: plan.currentPage,
+      at: Date.now()
+    });
+    renderWird();
+    renderDashboard();
+    toast('تم تسجيل ' + arNum(pages) + ' صفحة — تقبل الله');
+    if (plan.currentPage >= QURAN_PAGES_TOTAL) toast('أتممت ختمة القرآن — تقبل الله منك', 4200);
+  }
+
+  function openWirdPage() {
+    const plan = wirdPlan();
+    location.hash = '#quran';
+    setTimeout(() => {
+      if (state.quranMode !== 'pages') setQuranMode('pages');
+      if (window.QURAN_PAGES) gotoPage(plan.currentPage);
+    }, 140);
+  }
+
+  /* ----- حاسبة الزكاة ----- */
+
+  const ZAKAT_FIELDS = ['zakatCash', 'zakatOther', 'zakatDebts', 'zakatGold', 'zakatGoldPrice', 'zakatSilver', 'zakatSilverPrice'];
+
+  function zakatData() {
+    const raw = Store.get(ZAKAT_KEY, {});
+    return raw && typeof raw === 'object' ? raw : {};
+  }
+
+  function zakatNumber(value) {
+    const n = Number(String(value == null ? '' : value).replace(/[^\d.]/g, ''));
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function renderZakat(fillForm) {
+    const data = zakatData();
+    if (fillForm) {
+      ZAKAT_FIELDS.forEach((id) => {
+        const el = $('#' + id);
+        if (el) el.value = String(Number(data[id]) || 0);
+      });
+      const cur = $('#zakatCurrency');
+      if (cur) cur.value = data.currency || 'جنيه مصري';
+      const basis = $('#zakatBasis');
+      if (basis) basis.value = data.basis === 'silver' ? 'silver' : 'gold';
+    }
+    calcZakat();
+  }
+
+  function readZakatForm() {
+    const data = {};
+    ZAKAT_FIELDS.forEach((id) => {
+      const el = $('#' + id);
+      data[id] = el ? zakatNumber(el.value) : 0;
+    });
+    const cur = $('#zakatCurrency');
+    data.currency = cur ? cur.value : 'جنيه مصري';
+    const basis = $('#zakatBasis');
+    data.basis = basis && basis.value === 'silver' ? 'silver' : 'gold';
+    Store.set(ZAKAT_KEY, data);
+    return data;
+  }
+
+  function calcZakat() {
+    const data = zakatData();
+    const cash = Number(data.zakatCash) || 0;
+    const other = Number(data.zakatOther) || 0;
+    const debts = Number(data.zakatDebts) || 0;
+    const gold = Number(data.zakatGold) || 0;
+    const goldPrice = Number(data.zakatGoldPrice) || 0;
+    const silver = Number(data.zakatSilver) || 0;
+    const silverPrice = Number(data.zakatSilverPrice) || 0;
+    const currency = data.currency || 'جنيه مصري';
+    const goldValue = gold * goldPrice;
+    const silverValue = silver * silverPrice;
+    const total = Math.max(0, cash + other + goldValue + silverValue - debts);
+    const basis = data.basis === 'silver' ? 'silver' : 'gold';
+    const nisab = basis === 'gold' ? 85 * goldPrice : 595 * silverPrice;
+    const due = nisab > 0 && total >= nisab ? total * 0.025 : 0;
+
+    const set = (sel, txt) => {
+      const el = $(sel);
+      if (el) el.textContent = txt;
+    };
+    set('#zakatCurrencyLabel', currency);
+    set('#zakatDue', money(due, currency));
+    set('#zakatTotal', money(total, currency));
+    set('#zakatNisab', nisab > 0 ? money(nisab, currency) : 'أدخل سعر الجرام');
+    let status = '—';
+    if (nisab <= 0) status = 'أدخل سعر جرام الذهب أو الفضة';
+    else if (total < nisab) status = 'لم يبلغ النصاب';
+    else status = 'بلغ النصاب — تجب الزكاة';
+    set('#zakatStatus', status);
+    const breakdown = $('#zakatBreakdown');
+    if (breakdown) {
+      const parts = [];
+      if (cash) parts.push('النقد: ' + money(cash, currency));
+      if (other) parts.push('استثمارات: ' + money(other, currency));
+      if (goldValue) parts.push('الذهب: ' + arNum(gold) + ' جم × ' + money(goldPrice, currency) + ' = ' + money(goldValue, currency));
+      if (silverValue) parts.push('الفضة: ' + arNum(silver) + ' جم × ' + money(silverPrice, currency) + ' = ' + money(silverValue, currency));
+      if (debts) parts.push('ديون تُخصم: ' + money(debts, currency));
+      breakdown.textContent = parts.length ? parts.join(' • ') : 'أدخل بيانات مالك لحساب الزكاة.';
+    }
+  }
+
+  /* ----- رمضان والصيام ----- */
+
+  function fastingLog() {
+    const log = Store.get(FAST_KEY, {});
+    return log && typeof log === 'object' ? log : {};
+  }
+
+  function fastingStreak(log) {
+    let offset = log[dayKeyOf(new Date())] ? 0 : -1;
+    let count = 0;
+    for (let i = 0; i < 500; i++) {
+      if (!log[dateKeyOffset(offset - i)]) break;
+      count++;
+    }
+    return count;
+  }
+
+  function renderFastTracker() {
+    const log = fastingLog();
+    const today = dayKeyOf(new Date());
+    const on = !!log[today];
+    const btn = $('#fastToggle');
+    if (btn) {
+      btn.textContent = on ? 'صيام اليوم مسجّل ✓ — اضغط للإلغاء' : 'سجّل صيام اليوم';
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    let last30 = 0;
+    for (let i = 0; i < 30; i++) if (log[dateKeyOffset(-i)]) last30++;
+    const count = $('#fastCount');
+    if (count) count.textContent = arNum(last30);
+    const total = Object.keys(log).filter((k) => log[k]).length;
+    const totalEl = $('#fastTotal');
+    if (totalEl) totalEl.textContent = arNum(total);
+    const streak = $('#fastStreak');
+    if (streak) streak.textContent = arNum(fastingStreak(log));
+    const history = $('#fastHistory');
+    if (history) {
+      let html = '';
+      for (let i = 6; i >= 0; i--) {
+        const key = dateKeyOffset(-i);
+        html +=
+          '<span class="day-chip' + (log[key] ? ' is-on' : '') + '">' +
+            '<b>' + arabicDay(key) + '</b>' +
+            '<small>' + (log[key] ? '✓' : '—') + '</small>' +
+          '</span>';
+      }
+      history.innerHTML = html;
+    }
+  }
+
+  function toggleFast() {
+    const log = fastingLog();
+    const today = dayKeyOf(new Date());
+    if (log[today]) delete log[today];
+    else log[today] = true;
+    Store.set(FAST_KEY, log);
+    renderFastTracker();
+    toast(log[today] ? 'تم تسجيل صيام اليوم — تقبل الله' : 'أُلغي تسجيل صيام اليوم');
+  }
+
+  function updateRamadanCountdown() {
+    if (state.page !== 'ramadan' || !state.times) return;
+    const label = $('#ramadanEventLabel');
+    const out = $('#ramadanCountdown');
+    if (!label || !out) return;
+    const now = new Date();
+    const fajr = prayerDateObj(state.times.Fajr);
+    const maghrib = prayerDateObj(state.times.Maghrib);
+    let target;
+    let text;
+    if (now < fajr) {
+      target = fajr;
+      text = 'السحور ينتهي بعد';
+    } else if (now < maghrib) {
+      target = maghrib;
+      text = 'الإفطار بعد';
+    } else {
+      target = prayerDateObj(state.times.Fajr, 1);
+      text = 'الفجر القادم بعد';
+    }
+    let diff = Math.max(0, Math.floor((target.getTime() - now.getTime()) / 1000));
+    const txt = pad2(Math.floor(diff / 3600)) + ':' + pad2(Math.floor((diff % 3600) / 60)) + ':' + pad2(diff % 60);
+    label.textContent = text;
+    out.textContent = txt;
+  }
+
+  function renderRamadan() {
+    const h = hijriNow();
+    const inRamadan = !!h && h.month === 9;
+    const title = $('#ramadanTitle');
+    if (title) {
+      title.textContent = inRamadan
+        ? 'رمضان مبارك — تقبل الله صيامك وقيامك'
+        : 'تابع سحورك وإفطارك وصيامك';
+    }
+    const pageTitle = $('#ramadanPageTitle');
+    if (pageTitle) pageTitle.textContent = inRamadan ? 'رمضان والصيام' : 'الصيام ومتابعة السحور والإفطار';
+    const lead = $('#ramadanPageLead');
+    if (lead) {
+      lead.textContent = inRamadan
+        ? 'أنت في شهر رمضان — تابع السحور والإفطار حسب مدينتك، وسجّل أيام صيامك، وجهّز برنامجك الرمضاني.'
+        : 'تابع السحور والإفطار حسب مدينتك، وسجّل صيام التطوع، ويمكنك الاستعداد لرمضان بخطة ورد وبرنامج يومي.';
+    }
+    const badge = $('#ramadanBadge');
+    if (badge) badge.textContent = inRamadan ? 'رمضان كريم' : 'متابعة الصيام';
+    const subtitle = $('#ramadanSubtitle');
+    if (subtitle) {
+      subtitle.textContent = state.hijriText
+        ? state.hijriText + ' — المواقيت حسب مدينتك المختارة.'
+        : 'اختر مدينتك من صفحة الصلاة لعرض مواقيت دقيقة.';
+    }
+    const suhoor = $('#ramadanSuhoor');
+    const iftar = $('#ramadanIftar');
+    if (suhoor) suhoor.textContent = state.times && state.times.Fajr ? fmtTime(state.times.Fajr) : '—';
+    if (iftar) iftar.textContent = state.times && state.times.Maghrib ? fmtTime(state.times.Maghrib) : '—';
+    renderFastTracker();
+    updateRamadanCountdown();
+  }
+
+  /* ----- لوحة يومي والمناسبات ----- */
+
+  function greetingText() {
+    const hour = new Date().getHours();
+    if (hour >= 4 && hour < 12) return 'صباح الخير';
+    if (hour >= 12 && hour < 17) return 'طاب نهارك';
+    return 'مساء الخير';
+  }
+
+  function renderFriday() {
+    const banner = $('#fridayBanner');
+    if (!banner) return;
+    const isFriday = new Date().getDay() === 5;
+    banner.hidden = !isFriday;
+    if (!isFriday) return;
+    const data = Store.get('fridaySalawat', { date: '', count: 0 });
+    const count = data && data.date === todayKey() ? Number(data.count) || 0 : 0;
+    const out = $('#fridayCount');
+    if (out) out.textContent = arNum(count);
+  }
+
+  function addFridaySalawat() {
+    const data = Store.get('fridaySalawat', { date: '', count: 0 });
+    const count = data && data.date === todayKey() ? Number(data.count) || 0 : 0;
+    Store.set('fridaySalawat', { date: todayKey(), count: count + 1 });
+    const out = $('#fridayCount');
+    if (out) out.textContent = arNum(count + 1);
+  }
+
+  function renderSeasonBanner() {
+    const banner = $('#seasonBanner');
+    if (!banner) return;
+    const s = state.season;
+    if (!s) {
+      banner.hidden = true;
+      return;
+    }
+    const text = $('#seasonBannerText');
+    if (text) text.textContent = s.badge;
+    const btn = $('#seasonBannerBtn');
+    if (btn) {
+      if (s.key === 'ramadan') {
+        btn.textContent = 'افتح رمضان';
+        btn.setAttribute('href', '#ramadan');
+      } else {
+        btn.textContent = 'المواقيت';
+        btn.setAttribute('href', '#prayer');
+      }
+    }
+    banner.hidden = false;
+  }
+
+  function renderDashboard() {
+    const date = $('#dashDate');
+    if (date) date.textContent = arabicFullDate(new Date());
+    const hijri = $('#dashHijri');
+    if (hijri) hijri.textContent = state.hijriText || hijriFallback();
+    const greet = $('#dashGreeting');
+    if (greet) {
+      const profile = activeProfile();
+      greet.textContent = greetingText() + (profile && profile.name ? '، ' + profile.name : '');
+    }
+    const nextName = $('#dashNextName');
+    if (nextName) nextName.textContent = state.next ? state.next.name : '—';
+    const nextTime = $('#dashNextTime');
+    if (nextTime) nextTime.textContent = state.next && state.times ? fmtTime(state.times[state.next.key]) : '—';
+    const strip = $('#dashPrayerStrip');
+    if (strip) {
+      const order = [
+        ['Fajr', 'الفجر'],
+        ['Sunrise', 'الشروق'],
+        ['Dhuhr', 'الظهر'],
+        ['Asr', 'العصر'],
+        ['Maghrib', 'المغرب'],
+        ['Isha', 'العشاء']
+      ];
+      strip.innerHTML = order.map(([key, label]) => {
+        const on = state.next && state.next.key === key;
+        const value = state.times && state.times[key] ? fmtTime(state.times[key]) : '—';
+        return '<span class="prayer-pill' + (on ? ' is-next' : '') + '"><b>' + label + '</b><small>' + value + '</small></span>';
+      }).join('');
+    }
+    renderPrayerTracker();
+    renderWirdMini();
+    renderSeasonBanner();
+    renderFriday();
+  }
+
+  /* ----- إشعارات أوقات الصلاة ----- */
+
+  function notifySupported() {
+    return typeof window.Notification === 'function' && /^https?:$/.test(location.protocol);
+  }
+
+  function renderNotifySetting() {
+    const btn = $('#notifyToggle');
+    const status = $('#notifyStatus');
+    if (!btn) return;
+    if (!notifySupported()) {
+      btn.setAttribute('aria-checked', 'false');
+      btn.disabled = true;
+      if (status) status.textContent = 'الإشعارات تحتاج نسخة منشورة على https ومتصفحًا يدعمها.';
+      return;
+    }
+    const granted = Notification.permission === 'granted';
+    const on = granted && Store.get(NOTIFY_STORE, false) === true;
+    btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    btn.disabled = false;
+    if (status) {
+      status.textContent = Notification.permission === 'denied'
+        ? 'الإشعارات مرفوضة من إعدادات المتصفح — اسمح بها من إعدادات الموقع ثم أعد المحاولة.'
+        : on
+          ? 'مفعّلة على هذا الجهاز: إشعار عند دخول وقت الصلاة والتطبيق مفتوح أو مثبت.'
+          : 'متوقفة. فعّلها لتصلك تنبيهات الصلاة على هذا الجهاز.';
+    }
+  }
+
+  async function toggleNotify() {
+    if (!notifySupported()) {
+      toast('إشعارات المتصفح تحتاج اتصالًا آمنًا https');
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      toast('الإشعارات مرفوضة من المتصفح — اسمح بها من إعدادات الموقع', 4200);
+      return;
+    }
+    if (Notification.permission !== 'granted') {
+      let permission = 'default';
+      try {
+        permission = await Notification.requestPermission();
+      } catch (e) {
+        permission = 'denied';
+      }
+      if (permission !== 'granted') {
+        Store.set(NOTIFY_STORE, false);
+        renderNotifySetting();
+        toast('لم يتم السماح بالإشعارات');
+        return;
+      }
+    }
+    const on = Store.get(NOTIFY_STORE, false) === true;
+    Store.set(NOTIFY_STORE, !on);
+    renderNotifySetting();
+    if (!on) {
+      try {
+        new Notification('تم تفعيل إشعارات الصلاة', {
+          body: 'سننبّهك عند دخول وقت الصلاة والتطبيق مفتوح أو مثبت على جهازك.',
+          icon: 'assets/icons/icon-192.png',
+          lang: 'ar',
+          dir: 'rtl'
+        });
+      } catch (e) {
+        /* تجاهل */
+      }
+      toast('تم تفعيل إشعارات أوقات الصلاة');
+    } else {
+      toast('تم إيقاف إشعارات أوقات الصلاة');
+    }
+  }
+
+  function checkPrayerNotify() {
+    if (!notifySupported() || Notification.permission !== 'granted') return;
+    if (Store.get(NOTIFY_STORE, false) !== true || !state.times) return;
+    const now = Date.now();
+    const log = Store.get(NOTIFY_LOG, {});
+    const saved = log && typeof log === 'object' ? log : {};
+    let changed = false;
+    PRAYER_ORDER.forEach(([key]) => {
+      const t = state.times[key];
+      if (!t) return;
+      const at = prayerDateObj(t).getTime();
+      const stamp = todayKey() + '-' + key;
+      if (now >= at && now < at + 120000 && !saved[stamp]) {
+        saved[stamp] = true;
+        changed = true;
+        try {
+          new Notification('حان وقت صلاة ' + prayerName(key), {
+            body: 'الله أكبر — حان الآن وقت صلاة ' + prayerName(key) + ' حسب توقيت مدينتك.',
+            icon: 'assets/icons/icon-192.png',
+            badge: 'assets/icons/icon-192.png',
+            tag: 'noor-prayer-' + stamp,
+            lang: 'ar',
+            dir: 'rtl'
+          });
+        } catch (e) {
+          /* تجاهل */
+        }
+      }
+    });
+    if (changed) Store.set(NOTIFY_LOG, saved);
+  }
+
+  /* ----- ربط عناصر يومي والأدوات ----- */
+
+  function initDaily() {
+    const checks = $('#prayerChecks');
+    if (checks) {
+      checks.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-prayer]');
+        if (btn) togglePrayer(btn.dataset.prayer);
+      });
+    }
+    const dashListen = $('#dashListen');
+    if (dashListen) dashListen.addEventListener('click', playCairo);
+    const miniOpen = $('#wirdMiniOpen');
+    if (miniOpen) miniOpen.addEventListener('click', openWirdPage);
+    const save = $('#wirdSavePlan');
+    if (save) {
+      save.addEventListener('click', () => {
+        const startPage = clamp(Number(($('#wirdStart') || {}).value) || 1, 1, QURAN_PAGES_TOTAL);
+        const currentPage = clamp(Number(($('#wirdCurrent') || {}).value) || startPage, startPage, QURAN_PAGES_TOTAL);
+        const daily = clamp(Number(($('#wirdDaily') || {}).value) || 4, 1, 60);
+        const plan = wirdPlan();
+        plan.startPage = startPage;
+        plan.currentPage = currentPage;
+        plan.daily = daily;
+        saveWirdPlan(plan);
+        renderWird();
+        renderDashboard();
+        toast('تم حفظ خطة الورد');
+      });
+    }
+    const record = $('#wirdRecord');
+    if (record) record.addEventListener('click', recordWird);
+    const open = $('#wirdOpen');
+    if (open) open.addEventListener('click', openWirdPage);
+    const openTop = $('#wirdOpenTop');
+    if (openTop) {
+      openTop.addEventListener('click', (e) => {
+        e.preventDefault();
+        openWirdPage();
+      });
+    }
+    const sync = $('#wirdSyncLast');
+    if (sync) {
+      sync.addEventListener('click', () => {
+        const page = state.lastRead && state.lastRead.page ? state.lastRead.page : null;
+        if (!page) {
+          toast('لا يوجد موضع قراءة محفوظ بعد');
+          return;
+        }
+        const plan = wirdPlan();
+        plan.currentPage = clamp(page, plan.startPage, QURAN_PAGES_TOTAL);
+        saveWirdPlan(plan);
+        renderWird();
+        renderDashboard();
+        toast('استخدمنا آخر موضع قراءة: صفحة ' + arNum(plan.currentPage));
+      });
+    }
+    const reset = $('#wirdReset');
+    if (reset) {
+      reset.addEventListener('click', () => {
+        const plan = { startPage: 1, currentPage: 1, daily: 4, startedAt: todayKey(), history: {} };
+        saveWirdPlan(plan);
+        renderWird();
+        renderDashboard();
+        toast('بدأت خطة جديدة من أول المصحف');
+      });
+    }
+    const fast = $('#fastToggle');
+    if (fast) fast.addEventListener('click', toggleFast);
+    const salawat = $('#fridaySalawat');
+    if (salawat) salawat.addEventListener('click', addFridaySalawat);
+    const kahf = $('#fridayKahf');
+    if (kahf) {
+      kahf.addEventListener('click', (e) => {
+        e.preventDefault();
+        location.hash = '#quran';
+        setTimeout(() => selectSurah(18), 120);
+      });
+    }
+    const notify = $('#notifyToggle');
+    if (notify) notify.addEventListener('click', toggleNotify);
+
+    ZAKAT_FIELDS.forEach((id) => {
+      const el = $('#' + id);
+      if (el) {
+        el.addEventListener('input', () => {
+          readZakatForm();
+          calcZakat();
+        });
+      }
+    });
+    const currency = $('#zakatCurrency');
+    if (currency) {
+      currency.addEventListener('change', () => {
+        readZakatForm();
+        calcZakat();
+      });
+    }
+    const basis = $('#zakatBasis');
+    if (basis) {
+      basis.addEventListener('change', () => {
+        readZakatForm();
+        calcZakat();
+      });
+    }
+    const zReset = $('#zakatReset');
+    if (zReset) {
+      zReset.addEventListener('click', () => {
+        Store.set(ZAKAT_KEY, {});
+        renderZakat(true);
+        toast('تم تصفير الحاسبة');
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      const quick = e.target.closest('[data-azkar-quick]');
+      if (!quick) return;
+      const cat = quick.getAttribute('data-azkar-quick');
+      if (cat && AZKAR.some((a) => a.id === cat)) {
+        state.azkarCat = cat;
+        if (state.page === 'azkar') {
+          renderAzkarTabs();
+          renderAzkar();
+        }
+      }
+    });
+
+    renderDashboard();
+    renderNotifySetting();
+    renderWird();
+    renderZakat(true);
+    renderRamadan();
+  }
+
   function initKeyboard() {
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
@@ -6864,11 +7711,11 @@
 
   function refreshInstallHint() {
     if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
-      setInstallHint('أنت تستخدم نور القرآن كتطبيق مثبت بالفعل. افتحه من الشاشة الرئيسية أو قائمة التطبيقات في أي وقت.');
+      setInstallHint('أنت تستخدم نور الإسلام كتطبيق مثبت بالفعل. افتحه من الشاشة الرئيسية أو قائمة التطبيقات في أي وقت.');
       return;
     }
     if (installPromptEvent) {
-      setInstallHint('جهازك يدعم التثبيت الآن — اضغط «ثبّت التطبيق الآن» وسيظهر رمز نور القرآن بين تطبيقاتك.');
+      setInstallHint('جهازك يدعم التثبيت الآن — اضغط «ثبّت التطبيق الآن» وسيظهر رمز نور الإسلام بين تطبيقاتك.');
     }
   }
 
@@ -6886,7 +7733,7 @@
     });
     window.addEventListener('appinstalled', () => {
       installPromptEvent = null;
-      setInstallHint('تم تثبيت نور القرآن على جهازك — ستجده في قائمة التطبيقات أو الشاشة الرئيسية.');
+      setInstallHint('تم تثبيت نور الإسلام على جهازك — ستجده في قائمة التطبيقات أو الشاشة الرئيسية.');
       toast('تم تثبيت التطبيق بنجاح');
     });
     if (btn) {
@@ -6918,7 +7765,7 @@
           setInstallHint('التثبيت يعمل عبر الرابط المنشور على الإنترنت (https) — افتح الموقع من رابطه الرسمي ثم اضغط التثبيت.');
           return;
         }
-        setInstallHint('افتح قائمة المتصفح (⋮) واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» — وسيظهر نور القرآن كتطبيق مستقل.');
+        setInstallHint('افتح قائمة المتصفح (⋮) واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» — وسيظهر نور الإسلام كتطبيق مستقل.');
         toast('افتح قائمة المتصفح واختر «تثبيت التطبيق»', 4200);
       });
     }
@@ -6940,6 +7787,7 @@
     loadTasbihState();
     renderTasbih();
     initHome();
+    initDaily();
     initAccount();
     initLanguage();
     initInstall();
