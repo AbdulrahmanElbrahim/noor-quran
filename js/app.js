@@ -5963,6 +5963,22 @@
     if (!holder) return;
     const total = results.reduce((sum, x) => sum + x.n, 0);
     const list = results.filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
+    const summary = $('#adminGeoSummary');
+    if (summary) {
+      if (!total) {
+        summary.hidden = true;
+        summary.innerHTML = '';
+      } else {
+        const top = list[0];
+        const topPct = Math.round((top.n / total) * 100);
+        summary.innerHTML =
+          '<strong>' + arNum(list.length) + '</strong> دولة ظهرت منها زيارات • ' +
+          'الأكثر: <strong>' + flagEmoji(top.code) + ' ' + esc(top.name) + '</strong> ' +
+          '(' + arNum(top.n) + ' زيارة، ' + arNum(topPct) + '٪) • ' +
+          'إجمالي الزيارات: <strong>' + arNum(total) + '</strong>';
+        summary.hidden = false;
+      }
+    }
     if (!total) {
       holder.innerHTML = '<p class="panel-hint">ستظهر دول الزوار بعد أول زيارات جديدة — يُحتسب كل جهاز مرة في الجلسة وبلا بيانات شخصية.</p>';
       return;
@@ -6011,7 +6027,7 @@
       adminGeoAt = Date.now();
     };
 
-    const runQueue = (codes, size, gap, done) => {
+    const runQueue = (codes, size, gap, done, progress) => {
       let i = 0;
       const step = () => {
         if (seq !== adminGeoSeq) return;
@@ -6022,6 +6038,7 @@
           if (seq !== adminGeoSeq) return;
           vals.forEach((v, idx) => add(batch[idx], Number(v) || 0));
           paintAdminCountries(results);
+          if (progress) progress(Math.min(i, codes.length), codes.length);
           setTimeout(step, gap);
         });
       };
@@ -6032,7 +6049,7 @@
       if (seq !== adminGeoSeq) return;
       runQueue(storedExtras, 6, 2000, () => {
         if (seq !== adminGeoSeq) return;
-        const due = force || Date.now() - stored.scanAt > 86400000;
+        const due = Date.now() - stored.scanAt > 86400000;
         if (!due) {
           save(stored.scanAt);
           paintAdminCountries(results);
@@ -6045,6 +6062,8 @@
           setGeoScanNote('');
           save(Date.now());
           paintAdminCountries(results);
+        }, (doneCount, totalCount) => {
+          setGeoScanNote('جارٍ فحص دول العالم تلقائيًا… ' + arNum(doneCount) + ' من ' + arNum(totalCount));
         });
       });
     });
@@ -6373,16 +6392,22 @@
     user: 'admin',
     hash: 'f5c58ee96f26b57ba7f26f85a91b4d612f7883bdcbb0472a3be85c03d989df16'
   };
-  const ADMIN_SESSION_KEY = 'noor.adminUnlocked';
+  const ADMIN_UNLOCK_KEY = 'noor.adminUnlock';
+  const ADMIN_UNLOCK_MS = 30 * 86400000;
 
-  function adminSessionGet() {
-    try { return sessionStorage.getItem(ADMIN_SESSION_KEY) === '1'; } catch (e) { return false; }
+  function adminRememberGet() {
+    try {
+      const until = Number(localStorage.getItem(ADMIN_UNLOCK_KEY)) || 0;
+      if (until > Date.now()) return true;
+      if (until) localStorage.removeItem(ADMIN_UNLOCK_KEY);
+      return false;
+    } catch (e) { return false; }
   }
 
-  function adminSessionSet(on) {
+  function adminRememberSet(on) {
     try {
-      if (on) sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
-      else sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      if (on) localStorage.setItem(ADMIN_UNLOCK_KEY, String(Date.now() + ADMIN_UNLOCK_MS));
+      else localStorage.removeItem(ADMIN_UNLOCK_KEY);
     } catch (e) { /* تجاهل */ }
   }
 
@@ -6404,7 +6429,7 @@
   }
 
   function renderAdmin(forceGeo) {
-    const unlocked = adminSessionGet();
+    const unlocked = adminRememberGet();
     setAdminChrome(unlocked);
     if (!unlocked) {
       const err = $('#adminLoginError');
@@ -6472,10 +6497,10 @@
         }
         adminHash('noor-admin|' + user + '|' + pass).then((hash) => {
           if (user === ADMIN_AUTH.user && hash === ADMIN_AUTH.hash) {
-            adminSessionSet(true);
+            adminRememberSet(true);
             if (passEl) passEl.value = '';
             setAdminChrome(true);
-            renderAdmin(true);
+            renderAdmin(false);
             toast('مرحبًا بك في لوحة الإدارة');
             return;
           }
@@ -6492,7 +6517,7 @@
     const out = $('#adminLogout');
     if (out) {
       out.addEventListener('click', () => {
-        adminSessionSet(false);
+        adminRememberSet(false);
         closeAdminCities();
         const userEl = $('#adminUser');
         const passEl = $('#adminPass');

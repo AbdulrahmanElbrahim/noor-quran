@@ -4891,6 +4891,13 @@ html.font-hafs .ayah-num:focus-visible {
   overflow-y: auto;
   padding-inline-end: 2px;
 }
+.admin-geo-summary {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.9;
+}
+.admin-geo-summary strong { color: var(--gold-text); font-weight: 700; }
 .admin-bar-btn {
   width: 100%;
   padding: 4px 6px;

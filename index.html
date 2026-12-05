@@ -920,7 +920,7 @@
           <div>
             <span class="overline">إدارة الموقع</span>
             <h1>لوحة الزيارات والإحصاءات</h1>
-            <p>هذه الصفحة محمية باسم مستخدم وكلمة سر، وتبقى مفتوحة حتى إغلاق المتصفح. للوصول إليها لاحقًا أضف <span class="ltr">#admin</span> إلى رابط الموقع، أو افتحها من صفحة الحساب ← «دخول لوحة الإدارة».</p>
+            <p>هذه الصفحة محمية باسم مستخدم وكلمة سر، وتُفتح على هذا الجهاز لمدة ٣٠ يومًا حتى تسجّل الخروج. للوصول إليها لاحقًا أضف <span class="ltr">#admin</span> إلى رابط الموقع، أو افتحها من صفحة الحساب ← «دخول لوحة الإدارة».</p>
           </div>
           <div class="page-head-actions">
             <a class="btn btn-ghost" href="#account">رجوع للحساب</a>
@@ -944,7 +944,7 @@
             <p class="form-error" id="adminLoginError" role="alert"></p>
             <button class="btn btn-gold" type="submit">دخول اللوحة</button>
           </form>
-          <p class="panel-hint">تُفتح اللوحة لهذه الجلسة فقط، ويُقفلها زر «خروج» أو إغلاق المتصفح.</p>
+          <p class="panel-hint">تُفتح اللوحة على هذا الجهاز لمدة ٣٠ يومًا، ويقفلها زر «خروج» في أي وقت.</p>
         </section>
 
         <div class="admin-grid" id="adminContent" hidden>
@@ -963,6 +963,7 @@
             </div>
             <div class="admin-pages-block">
               <h3>دول الزوار (مجمّعة)</h3>
+              <p class="admin-geo-summary" id="adminGeoSummary" hidden></p>
               <div class="admin-bars admin-country-list" id="adminCountryBars" tabindex="0" role="region" aria-label="دول الزوار"><p class="panel-hint">جارٍ تحميل دول الزوار…</p></div>
               <p class="panel-hint" id="adminGeoScanNote" hidden></p>
               <div class="admin-city-panel" id="adminCityPanel" hidden>
