@@ -86,6 +86,7 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s6.5-5.4 6.5-10.4A6.5 6.5 0 0 0 5.5 10.6C5.5 15.6 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="10.4" r="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
     <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m15.4 8.6-2.1 4.7-4.7 2.1 2.1-4.7 4.7-2.1Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="10.5" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 15.5V6a1.5 1.5 0 0 1 1.5-1.5h8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 9.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -906,7 +907,7 @@
             <span class="overline">إحصاء الزيارات</span>
             <p class="visitor-number"><strong id="visitorCount">—</strong> <span id="visitorLabel">زيارة للموقع</span></p>
             <small class="muted" id="visitorNote">عدّاد عام بسيط لا يجمع بيانات شخصية، ويُحدَّث مرة واحدة في كل جلسة تصفح.</small>
-            <a class="text-btn admin-link" href="#admin">لوحة إدارة الزيارات <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg></a>
+            <a class="text-btn admin-link" href="#admin">دخول لوحة الإدارة <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg></a>
           </div>
         </div>
       </div>
@@ -919,12 +920,34 @@
           <div>
             <span class="overline">إدارة الموقع</span>
             <h1>لوحة الزيارات والإحصاءات</h1>
-            <p>ملخص مباشر لزيارات الموقع ودول الزوار وتفاصيل جهازك. للوصول إليها لاحقًا أضف <span class="ltr">#admin</span> إلى رابط الموقع، أو افتحها من صفحة الحساب ← «لوحة إدارة الزيارات».</p>
+            <p>هذه الصفحة محمية باسم مستخدم وكلمة سر، وتبقى مفتوحة حتى إغلاق المتصفح. للوصول إليها لاحقًا أضف <span class="ltr">#admin</span> إلى رابط الموقع، أو افتحها من صفحة الحساب ← «دخول لوحة الإدارة».</p>
           </div>
-          <a class="btn btn-ghost" href="#account">رجوع للحساب</a>
+          <div class="page-head-actions">
+            <a class="btn btn-ghost" href="#account">رجوع للحساب</a>
+            <button class="btn btn-ghost" id="adminLogout" type="button" hidden>خروج</button>
+          </div>
         </div>
 
-        <div class="admin-grid">
+        <section class="admin-login card reveal" id="adminLogin" aria-label="دخول لوحة الإدارة" hidden>
+          <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-lock"></use></svg></span>
+          <h2>دخول لوحة الإدارة</h2>
+          <p>الصفحة مخصصة لمالك الموقع. أدخل اسم المستخدم وكلمة السر للمتابعة.</p>
+          <form class="admin-login-form" id="adminLoginForm" novalidate>
+            <label class="field" for="adminUser">
+              <span>اسم المستخدم</span>
+              <input id="adminUser" name="username" type="text" autocomplete="username" spellcheck="false" required>
+            </label>
+            <label class="field" for="adminPass">
+              <span>كلمة السر</span>
+              <input id="adminPass" name="password" type="password" autocomplete="current-password" required>
+            </label>
+            <p class="form-error" id="adminLoginError" role="alert"></p>
+            <button class="btn btn-gold" type="submit">دخول اللوحة</button>
+          </form>
+          <p class="panel-hint">تُفتح اللوحة لهذه الجلسة فقط، ويُقفلها زر «خروج» أو إغلاق المتصفح.</p>
+        </section>
+
+        <div class="admin-grid" id="adminContent" hidden>
           <section class="admin-card card reveal" aria-label="ملخص الزيارات">
             <div class="panel-title"><h2>ملخص الزيارات</h2><div class="admin-head-actions"><span class="count-chip" id="adminUpdated">—</span><button class="admin-refresh" id="adminRefresh" type="button" aria-label="تحديث الإحصاءات">تحديث</button></div></div>
             <div class="admin-stats" id="adminStats">

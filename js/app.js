@@ -6118,7 +6118,50 @@
     }).join('');
   }
 
+  const ADMIN_AUTH = {
+    user: 'admin',
+    hash: 'f5c58ee96f26b57ba7f26f85a91b4d612f7883bdcbb0472a3be85c03d989df16'
+  };
+  const ADMIN_SESSION_KEY = 'noor.adminUnlocked';
+
+  function adminSessionGet() {
+    try { return sessionStorage.getItem(ADMIN_SESSION_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function adminSessionSet(on) {
+    try {
+      if (on) sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
+      else sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    } catch (e) { /* تجاهل */ }
+  }
+
+  function adminHash(text) {
+    if (!(window.crypto && window.crypto.subtle && window.TextEncoder)) return Promise.resolve('');
+    return window.crypto.subtle
+      .digest('SHA-256', new TextEncoder().encode(text))
+      .then((buf) => Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join(''))
+      .catch(() => '');
+  }
+
+  function setAdminChrome(unlocked) {
+    const login = $('#adminLogin');
+    const content = $('#adminContent');
+    const logout = $('#adminLogout');
+    if (login) login.hidden = unlocked;
+    if (content) content.hidden = !unlocked;
+    if (logout) logout.hidden = !unlocked;
+  }
+
   function renderAdmin(forceGeo) {
+    const unlocked = adminSessionGet();
+    setAdminChrome(unlocked);
+    if (!unlocked) {
+      const err = $('#adminLoginError');
+      if (err) err.textContent = '';
+      const user = $('#adminUser');
+      if (user && state.page === 'admin') setTimeout(() => user.focus(), 80);
+      return;
+    }
     const cfg = counterConfig();
     const updated = $('#adminUpdated');
     if (updated) updated.textContent = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
@@ -6158,11 +6201,55 @@
 
   function initAdminPanel() {
     const btn = $('#adminRefresh');
-    if (!btn) return;
-    btn.addEventListener('click', () => {
+    if (btn) btn.addEventListener('click', () => {
       renderAdmin(true);
       toast('جارٍ تحديث الإحصاءات من الشبكة');
     });
+    const form = $('#adminLoginForm');
+    if (form) {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const err = $('#adminLoginError');
+        const userEl = $('#adminUser');
+        const passEl = $('#adminPass');
+        const user = (userEl && userEl.value ? userEl.value : '').trim().toLowerCase();
+        const pass = passEl && passEl.value ? passEl.value : '';
+        if (err) err.textContent = '';
+        if (!user || !pass) {
+          if (err) err.textContent = 'أدخل اسم المستخدم وكلمة السر أولًا.';
+          return;
+        }
+        adminHash('noor-admin|' + user + '|' + pass).then((hash) => {
+          if (user === ADMIN_AUTH.user && hash === ADMIN_AUTH.hash) {
+            adminSessionSet(true);
+            if (passEl) passEl.value = '';
+            setAdminChrome(true);
+            renderAdmin(true);
+            toast('مرحبًا بك في لوحة الإدارة');
+            return;
+          }
+          if (passEl) passEl.value = '';
+          if (userEl) userEl.focus();
+          if (err) {
+            err.textContent = hash
+              ? 'اسم المستخدم أو كلمة السر غير صحيحة.'
+              : 'تعذّر التحقق الآن — افتح الموقع عبر https وأعد المحاولة.';
+          }
+        });
+      });
+    }
+    const out = $('#adminLogout');
+    if (out) {
+      out.addEventListener('click', () => {
+        adminSessionSet(false);
+        const userEl = $('#adminUser');
+        const passEl = $('#adminPass');
+        if (userEl) userEl.value = '';
+        if (passEl) passEl.value = '';
+        renderAdmin();
+        toast('تم قفل لوحة الإدارة');
+      });
+    }
   }
 
   /* ------------------------- إحصاءات جوجل (اختياري) ------------------------- */

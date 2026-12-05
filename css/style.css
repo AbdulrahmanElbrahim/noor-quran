@@ -975,6 +975,7 @@ body.nav-open #menuToggle .i-open {
   margin-bottom: 24px;
   flex-wrap: wrap;
 }
+.page-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .page-head h1 {
   font-size: clamp(30px, 4vw, 44px);
   font-weight: 800;
@@ -4816,6 +4817,19 @@ html.font-hafs .ayah-num:focus-visible {
   gap: 18px;
   align-items: start;
 }
+.admin-login {
+  max-width: 440px;
+  margin: 8px auto 26px;
+  padding: 28px 24px 24px;
+  text-align: center;
+}
+.admin-login .feature-icon { margin: 0 auto 14px; }
+.admin-login h2 { margin: 0 0 6px; font-size: 20px; }
+.admin-login > p { margin: 0 0 4px; color: var(--muted); font-size: 13px; line-height: 1.85; }
+.admin-login-form { margin-top: 8px; text-align: start; }
+.admin-login-form .field { margin: 10px 0; }
+.admin-login-form .btn { width: 100%; }
+.admin-login .panel-hint { margin: 14px 0 0; }
 .admin-card { padding: 18px 20px; }
 .admin-server { grid-column: 1 / -1; }
 .admin-card > p { font-size: 13px; line-height: 1.9; color: var(--muted); margin: 0 0 10px; }
