@@ -1287,7 +1287,7 @@
     RECITERS.forEach((r, i) => (r.surahs && r.surahs.length ? partial : full).push(i));
     const option = (i) => '<option value="' + i + '">' + esc(RECITERS[i].name) + '</option>';
     const groupsHtml =
-      '<optgroup label="قرّاء كاملون (المصحف كاملًا) — ' + arNum(full.length) + '">' + full.map(option).join('') + '</optgroup>' +
+      '<optgroup label="تسجيلات المصحف الكامل — ' + arNum(full.length) + '">' + full.map(option).join('') + '</optgroup>' +
       (partial.length
         ? '<optgroup label="قرّاء بسور مختارة — ' + arNum(partial.length) + '">' + partial.map(option).join('') + '</optgroup>'
         : '');
@@ -2084,6 +2084,7 @@
     if (!stationReciterMap) {
       stationReciterMap = new Map();
       RECITERS.forEach((rec, i) => {
+        if (rec.reader && rec.reader !== rec.name) return;
         const slug = ayahReciterSlug(rec);
         if (!slug || (!AYAH_EVERYAYAH[slug] && !AYAH_EDITIONS[slug])) return;
         const key = normalizeArabicName(rec.name);
@@ -6581,7 +6582,7 @@
     fill('#statStationsHero', STATIONS.length);
     fill('#statStations', STATIONS.length);
     fill('#statSurahs', SURAH_META.length);
-    fill('#statReciters', RECITERS.length);
+    fill('#statReciters', new Set(RECITERS.map((r) => r.reader || r.name)).size);
     fill('#statCities', CITIES.length);
     fill('#radioCount', STATIONS.length);
 
