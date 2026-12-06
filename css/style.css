@@ -587,6 +587,9 @@ body.nav-open #menuToggle .i-open {
 .reveal.in {
   animation: fadeUp 0.65s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
+.reveal.in.reveal-instant {
+  animation: none;
+}
 
 @keyframes fadeUp {
   from {
@@ -626,17 +629,17 @@ body.nav-open #menuToggle .i-open {
 .home-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
   gap: 18px;
   margin-top: 18px;
 }
-.ayah-card {
+.ayah-card,
+.dua-card {
+  display: flex;
+  flex-direction: column;
   padding: 30px 34px;
   overflow: hidden;
 }
 .dua-card {
-  padding: 30px 34px;
-  overflow: hidden;
   background:
     radial-gradient(circle at 0% 0%, rgba(230, 198, 124, 0.12), transparent 55%),
     linear-gradient(155deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 40%),
@@ -644,8 +647,8 @@ body.nav-open #menuToggle .i-open {
 }
 .dua-text {
   font-family: var(--font-quran);
-  font-size: clamp(19px, 1.9vw, 25px);
-  line-height: 1.95;
+  font-size: clamp(23px, 2.3vw, 30px);
+  line-height: 2.05;
   color: var(--text-strong);
   padding-inline: 10px;
 }
@@ -658,6 +661,11 @@ body.nav-open #menuToggle .i-open {
   line-height: 2.1;
   color: var(--text-strong);
   padding-inline: 10px;
+}
+.ayah-text,
+.dua-text {
+  flex: 1 1 auto;
+  text-wrap: balance;
 }
 .ayah-foot {
   display: flex;
@@ -4733,6 +4741,9 @@ html.font-hafs .ayah-num:focus-visible {
   flex-direction: column;
   justify-content: center;
 }
+.dash-greet .eyebrow {
+  align-self: flex-start;
+}
 .dash-greet h1 {
   font-size: clamp(32px, 4.4vw, 52px);
   line-height: 1.18;
@@ -5060,6 +5071,9 @@ html.font-hafs .ayah-num:focus-visible {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 12px;
+}
+.form-grid .field-wide {
+  grid-column: 1 / -1;
 }
 .wird-buttons {
   display: flex;

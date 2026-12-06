@@ -747,7 +747,14 @@
       },
       { threshold: 0.1, rootMargin: '0px 0px -20px 0px' }
     );
-    $$('.reveal:not(.in)').forEach((el) => state.revealObserver.observe(el));
+    $$('.reveal:not(.in)').forEach((el) => {
+      const top = el.getBoundingClientRect().top;
+      if (top < window.innerHeight) {
+        el.classList.add('in', 'reveal-instant');
+        return;
+      }
+      state.revealObserver.observe(el);
+    });
   }
 
   /* ------------------------- الإذاعات ------------------------- */
@@ -1835,7 +1842,7 @@
     if (!QURAN_FONTS[key]) key = 'hafs';
     state.quranFontFamily = key;
     persistSetting('quranFontFamily', key);
-    document.documentElement.style.setProperty('--font-quran', QURAN_FONTS[key]);
+    ($('#quran') || document.documentElement).style.setProperty('--font-quran', QURAN_FONTS[key]);
     document.documentElement.classList.toggle('font-hafs', key === 'hafs');
     const select = $('#quranFontSelect');
     if (select) select.value = key;
@@ -8455,10 +8462,7 @@
     router();
     setInterval(updateTimers, 1000);
     setTimeout(() => {
-      if (!window.QURAN_TEXT) {
-        if (state.page === 'quran') ensureQuran().then(renderVerses).catch(() => {});
-        else ensureQuran().catch(() => {});
-      }
+      if (state.page === 'quran' && !window.QURAN_TEXT) ensureQuran().then(renderVerses).catch(() => {});
     }, 2500);
   }
 
