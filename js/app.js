@@ -6421,7 +6421,7 @@
 
   const ADMIN_AUTH = {
     user: 'habiba',
-    hash: '3ee6b5bc1711eb803afd338696de3225a7ce0ee94610be6fe3aaac4902f84f99'
+    hash: '0001e04e86dc13270b01050e7b2bba9d4bea5b1c2dc3c4da056b2363261be374'
   };
   const ADMIN_UNLOCK_KEY = 'noor.adminUnlock';
   const ADMIN_UNLOCK_MS = 30 * 86400000;
