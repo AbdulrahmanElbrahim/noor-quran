@@ -181,10 +181,6 @@
                 <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-play"></use></svg>
                 استمع الآن
               </button>
-              <a class="btn btn-ghost" href="#prayer">
-                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-mosque"></use></svg>
-                المواقيت والقبلة
-              </a>
             </div>
           </div>
 
@@ -269,6 +265,34 @@
           </section>
         </div>
 
+        <div class="home-grid">
+          <article class="ayah-card card reveal">
+            <span class="corner-ornament" aria-hidden="true"></span>
+            <span class="overline">آية اليوم</span>
+            <p class="ayah-text" id="homeAyahText"></p>
+            <div class="ayah-foot">
+              <span id="homeAyahRef"></span>
+              <button class="text-btn" id="homeAyahBtn" type="button">
+                اقرأ السورة
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
+              </button>
+            </div>
+          </article>
+
+          <article class="dua-card card reveal">
+            <span class="corner-ornament" aria-hidden="true"></span>
+            <span class="overline">دعاء اليوم</span>
+            <p class="dua-text" id="homeDuaText"></p>
+            <div class="ayah-foot">
+              <span id="homeDuaRef"></span>
+              <a class="text-btn" href="#azkar">
+                المزيد من الأدعية
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
+              </a>
+            </div>
+          </article>
+        </div>
+
         <div class="dash-tools reveal" aria-label="أدوات سريعة">
           <a class="tool-link" href="#quran"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span><strong>المصحف</strong><small>قراءة واستماع</small></a>
           <a class="tool-link" href="#wird"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-timer"></use></svg></span><strong>الورد</strong><small>خطة ختمة</small></a>
@@ -280,144 +304,9 @@
           <a class="tool-link" href="#more"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-menu"></use></svg></span><strong>المزيد</strong><small>كل الأقسام</small></a>
         </div>
 
-        <div class="hero">
-          <div class="hero-copy reveal">
-            <span class="eyebrow"><span class="dot"></span> بث مباشر — <b id="statStationsHero">149</b> إذاعة قرآنية</span>
-            <span class="season-badge" id="seasonBadge" hidden></span>
-            <h1>نور الإسلام <span class="grad">في بيتك</span></h1>
-            <p class="lead">استمع لإذاعة القرآن الكريم من القاهرة، و149 إذاعة للتلاوات والروايات، واقرأ المصحف كاملًا، وتابع مواقيت الصلاة والقبلة والأذكار في مكان واحد.</p>
-            <div class="hero-actions">
-              <button class="btn btn-gold" id="homeListen" type="button">
-                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-play"></use></svg>
-                استمع الآن
-              </button>
-              <a class="btn btn-ghost" href="#quran">
-                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg>
-                تصفح المصحف
-              </a>
-            </div>
-            <div class="hero-stats">
-              <div><strong id="statStations">149</strong><span>إذاعة</span></div>
-              <div><strong id="statSurahs">114</strong><span>سورة</span></div>
-              <div><strong id="statReciters">244</strong><span>قارئ</span></div>
-              <div><strong id="statCities">25</strong><span>مدينة</span></div>
-            </div>
-          </div>
-
-          <div class="hero-live card reveal" role="region" aria-label="البث المباشر">
-            <div class="live-visual">
-              <span class="orbit orbit-1"></span>
-              <span class="orbit orbit-2"></span>
-              <span class="orbit orbit-3"></span>
-              <button class="hero-play" id="heroPlay" type="button" aria-label="تشغيل إذاعة القرآن الكريم من القاهرة">
-                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-play"></use></svg>
-              </button>
-              <span class="live-chip"><span class="dot"></span> بث مباشر</span>
-              <div class="eq eq-gold" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-            </div>
-            <div class="hero-live-info">
-              <span class="overline">الآن على الهواء</span>
-              <h2>إذاعة القرآن الكريم من القاهرة</h2>
-              <p>تلاوات عطرة على مدار الساعة — 98.2 FM</p>
-              <div class="chips"><span>مصر</span><span>قرآن كريم</span><span>بث مباشر</span></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="resume-banner card" id="resumeBanner" hidden>
-          <span class="resume-icon" aria-hidden="true"><svg class="icon"><use href="#i-book"></use></svg></span>
-          <div class="resume-text">
-            <span class="overline">كمّل قراءتك</span>
-            <strong id="resumeTitle">—</strong>
-            <small id="resumeMeta">—</small>
-          </div>
-          <a class="btn btn-gold" href="#quran" id="resumeBtn">استئناف القراءة</a>
-        </div>
-
-        <div class="home-grid">
-          <div class="home-stack">
-            <article class="ayah-card card reveal">
-              <span class="corner-ornament" aria-hidden="true"></span>
-              <span class="overline">آية اليوم</span>
-              <p class="ayah-text" id="homeAyahText"></p>
-              <div class="ayah-foot">
-                <span id="homeAyahRef"></span>
-                <button class="text-btn" id="homeAyahBtn" type="button">
-                  اقرأ السورة
-                  <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
-                </button>
-              </div>
-            </article>
-
-            <article class="dua-card card reveal">
-              <span class="corner-ornament" aria-hidden="true"></span>
-              <span class="overline">دعاء اليوم</span>
-              <p class="dua-text" id="homeDuaText"></p>
-              <div class="ayah-foot">
-                <span id="homeDuaRef"></span>
-                <a class="text-btn" href="#azkar">
-                  المزيد من الأدعية
-                  <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
-                </a>
-              </div>
-            </article>
-          </div>
-
-          <article class="next-prayer-card card reveal">
-            <div class="next-head">
-              <span class="overline">الصلاة القادمة</span>
-              <span class="hijri" id="homeHijri">—</span>
-            </div>
-            <div class="next-body">
-              <div>
-                <h3 id="homeNextName">—</h3>
-                <p id="homeNextTime">—</p>
-              </div>
-              <div class="countdown" id="homeCountdown">--:--:--</div>
-            </div>
-            <a class="next-link" href="#prayer">
-              كل المواقيت والقبلة
-              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
-            </a>
-          </article>
-        </div>
-
         <div class="section-head reveal">
           <div>
-            <span class="overline">ابدأ من هنا</span>
-            <h2>كل ما تحتاجه في يومك</h2>
-          </div>
-        </div>
-        <div class="features-grid">
-          <a class="feature card reveal" href="#radio">
-            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-radio"></use></svg></span>
-            <h3>149 إذاعة قرآنية</h3>
-            <p>إذاعة القرآن من القاهرة، قرّاء مصر والعالم، والروايات المختلفة، مع بحث ومفضلة.</p>
-            <span class="feature-link">تصفح الإذاعات <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg></span>
-          </a>
-          <a class="feature card reveal" href="#quran">
-            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span>
-            <h3>المصحف كاملًا</h3>
-            <p>114 سورة بالرسم العثماني، مع الاستماع لأشهر القرّاء والتحكم في حجم الخط.</p>
-            <span class="feature-link">افتح المصحف <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg></span>
-          </a>
-          <a class="feature card reveal" href="#prayer">
-            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-mosque"></use></svg></span>
-            <h3>مواقيت الصلاة</h3>
-            <p>مواقيت دقيقة لـ 25 مدينة مصرية، عدّاد للصلاة القادمة، واتجاه القبلة.</p>
-            <span class="feature-link">اعرف المواقيت <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg></span>
-          </a>
-          <a class="feature card reveal" href="#azkar">
-            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-beads"></use></svg></span>
-            <h3>أذكار وأدعية وسبحة</h3>
-            <p>أذكار الصباح والمساء والنوم، وأدعية اليوم للطعام والسفر والهمّ، وسبحة إلكترونية تحفظ عدّادك.</p>
-            <span class="feature-link">ابدأ الذكر <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg></span>
-          </a>
-        </div>
-
-        <div class="section-head reveal">
-          <div>
-            <span class="overline">مختارة لك</span>
+            <span class="overline">مختارة لك — <b id="statStations">149</b> إذاعة</span>
             <h2>إذاعات نبدأ بها</h2>
           </div>
           <a class="text-btn" href="#radio">كل الإذاعات <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg></a>
