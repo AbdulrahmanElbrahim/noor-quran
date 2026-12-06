@@ -4191,6 +4191,51 @@ body { top: 0 !important; }
 .download-note .icon { color: var(--gold-text); flex: none; margin-top: 2px; }
 .download-note a { color: var(--gold-text); font-weight: 700; }
 
+.install-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.step-card { padding: 22px; }
+.step-card .dl-icon { margin-bottom: 12px; }
+.step-card h3 {
+  font-size: 16.5px;
+  font-weight: 800;
+  color: var(--text-strong);
+  margin-bottom: 8px;
+}
+.step-card ol {
+  margin: 0;
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.85;
+  list-style: arabic-indic;
+}
+.step-card li::marker { color: var(--gold-text); font-weight: 800; }
+.app-soon-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.soon-lead {
+  margin: -10px 0 18px;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.9;
+  max-width: 780px;
+}
+
+@media (max-width: 1080px) {
+  .app-soon-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) {
+  .install-steps { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 340px) {
+  #adminQuick { display: none; }
+}
+
 /* زر حفظ السورة دون إنترنت */
 #surahCacheBtn.is-cached {
   background: var(--gold-soft);

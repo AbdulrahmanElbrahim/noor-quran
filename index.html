@@ -148,6 +148,9 @@
         <button class="icon-btn" id="themeToggle" type="button" aria-label="تغيير شكل الموقع والألوان" title="تغيير شكل الموقع والألوان" aria-haspopup="dialog">
           <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-palette"></use></svg>
         </button>
+        <a class="icon-btn" id="adminQuick" href="#admin" aria-label="لوحة الإدارة" title="لوحة الإدارة">
+          <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-lock"></use></svg>
+        </a>
         <button class="icon-btn menu-btn" id="menuToggle" type="button" aria-label="فتح القائمة" aria-expanded="false" aria-controls="mainNav">
           <svg aria-hidden="true" focusable="false" class="icon i-open"><use href="#i-menu"></use></svg>
           <svg aria-hidden="true" focusable="false" class="icon i-closeicon"><use href="#i-close"></use></svg>
@@ -1065,8 +1068,8 @@
         <div class="page-head reveal">
           <div>
             <span class="overline">التطبيق</span>
-            <h1>حمّل نور الإسلام على جهازك</h1>
-            <p>ثبّت الموقع الآن كتطبيق مجاني يعمل بملء الشاشة ويفتح دون إنترنت للقراءة والأذكار. وتُراجَع حزم أندرويد وiOS هنا عند إصدارها.</p>
+            <h1>ثبّت نور الإسلام على جهازك</h1>
+            <p>الموقع يعمل الآن كتطبيق كامل مجانًا على أندرويد وآيفون وويندوز وماك: أيقونة على الشاشة، بملء الشاشة، وقراءة وأذكار دون إنترنت بعد أول فتح — بلا متجر وبلا حساب. وقريبًا تصدر تطبيقات أصلية مستقلة لكل جهاز.</p>
           </div>
         </div>
 
@@ -1074,8 +1077,8 @@
           <div class="install-copy">
             <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-download"></use></svg></span>
             <div>
-              <h2>التثبيت الفوري من المتصفح</h2>
-              <p id="installHint">لا يحتاج متجرًا ولا تسجيلًا. على أندرويد وكروم وسطح المكتب اضغط الزر، وعلى آيفون افتح «مشاركة» ثم «إضافة إلى الشاشة الرئيسية».</p>
+              <h2>ثبّته الآن من المتصفح</h2>
+              <p id="installHint">لا يحتاج متجرًا ولا تسجيلًا. على أندرويد وكروم وويندوز وماك اضغط الزر، وعلى آيفون وسفاري: «مشاركة» ← «إضافة إلى الشاشة الرئيسية».</p>
             </div>
           </div>
           <button class="btn btn-gold" id="installApp" type="button">
@@ -1084,12 +1087,55 @@
           </button>
         </div>
 
-        <div class="download-grid">
+        <div class="section-head reveal">
+          <div>
+            <span class="overline">التثبيت الآن</span>
+            <h2>طريقة التثبيت على جهازك</h2>
+          </div>
+        </div>
+        <div class="install-steps">
+          <article class="step-card card reveal">
+            <span class="dl-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-phone"></use></svg></span>
+            <h3>أندرويد</h3>
+            <ol>
+              <li>افتح الموقع في متصفح كروم.</li>
+              <li>اضغط زر «ثبّت التطبيق الآن» بالأعلى، أو قائمة ⋮ ثم «تثبيت التطبيق».</li>
+              <li>ستجد أيقونة نور الإسلام بين تطبيقاتك.</li>
+            </ol>
+          </article>
+          <article class="step-card card reveal">
+            <span class="dl-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-phone"></use></svg></span>
+            <h3>آيفون وآيباد</h3>
+            <ol>
+              <li>افتح الموقع في سفاري.</li>
+              <li>اضغط زر «مشاركة» في شريط المتصفح.</li>
+              <li>اختر «إضافة إلى الشاشة الرئيسية» ثم «إضافة».</li>
+            </ol>
+          </article>
+          <article class="step-card card reveal">
+            <span class="dl-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-monitor"></use></svg></span>
+            <h3>ويندوز وماك</h3>
+            <ol>
+              <li>في كروم أو إيدج: اضغط أيقونة التثبيت في شريط العنوان ثم «تثبيت».</li>
+              <li>في سفاري على ماك: «مشاركة» ثم «إضافة إلى Dock».</li>
+              <li>يفتح التطبيق في نافذة مستقلة ويتحدّث تلقائيًا.</li>
+            </ol>
+          </article>
+        </div>
+
+        <div class="section-head reveal">
+          <div>
+            <span class="overline">قريبًا</span>
+            <h2>تطبيقات أصلية لكل الأجهزة</h2>
+          </div>
+        </div>
+        <p class="soon-lead reveal">نعمل على نسخ أصلية مستقلة تُثبَّت كأي تطبيق عادي. وحتى إصدارها، فإن نسخة المتصفح المثبتة تعمل بكامل المزايا على كل الأجهزة.</p>
+        <div class="download-grid app-soon-grid">
           <article class="dl-card card reveal">
             <span class="dl-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-phone"></use></svg></span>
             <div class="dl-body">
               <h3>أندرويد</h3>
-              <p>حزمة APK مستقلة بنفس المزايا دون متجر.</p>
+              <p>نسخة أصلية للهواتف والأجهزة اللوحية تعمل دون متصفح.</p>
             </div>
             <span class="soon-tag">قريبًا</span>
           </article>
@@ -1097,17 +1143,25 @@
             <span class="dl-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-phone"></use></svg></span>
             <div class="dl-body">
               <h3>آيفون وآيباد</h3>
-              <p>نسخة App Store — أو ثبّت من Safari الآن عبر إضافة للشاشة الرئيسية.</p>
+              <p>نسخة أصلية من App Store بكل المزايا.</p>
             </div>
             <span class="soon-tag">قريبًا</span>
           </article>
           <article class="dl-card card reveal">
             <span class="dl-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-monitor"></use></svg></span>
             <div class="dl-body">
-              <h3>ويندوز وماك ولينكس</h3>
-              <p>ثبّت من كروم أو إيدج مباشرة كتطبيق بنافذة مستقلة، أو ابنِ حزمة سطح المكتب من مجلد <code>desktop</code> في المستودع.</p>
+              <h3>ماك</h3>
+              <p>برنامج مستقل لأجهزة Mac بنافذة وأيقونة خاصة.</p>
             </div>
-            <span class="soon-tag is-ready">من المتصفح</span>
+            <span class="soon-tag">قريبًا</span>
+          </article>
+          <article class="dl-card card reveal">
+            <span class="dl-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-monitor"></use></svg></span>
+            <div class="dl-body">
+              <h3>ويندوز</h3>
+              <p>برنامج مستقل لأجهزة الكمبيوتر يعمل دون متصفح.</p>
+            </div>
+            <span class="soon-tag">قريبًا</span>
           </article>
         </div>
 
@@ -1115,9 +1169,9 @@
           <div class="desktop-features-head">
             <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-monitor"></use></svg></span>
             <div>
-              <span class="overline">نسخة سطح المكتب</span>
-              <h2 id="desktopTitle">مصممة للحاسوب كما للهاتف</h2>
-              <p>واجهة تتكيف مع حجم الشاشة، ودعم كامل للوحة المفاتيح والماوس، وعمل دون إنترنت بعد أول فتح. على ويندوز وماك ثبّت من المتصفح لتحصل على أيقونة ونافذة مستقلة وتحديث تلقائي.</p>
+              <span class="overline">بعد التثبيت</span>
+              <h2 id="desktopTitle">مزايا النسخة المثبتة</h2>
+              <p>تطبيق حقيقي بنافذة مستقلة وأيقونة خاصة، أسرع في الفتح بلا شريط متصفح، ويعمل دون إنترنت بعد أول فتح مع تحديث تلقائي.</p>
             </div>
           </div>
           <div class="desktop-grid">
@@ -1138,7 +1192,7 @@
 
         <div class="download-note card reveal">
           <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-info"></use></svg>
-          <p>روابط تحميل التطبيقات ستُضاف في هذه الصفحة فور إصدارها، وستنشر الإصدارات أيضًا على صفحة <a href="https://github.com/AbdulrahmanElbrahim/noor-quran/releases" target="_blank" rel="noopener">GitHub Releases</a>. التثبيت من المتصفح متاح الآن ويعمل على الجوال والحاسوب.</p>
+          <p>سيُعلن هنا فور إصدار التطبيقات الأصلية، وستنشر الإصدارات أيضًا على صفحة <a href="https://github.com/AbdulrahmanElbrahim/noor-quran/releases" target="_blank" rel="noopener">GitHub Releases</a>. وحتى ذلك الحين، التثبيت من المتصفح متاح الآن ويعمل على الجوال والحاسوب، بما في ذلك لينكس.</p>
         </div>
       </div>
     </section>
