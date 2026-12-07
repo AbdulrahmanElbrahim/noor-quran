@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=57" />
+  <link rel="stylesheet" href="css/style.css?v=58" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -141,21 +141,27 @@
       </nav>
 
       <div class="header-actions">
-        <button class="icon-btn" id="langBtn" type="button" aria-label="لغة الموقع" title="لغة الموقع" aria-haspopup="dialog">
+        <button class="icon-btn" id="langBtn" type="button" aria-label="لغة الموقع" aria-haspopup="dialog" data-tip="اللغة">
           <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-globe"></use></svg>
+          <span class="btn-caption" aria-hidden="true">اللغة</span>
         </button>
-        <button class="icon-btn" id="modeToggle" type="button" aria-label="تبديل الوضع المظلم والفاتح" title="تبديل الوضع المظلم والفاتح">
+        <button class="icon-btn" id="modeToggle" type="button" aria-label="تبديل الوضع المظلم والفاتح" data-tip="الوضع المظلم/الفاتح">
           <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-contrast"></use></svg>
+          <span class="btn-caption" aria-hidden="true">الوضع</span>
         </button>
-        <button class="icon-btn" id="themeToggle" type="button" aria-label="تغيير شكل الموقع والألوان" title="تغيير شكل الموقع والألوان" aria-haspopup="dialog">
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="تغيير شكل الموقع والألوان" aria-haspopup="dialog" data-tip="المظهر والألوان">
           <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-palette"></use></svg>
+          <span class="btn-caption" aria-hidden="true">المظهر</span>
         </button>
-        <a class="icon-btn" id="adminQuick" href="#admin" aria-label="لوحة الإدارة" title="لوحة الإدارة">
+        <a class="icon-btn" id="adminQuick" href="#admin" aria-label="لوحة الإدارة" data-tip="لوحة الإدارة">
           <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-lock"></use></svg>
+          <span class="btn-caption" aria-hidden="true">الإدارة</span>
         </a>
         <button class="icon-btn menu-btn" id="menuToggle" type="button" aria-label="فتح القائمة" aria-expanded="false" aria-controls="mainNav">
           <svg aria-hidden="true" focusable="false" class="icon i-open"><use href="#i-menu"></use></svg>
           <svg aria-hidden="true" focusable="false" class="icon i-closeicon"><use href="#i-close"></use></svg>
+          <span class="btn-caption menu-cap" aria-hidden="true">القائمة</span>
+          <span class="btn-caption menu-cap-open" aria-hidden="true">إغلاق</span>
         </button>
       </div>
     </div>
@@ -515,10 +521,10 @@
                 <p id="mushafMeta">مكية • 7 آيات</p>
               </div>
               <div class="mushaf-nav">
-                <button class="icon-btn flip" id="prevSurah" type="button" aria-label="السورة السابقة">
+                <button class="icon-btn flip" id="prevSurah" type="button" aria-label="السورة السابقة" data-tip="السورة السابقة">
                   <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
                 </button>
-                <button class="icon-btn" id="nextSurah" type="button" aria-label="السورة التالية">
+                <button class="icon-btn" id="nextSurah" type="button" aria-label="السورة التالية" data-tip="السورة التالية">
                   <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
                 </button>
               </div>
@@ -569,11 +575,13 @@
                 <div class="audio-line"><input type="range" id="surahSeek" min="0" max="1000" value="0" aria-label="موضع تشغيل السورة" /></div>
                 <div class="audio-meta"><span id="surahAudioName">اختر قارئًا ثم اضغط تشغيل</span><span id="surahTime">00:00</span></div>
               </div>
-              <button class="icon-btn" id="copySurah" type="button" aria-label="نسخ نص السورة" title="نسخ نص السورة">
+              <button class="icon-btn has-caption" id="copySurah" type="button" aria-label="نسخ نص السورة" data-tip="نسخ نص السورة">
                 <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-copy"></use></svg>
+                <span class="btn-caption" aria-hidden="true">نسخ</span>
               </button>
-              <button class="icon-btn" id="surahCacheBtn" type="button" aria-label="حفظ السورة للاستماع دون إنترنت" title="حفظ السورة للاستماع دون إنترنت" aria-pressed="false">
+              <button class="icon-btn has-caption" id="surahCacheBtn" type="button" aria-label="حفظ السورة للاستماع دون إنترنت" data-tip="حفظ السورة للاستماع دون إنترنت" data-tip-align="left" aria-pressed="false">
                 <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-download"></use></svg>
+                <span class="btn-caption" aria-hidden="true">حفظ</span>
               </button>
               <audio id="surahAudio" preload="none"></audio>
             </div>
@@ -653,7 +661,7 @@
                 <h2 id="prayerHijri">—</h2>
                 <p id="prayerGregorian">—</p>
               </div>
-              <button class="icon-btn" id="prayerRefresh" type="button" aria-label="تحديث المواقيت" title="تحديث">
+              <button class="icon-btn" id="prayerRefresh" type="button" aria-label="تحديث المواقيت" data-tip="تحديث المواقيت">
                 <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-refresh"></use></svg>
               </button>
             </div>
@@ -1569,19 +1577,19 @@
       </div>
       <div class="player-eq" id="playerEq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="player-actions">
-        <button class="icon-btn" id="playerReader" type="button" aria-label="فتح متابعة الآيات" title="الآيات مع التلاوة" hidden><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></button>
-        <button class="icon-btn" id="playerPrev" type="button" aria-label="الإذاعة السابقة"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-prev"></use></svg></button>
-        <button class="icon-btn" id="playerNext" type="button" aria-label="الإذاعة التالية"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-next"></use></svg></button>
-        <button class="icon-btn fav-btn" id="playerFav" type="button" aria-label="إضافة للمفضلة" aria-pressed="false">
+        <button class="icon-btn has-caption" id="playerReader" type="button" aria-label="فتح متابعة الآيات" data-tip="متابعة الآيات" data-tip-pos="up" hidden><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg><span class="btn-caption" aria-hidden="true">الآيات</span></button>
+        <button class="icon-btn" id="playerPrev" type="button" aria-label="الإذاعة السابقة" data-tip="السابقة" data-tip-pos="up"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-prev"></use></svg></button>
+        <button class="icon-btn" id="playerNext" type="button" aria-label="الإذاعة التالية" data-tip="التالية" data-tip-pos="up"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-next"></use></svg></button>
+        <button class="icon-btn fav-btn" id="playerFav" type="button" aria-label="إضافة للمفضلة" data-tip="المفضلة" data-tip-pos="up" aria-pressed="false">
           <svg aria-hidden="true" focusable="false" class="icon heart-outline"><use href="#i-heart"></use></svg>
           <svg aria-hidden="true" focusable="false" class="icon heart-fill"><use href="#i-heart-fill"></use></svg>
         </button>
         <div class="volume-box">
-          <button class="icon-btn" id="muteBtn" type="button" aria-label="كتم الصوت"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-volume"></use></svg></button>
+          <button class="icon-btn" id="muteBtn" type="button" aria-label="كتم الصوت" data-tip="كتم الصوت" data-tip-pos="up"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-volume"></use></svg></button>
           <input type="range" id="volume" min="0" max="1" step="0.01" value="0.9" aria-label="مستوى الصوت" />
         </div>
         <div class="sleep-box">
-          <button class="icon-btn" id="sleepBtn" type="button" aria-label="مؤقت النوم" aria-expanded="false"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-timer"></use></svg></button>
+          <button class="icon-btn" id="sleepBtn" type="button" aria-label="مؤقت النوم" data-tip="مؤقت النوم" data-tip-pos="up" aria-expanded="false"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-timer"></use></svg></button>
           <div class="popover" id="sleepMenu" hidden>
             <span>إيقاف البث بعد</span>
             <button type="button" data-min="15">15 دقيقة</button>
@@ -1591,7 +1599,7 @@
             <button type="button" data-min="0" class="cancel">إلغاء المؤقت</button>
           </div>
         </div>
-        <button class="icon-btn" id="playerClose" type="button" aria-label="إغلاق المشغل"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-close"></use></svg></button>
+        <button class="icon-btn" id="playerClose" type="button" aria-label="إغلاق المشغل" data-tip="إغلاق المشغل" data-tip-pos="up"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-close"></use></svg></button>
       </div>
     </div>
   </div>
@@ -1924,6 +1932,6 @@
   <script src="js/data/languages.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=57" defer></script>
+  <script src="js/app.js?v=58" defer></script>
 </body>
 </html>

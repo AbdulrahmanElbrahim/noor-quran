@@ -1699,7 +1699,9 @@
     btn.classList.toggle('is-cached', cached);
     btn.setAttribute('aria-pressed', cached ? 'true' : 'false');
     btn.setAttribute('aria-label', cached ? 'السورة محفوظة للاستماع دون إنترنت — اضغط للحذف' : 'حفظ السورة للاستماع دون إنترنت');
-    btn.title = cached ? 'السورة محفوظة — تعمل دون إنترنت (اضغط للحذف)' : 'حفظ السورة للاستماع دون إنترنت';
+    btn.dataset.tip = cached ? 'السورة محفوظة — اضغط للحذف' : 'حفظ السورة للاستماع دون إنترنت';
+    const cap = btn.querySelector('.btn-caption');
+    if (cap) cap.textContent = cached ? 'محفوظة' : 'حفظ';
   }
 
   async function trimAudioCache(cache) {
