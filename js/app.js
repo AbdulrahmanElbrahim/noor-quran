@@ -1296,6 +1296,41 @@
     return rec.surahs.indexOf(n) > -1;
   }
 
+  function reciterOptionsHtml(filterText, currentIdx) {
+    const q = normalizeArabicName(filterText || '');
+    const full = [];
+    const partial = [];
+    const matches = [];
+    RECITERS.forEach((r, i) => {
+      if (!q) {
+        (r.surahs && r.surahs.length ? partial : full).push(i);
+        return;
+      }
+      if (normalizeArabicName(r.name).indexOf(q) > -1 || normalizeArabicName(r.reader || '').indexOf(q) > -1) {
+        matches.push(i);
+      }
+    });
+    const option = (i) => '<option value="' + i + '">' + esc(RECITERS[i].name) + '</option>';
+    if (!q) {
+      return {
+        html:
+          '<optgroup label="تسجيلات المصحف الكامل — ' + arNum(full.length) + '">' + full.map(option).join('') + '</optgroup>' +
+          (partial.length
+            ? '<optgroup label="قرّاء بسور مختارة — ' + arNum(partial.length) + '">' + partial.map(option).join('') + '</optgroup>'
+            : ''),
+        count: full.length + partial.length
+      };
+    }
+    let html = '';
+    if (currentIdx != null && currentIdx > -1 && matches.indexOf(currentIdx) === -1) {
+      html += '<optgroup label="الشيخ المختار حاليًا">' + option(currentIdx) + '</optgroup>';
+    }
+    html += matches.length
+      ? '<optgroup label="نتائج البحث — ' + arNum(matches.length) + '">' + matches.map(option).join('') + '</optgroup>'
+      : '<option value="" disabled>لا يوجد شيخ مطابق</option>';
+    return { html, count: matches.length };
+  }
+
   function loadReciter() {
     const savedServer = settingValue('reciterServer', null);
     let idx = -1;
@@ -1307,15 +1342,7 @@
     if (ayahSaved) ayahIdx = RECITERS.findIndex((r) => r.server === ayahSaved);
     if (ayahIdx === -1) ayahIdx = clamp(Number(Store.get('ayahReciter', state.reciter)) || 0, 0, Math.max(0, RECITERS.length - 1));
     state.ayahReciter = Math.max(0, ayahIdx);
-    const full = [];
-    const partial = [];
-    RECITERS.forEach((r, i) => (r.surahs && r.surahs.length ? partial : full).push(i));
-    const option = (i) => '<option value="' + i + '">' + esc(RECITERS[i].name) + '</option>';
-    const groupsHtml =
-      '<optgroup label="تسجيلات المصحف الكامل — ' + arNum(full.length) + '">' + full.map(option).join('') + '</optgroup>' +
-      (partial.length
-        ? '<optgroup label="قرّاء بسور مختارة — ' + arNum(partial.length) + '">' + partial.map(option).join('') + '</optgroup>'
-        : '');
+    const groupsHtml = reciterOptionsHtml('', null).html;
     const ayahSelect = $('#ayahReciterSelect');
     if (ayahSelect) {
       ayahSelect.innerHTML = groupsHtml;
@@ -8928,6 +8955,22 @@
     ruqyahPlayList(list, null);
   }
 
+  function applyRuqyahReciterFilter() {
+    const select = $('#ruqyahReciter');
+    const input = $('#ruqyahReciterFilter');
+    if (!select || !input) return null;
+    const q = input.value.trim();
+    const res = reciterOptionsHtml(q, state.ayahReciter);
+    select.innerHTML = res.html;
+    select.value = String(state.ayahReciter);
+    const note = $('#ruqyahReciterNote');
+    if (note) {
+      note.hidden = !q;
+      note.textContent = q ? (res.count ? arNum(res.count) + ' شيخًا مطابقًا' : 'لا يوجد شيخ مطابق — جرّب جزءًا آخر من الاسم') : '';
+    }
+    return res;
+  }
+
   function initRuqyah() {
     const tabs = $('#ruqyahTabs');
     if (tabs) {
@@ -8966,12 +9009,36 @@
     if (reciter) {
       reciter.addEventListener('change', () => {
         setAyahReciter(reciter.value);
+        const filter = $('#ruqyahReciterFilter');
+        if (filter && filter.value) {
+          filter.value = '';
+          applyRuqyahReciterFilter();
+        }
         if (ruqyahPlaying) {
           ruqyahPlan = [];
           ruqyahPlanIdx = 0;
           ruqyahSeq++;
           ruqyahPlayCurrent();
         }
+      });
+    }
+    const reciterFilter = $('#ruqyahReciterFilter');
+    if (reciterFilter) {
+      reciterFilter.addEventListener('input', () => applyRuqyahReciterFilter());
+      reciterFilter.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          reciterFilter.value = '';
+          applyRuqyahReciterFilter();
+          return;
+        }
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const res = applyRuqyahReciterFilter();
+        if (!res || res.count < 1 || !reciter) return;
+        const first = reciter.querySelector('optgroup[label^="نتائج البحث"] option');
+        if (!first) return;
+        reciter.value = first.value;
+        reciter.dispatchEvent(new Event('change', { bubbles: true }));
       });
     }
   }

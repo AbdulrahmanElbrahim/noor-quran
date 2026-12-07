@@ -35,7 +35,7 @@
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/amiri-quran-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=52" />
+  <link rel="stylesheet" href="css/style.css?v=53" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -795,10 +795,17 @@
             <p id="ruqyahNowSub">اختر الشيخ ثم شغّل كل الآيات أو قسمًا بعينه.</p>
           </div>
           <div class="ruqyah-player-side">
-            <label class="select-box">
-              <span>الشيخ</span>
-              <select id="ruqyahReciter" aria-label="اختيار الشيخ لقراءة الرقية"></select>
-            </label>
+            <div class="ruqyah-reciter-field">
+              <label class="search-box small ruqyah-reciter-search">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
+                <input type="search" id="ruqyahReciterFilter" placeholder="ابحث باسم الشيخ…" aria-label="ابحث عن الشيخ بالاسم" autocomplete="off" spellcheck="false" />
+              </label>
+              <label class="select-box">
+                <span>الشيخ</span>
+                <select id="ruqyahReciter" aria-label="اختيار الشيخ لقراءة الرقية"></select>
+              </label>
+              <p class="reciter-filter-note" id="ruqyahReciterNote" aria-live="polite" hidden></p>
+            </div>
             <div class="ruqyah-player-actions">
               <button class="btn btn-gold" id="ruqyahPlayAll" type="button">
                 <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-play"></use></svg>
@@ -1904,6 +1911,6 @@
   <script src="js/data/languages.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=52" defer></script>
+  <script src="js/app.js?v=53" defer></script>
 </body>
 </html>
