@@ -319,7 +319,7 @@
 
   const savedGeo = Store.get('geo', null);
   const savedEvery = Number(Store.get('salawatEvery', 30));
-  const quranFontFamily = ['hafs', 'amiri', 'noto', 'scheherazade'].indexOf(savedFontKey) > -1
+  const quranFontFamily = ['hafs', 'noto', 'scheherazade'].indexOf(savedFontKey) > -1
     ? savedFontKey
     : 'hafs';
 
@@ -2073,10 +2073,9 @@
 
   const QURAN_TOTAL_PAGES = 604;
   const QURAN_FONTS = {
-    hafs: "'Uthmanic HAFS', 'Amiri Quran', 'Traditional Arabic', serif",
-    amiri: "'Amiri Quran', 'Traditional Arabic', serif",
-    noto: "'Noto Naskh Arabic', 'Amiri Quran', 'Traditional Arabic', serif",
-    scheherazade: "'Scheherazade New', 'Amiri Quran', 'Traditional Arabic', serif"
+    hafs: "'Uthmanic HAFS', 'Noto Naskh Arabic', 'Traditional Arabic', serif",
+    noto: "'Noto Naskh Arabic', 'Traditional Arabic', serif",
+    scheherazade: "'Scheherazade New', 'Noto Naskh Arabic', 'Traditional Arabic', serif"
   };
 
   function buildPageIndex() {
@@ -4993,10 +4992,9 @@
   };
 
   const AYAH_IMG_FACES = {
-    hafs: { css: '"Uthmanic HAFS", "Amiri Quran", serif', scale: 1, lh: 1.78 },
-    amiri: { css: '"Amiri Quran", "Traditional Arabic", serif', scale: 1, lh: 1.9 },
-    naskh: { css: '"Noto Naskh Arabic", "Amiri Quran", serif', scale: 1.18, lh: 1.75 },
-    scheherazade: { css: '"Scheherazade New", "Amiri Quran", serif', scale: 1.12, lh: 1.9 },
+    hafs: { css: '"Uthmanic HAFS", "Noto Naskh Arabic", serif', scale: 1, lh: 1.78 },
+    naskh: { css: '"Noto Naskh Arabic", serif', scale: 1.18, lh: 1.75 },
+    scheherazade: { css: '"Scheherazade New", "Noto Naskh Arabic", serif', scale: 1.12, lh: 1.9 },
     cairo: { css: 'Cairo, "Noto Naskh Arabic", sans-serif', scale: 1, lh: 1.7 }
   };
 
@@ -5264,7 +5262,7 @@
     const sample = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
     Promise.all([
       document.fonts.load('400 40px "Uthmanic HAFS"', sample),
-      document.fonts.load('400 40px "Amiri Quran"', sample),
+      document.fonts.load('400 40px "Noto Naskh Arabic"', sample),
       document.fonts.load('400 20px "Noto Naskh Arabic"', sample),
       document.fonts.load('400 40px "Scheherazade New"', sample),
       document.fonts.load('700 22px Cairo', sample)
@@ -8931,9 +8929,9 @@
 
   function ruqyahItemHtml(si, ii, item) {
     if (item.kind === 'quran') {
-      const body = (item.ayahs || []).map((ay) =>
-        '<p class="ruqyah-ayah">' + esc(ay.t) + '<span class="rn">' + arNum(ay.a) + '</span></p>'
-      ).join('');
+      const body = '<div class="ruqyah-ayahs">' + (item.ayahs || []).map((ay) =>
+        '<span class="ruqyah-ayah">' + esc(ay.t) + '<span class="rn">' + arNum(ay.a) + '</span></span>'
+      ).join(' ') + '</div>';
       const actions =
         '<div class="ruqyah-actions">' +
           '<button class="ruqyah-play" type="button" data-ruqyah-play data-si="' + si + '" data-ii="' + ii + '">' +
@@ -9173,6 +9171,8 @@
         if (!tab) return;
         ruqyahTab = Number(tab.dataset.tab) || 0;
         renderRuqyah();
+        const active = tabs.querySelector('.tab.active');
+        if (active) active.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
       });
     }
     const box = $('#ruqyahContent');
