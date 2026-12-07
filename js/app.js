@@ -2225,7 +2225,7 @@
         current = s;
       }
       html +=
-        '<span class="verse" data-s="' + (s + 1) + '" data-a="' + (i + 1) + '" title="' + quranVerseTitle() + '">' +
+        '<span class="verse' + (s === 0 && i === 0 ? ' verse-basmala' : '') + '" data-s="' + (s + 1) + '" data-a="' + (i + 1) + '" title="' + quranVerseTitle() + '">' +
         verseWordsHtml(window.QURAN_TEXT[s][i]) + ' ' + ayahButtonHtml(s + 1, i + 1) + '</span> ';
     });
     box.classList.add('is-pages');
@@ -2360,7 +2360,7 @@
     const surah = window.QURAN_TEXT[state.surah - 1];
     if (!surah) return;
     box.innerHTML = surah
-      .map((text, i) => '<span class="verse" data-s="' + state.surah + '" data-a="' + (i + 1) + '" title="' + quranVerseTitle() + '">' + verseWordsHtml(text) + ' ' + ayahButtonHtml(state.surah, i + 1) + '</span>')
+      .map((text, i) => '<span class="verse' + (state.surah === 1 && i === 0 ? ' verse-basmala' : '') + '" data-s="' + state.surah + '" data-a="' + (i + 1) + '" title="' + quranVerseTitle() + '">' + verseWordsHtml(text) + ' ' + ayahButtonHtml(state.surah, i + 1) + '</span>')
       .join(' ');
     reattachAyahHighlight();
     const bismillah = $('#bismillah');
@@ -2435,6 +2435,12 @@
     state.quranFont = clamp(px, 20, 44);
     document.documentElement.style.setProperty('--quran-size', state.quranFont + 'px');
     persistSetting('quranFont', state.quranFont);
+    const value = $('#fontSizeValue');
+    if (value) value.textContent = arNum(state.quranFont);
+    const minus = $('#fontMinus');
+    const plus = $('#fontPlus');
+    if (minus) minus.disabled = state.quranFont <= 20;
+    if (plus) plus.disabled = state.quranFont >= 44;
   }
 
   function formatClock(seconds) {

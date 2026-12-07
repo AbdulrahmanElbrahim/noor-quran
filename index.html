@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=59" />
+  <link rel="stylesheet" href="css/style.css?v=60" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -468,6 +468,14 @@
               </select>
             </label>
             <div class="tool-stack">
+              <span>حجم الخط</span>
+              <div class="font-tools" role="group" aria-label="حجم خط المصحف">
+                <button class="font-btn" id="fontMinus" type="button" aria-label="تصغير حجم الخط">أ−</button>
+                <output class="font-size-value" id="fontSizeValue" aria-live="polite">٢٨</output>
+                <button class="font-btn" id="fontPlus" type="button" aria-label="تكبير حجم الخط">أ+</button>
+              </div>
+            </div>
+            <div class="tool-stack">
               <span>عند النقر</span>
               <div class="mode-tools tap-tools" role="group" aria-label="ما يُقرأ عند النقر على نص الآية">
                 <button class="mode-btn" id="tapWord" type="button" aria-pressed="true" title="قراءة الكلمة المحددة فقط عند النقر">كلمة</button>
@@ -487,13 +495,6 @@
                 <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-headphones"></use></svg>
                 وضع الاستماع
               </button>
-            </div>
-            <div class="tool-stack">
-              <span>حجم الخط</span>
-              <div class="font-tools" role="group" aria-label="حجم الخط">
-                <button class="icon-btn" id="fontMinus" type="button">أ−<span class="sr-only">تصغير الخط</span></button>
-                <button class="icon-btn" id="fontPlus" type="button">أ+<span class="sr-only">تكبير الخط</span></button>
-              </div>
             </div>
           </div>
         </div>
@@ -2049,6 +2050,6 @@
   <script src="js/data/languages.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=59" defer></script>
+  <script src="js/app.js?v=60" defer></script>
 </body>
 </html>

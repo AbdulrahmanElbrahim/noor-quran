@@ -1167,8 +1167,14 @@ body.nav-open #menuToggle .i-open {
 .mushaf-tools {
   display: flex;
   align-items: flex-end;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
+}
+.mushaf-tools .select-box {
+  min-width: 168px;
+}
+.mushaf-tools .reciter-field {
+  max-width: 205px;
 }
 .select-box {
   display: flex;
@@ -1215,16 +1221,51 @@ body.nav-open #menuToggle .i-open {
 }
 .font-tools {
   display: flex;
-  gap: 5px;
-}
-.font-tools .icon-btn {
+  align-items: center;
+  gap: 2px;
+  height: 42px;
+  padding: 3px;
   border: 1px solid var(--gold-line);
   border-radius: 11px;
-  width: 42px;
-  height: 42px;
-  font-weight: 700;
-  font-size: 13px;
-  color: var(--text);
+}
+.font-btn {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  width: 38px;
+  height: 34px;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, color 0.2s;
+}
+.font-btn:hover {
+  background: var(--gold-soft);
+  color: var(--gold-text-strong);
+}
+.font-btn:active {
+  transform: scale(0.95);
+}
+.font-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: transparent;
+  transform: none;
+}
+.font-size-value {
+  min-width: 34px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--gold-text-strong);
+  font-variant-numeric: tabular-nums;
+  padding: 0 2px;
 }
 .mode-tools {
   display: flex;
@@ -1822,6 +1863,15 @@ input[type='range']::-moz-range-thumb {
   box-shadow: 0 0 0 1.5px var(--gold), 0 0 16px rgba(230, 198, 124, 0.22);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+}
+.verses .verse-basmala {
+  display: block;
+  text-align: center;
+  font-size: calc(var(--quran-size) + 1px);
+  color: var(--gold-text-strong);
+  padding: 2px 0 14px;
+  margin: 0 0 10px;
+  border-bottom: 1px solid var(--gold-line);
 }
 .qword {
   cursor: pointer;
