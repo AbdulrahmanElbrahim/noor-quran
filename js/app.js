@@ -8943,18 +8943,19 @@
             '<svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg>فتح في المصحف' +
           '</button>' +
         '</div>';
+      const repeatChip = item.repeat > 1 ? '<span class="ruqyah-chip">تُكرَّر <b>' + arNum(item.repeat) + '</b> مرات</span>' : '';
       return (
         '<article class="ruqyah-item card reveal">' +
           '<div class="ruqyah-item-head"><h3>' + esc(item.title) + '</h3><span class="ruqyah-ref">' + esc(ruqyahRef(item.surah, item.from, item.to)) + '</span></div>' +
           body +
           (item.fadl ? '<p class="ruqyah-fadl">' + esc(item.fadl) + '</p>' : '') +
-          '<div class="ruqyah-item-foot"><span class="ruqyah-chip">' + arNum((item.ayahs || []).length) + ' آية</span>' + actions + '</div>' +
+          '<div class="ruqyah-item-foot"><span class="ruqyah-chip">' + arNum((item.ayahs || []).length) + ' آية</span>' + repeatChip + actions + '</div>' +
         '</article>'
       );
     }
     if (item.kind === 'dua') {
       const foot = [];
-      if (item.repeat) foot.push('<span class="ruqyah-chip">تُكرَّر <b>' + arNum(item.repeat) + '</b> مرات</span>');
+      if (item.repeat > 1) foot.push('<span class="ruqyah-chip">تُكرَّر <b>' + arNum(item.repeat) + '</b> مرات</span>');
       return (
         '<article class="ruqyah-item card reveal">' +
           '<p class="ruqyah-dua">' + esc(item.text) + '</p>' +
@@ -8988,6 +8989,7 @@
       '<div class="ruqyah-section-head"><h2>' + esc(section.name) + '</h2>' +
       (section.intro ? '<p>' + esc(section.intro) + '</p>' : '') + '</div>' +
       section.items.map((item, ii) => ruqyahItemHtml(ruqyahTab, ii, item)).join('');
+    observeReveals();
   }
 
   function ensureRuqyahAudio() {
@@ -9146,7 +9148,11 @@
 
   function ruqyahQueueFromItem(item) {
     const surah = item.surah;
-    return (item.ayahs || []).map((ay) => ({ s: surah, a: Number(ay.a) || 1 }));
+    const ayahs = (item.ayahs || []).map((ay) => ({ s: surah, a: Number(ay.a) || 1 }));
+    const times = Math.max(1, Number(item.repeat) || 1);
+    const list = [];
+    for (let i = 0; i < times; i++) ayahs.forEach((x) => list.push(x));
+    return list;
   }
 
   function ruqyahPlayAll() {
