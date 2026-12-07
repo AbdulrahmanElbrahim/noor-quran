@@ -9344,6 +9344,13 @@
     return out;
   }
 
+  function quizArabicCount(n, one, two, few, many) {
+    if (n === 1) return one;
+    if (n === 2) return two;
+    if (n >= 3 && n <= 10) return arNum(n) + ' ' + few;
+    return arNum(n) + ' ' + many;
+  }
+
   function quizRangeSummaryText() {
     const stats = quizRangePool(quizRange.from, quizRange.to);
     const surahs = new Set();
@@ -9354,7 +9361,8 @@
         ? 'كل المصحف'
         : 'الصفحات ' + arNum(quizRange.from) + ' – ' + arNum(quizRange.to);
     if (!stats.length) return label + ' — لا توجد آيات في هذا النطاق';
-    return label + ' — ' + arNum(stats.length) + ' آية في ' + arNum(surahs.size) + ' من السور';
+    return label + ' — ' + quizArabicCount(stats.length, 'آية واحدة', 'آيتين', 'آيات', 'آية') +
+      ' في ' + quizArabicCount(surahs.size, 'سورة واحدة', 'سورتين', 'سور', 'سورة');
   }
 
   function quizUpdateRangeUI() {
