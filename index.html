@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=58" />
+  <link rel="stylesheet" href="css/style.css?v=59" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -103,6 +103,7 @@
     <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 9.7v3.8l2.4 1.6M9.5 3h5M12 3v2.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
     <symbol id="i-location" viewBox="0 0 24 24"><path d="M12 21s6.5-5.4 6.5-10.4A6.5 6.5 0 0 0 5.5 10.6C5.5 15.6 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="10.4" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M19.5 3.5v4M17.5 5.5h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 10.6v5.2M12 7.6v.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-quiz" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.1-2.6 3.6M12 16.7v.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.6 12h16.8M12 3.4c2.4 2.3 3.7 5.3 3.7 8.6S14.4 18.3 12 20.6C9.6 18.3 8.3 15.3 8.3 12S9.6 5.7 12 3.4Z" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11m-4.4-4.2L12 14.7l4.4-4.4M4.5 18.5h15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.8 18.4h2.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
@@ -136,6 +137,7 @@
         <a href="#azkar" data-nav="azkar">الأذكار</a>
         <a href="#ruqyah" data-nav="ruqyah">الرقية</a>
         <a href="#wird" data-nav="wird">الورد</a>
+        <a href="#quiz" data-nav="quiz">الاختبار</a>
         <a href="#more" data-nav="more">المزيد</a>
         <a href="#account" data-nav="account">حسابي</a>
       </nav>
@@ -1337,6 +1339,114 @@
       </div>
     </section>
 
+    <!-- ================= اختبار القرآن ================= -->
+    <section class="page" id="quiz" data-page="quiz" hidden>
+      <div class="container">
+        <div class="page-head reveal">
+          <div>
+            <span class="overline">اختبر حفظك وفهمك</span>
+            <h1>اختبار القرآن الكريم</h1>
+            <p>ثمانية أنواع من الأسئلة: أكمل الآية، حدّد السورة، عيّن رقم الآية، اكتب الكلمة، صواب أم خطأ، رتّب الآيات، معلومات السور، والاستماع. كل الأسئلة تُولَّد من نص المصحف نفسه وتُحفظ أفضل نتائجك على جهازك.</p>
+          </div>
+          <div class="quiz-head-best" aria-hidden="true">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-quiz"></use></svg></span>
+            <span><strong id="quizHeadBest">—</strong><small>أفضل نتيجة</small></span>
+          </div>
+        </div>
+
+        <div class="quiz-modes" id="quizModes">
+          <button class="quiz-mode card reveal" type="button" data-mode="complete" aria-label="اختبار أكمل الآية: اختر الكلمة الناقصة">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span>
+            <span class="quiz-mode-copy"><strong>أكمل الآية</strong><small>اختر الكلمة الناقصة من الآية</small><span class="quiz-best-chip" data-best="complete">لم تُختبر بعد</span></span>
+          </button>
+          <button class="quiz-mode card reveal" type="button" data-mode="surah" aria-label="اختبار من أي سورة: حدد السورة التي منها الآية">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-mosque"></use></svg></span>
+            <span class="quiz-mode-copy"><strong>من أي سورة؟</strong><small>حدد السورة التي منها الآية</small><span class="quiz-best-chip" data-best="surah">لم تُختبر بعد</span></span>
+          </button>
+          <button class="quiz-mode card reveal" type="button" data-mode="ayahNum" aria-label="اختبار رقم الآية: ما رقم الآية في سورتها">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star"></use></svg></span>
+            <span class="quiz-mode-copy"><strong>رقم الآية</strong><small>ما رقم هذه الآية في سورتها؟</small><span class="quiz-best-chip" data-best="ayahNum">لم تُختبر بعد</span></span>
+          </button>
+          <button class="quiz-mode card reveal" type="button" data-mode="typing" aria-label="اختبار اكتب الكلمة: اكتب الكلمة الناقصة بنفسك">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-pin"></use></svg></span>
+            <span class="quiz-mode-copy"><strong>اكتب الكلمة</strong><small>اكتب الكلمة الناقصة بنفسك</small><span class="quiz-best-chip" data-best="typing">لم تُختبر بعد</span></span>
+          </button>
+          <button class="quiz-mode card reveal" type="button" data-mode="trueFalse" aria-label="اختبار صواب أم خطأ: هل الآية من السورة المذكورة">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-check"></use></svg></span>
+            <span class="quiz-mode-copy"><strong>صواب أم خطأ؟</strong><small>هل الآية من السورة المذكورة؟</small><span class="quiz-best-chip" data-best="trueFalse">لم تُختبر بعد</span></span>
+          </button>
+          <button class="quiz-mode card reveal" type="button" data-mode="order" aria-label="اختبار ترتيب الآيات: اضغط الآيات بالترتيب الصحيح">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-beads"></use></svg></span>
+            <span class="quiz-mode-copy"><strong>رتّب الآيات</strong><small>اضغط الآيات بالترتيب الصحيح</small><span class="quiz-best-chip" data-best="order">لم تُختبر بعد</span></span>
+          </button>
+          <button class="quiz-mode card reveal" type="button" data-mode="surahInfo" aria-label="اختبار معلومات السور: مكية أو مدنية وعدد الآيات">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-info"></use></svg></span>
+            <span class="quiz-mode-copy"><strong>معلومات السور</strong><small>مكية أو مدنية وعدد الآيات</small><span class="quiz-best-chip" data-best="surahInfo">لم تُختبر بعد</span></span>
+          </button>
+          <button class="quiz-mode card reveal" type="button" data-mode="listen" aria-label="اختبار الاستماع: اسمع الآية وحدد سورتها">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-headphones"></use></svg></span>
+            <span class="quiz-mode-copy"><strong>استمع واختر</strong><small>اسمع الآية وحدد سورتها</small><span class="quiz-best-chip" data-best="listen">لم تُختبر بعد</span></span>
+          </button>
+        </div>
+
+        <section class="card quiz-stage" id="quizStage" hidden aria-label="جلسة الاختبار">
+          <header class="quiz-top">
+            <button class="quiz-back" id="quizBack" type="button">
+              <svg aria-hidden="true" focusable="false" class="icon flip-x"><use href="#i-arrow"></use></svg>
+              الأنواع
+            </button>
+            <div class="quiz-meta">
+              <span class="quiz-mode-name" id="quizModeName">—</span>
+              <div class="progress-track" aria-hidden="true"><span id="quizProgress" style="width:0%"></span></div>
+            </div>
+            <div class="quiz-score"><small>النقاط</small><strong id="quizScore">٠</strong></div>
+          </header>
+          <p class="quiz-step" id="quizStep">السؤال ١ من ١٠</p>
+          <div class="quiz-question notranslate" translate="no" id="quizQuestion"></div>
+          <div class="quiz-options" id="quizOptions"></div>
+          <div class="quiz-typing" id="quizTyping" hidden>
+            <label class="quiz-input-wrap">
+              <span class="sr-only">إجابتك</span>
+              <input id="quizInput" type="text" autocomplete="off" spellcheck="false" placeholder="اكتب الكلمة الناقصة هنا…" />
+            </label>
+            <button class="btn btn-gold" id="quizSubmit" type="button">تحقق</button>
+          </div>
+          <div class="quiz-audio" id="quizAudioBox" hidden>
+            <button class="quiz-play" id="quizPlayBtn" type="button" aria-label="تشغيل الآية">
+              <svg aria-hidden="true" focusable="false" class="icon play-i"><use href="#i-play"></use></svg>
+              <svg aria-hidden="true" focusable="false" class="icon pause-i"><use href="#i-pause"></use></svg>
+            </button>
+            <div>
+              <strong>استمع للآية</strong>
+              <small id="quizAudioNote">اضغط لإعادة الاستماع</small>
+            </div>
+          </div>
+          <div class="quiz-feedback" id="quizFeedback" aria-live="polite" hidden></div>
+          <footer class="quiz-foot">
+            <button class="btn btn-ghost" id="quizQuit" type="button">إنهاء الاختبار</button>
+            <button class="btn btn-gold" id="quizNext" type="button" hidden>السؤال التالي</button>
+          </footer>
+        </section>
+
+        <section class="card quiz-result" id="quizResult" hidden aria-live="polite">
+          <div class="quiz-result-top">
+            <div class="quiz-ring" id="quizRing"><strong id="quizResultPct">٠٪</strong><small id="quizResultScoreFrac">٠ من ١٠</small></div>
+            <div class="quiz-result-copy">
+              <span class="overline" id="quizResultMode">—</span>
+              <h2 id="quizResultTitle">—</h2>
+              <p id="quizResultText">—</p>
+              <p class="quiz-best" id="quizResultBest"></p>
+            </div>
+          </div>
+          <div class="quiz-review" id="quizReview"></div>
+          <div class="quiz-result-actions">
+            <button class="btn btn-gold" id="quizRetry" type="button">أعد الاختبار</button>
+            <button class="btn btn-ghost" id="quizTypes" type="button">اختر نوعًا آخر</button>
+          </div>
+        </section>
+      </div>
+    </section>
+
     <!-- ================= الزكاة ================= -->
     <section class="page" id="zakat" data-page="zakat" hidden>
       <div class="container">
@@ -1480,6 +1590,12 @@
           </div>
         </div>
 
+        <a class="more-admin more-quiz card reveal" href="#quiz">
+          <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-quiz"></use></svg></span>
+          <span class="more-admin-copy"><strong>اختبار القرآن الكريم</strong><small>ثمانية أنواع من الأسئلة — اختبر حفظك وتعلّم</small></span>
+          <svg aria-hidden="true" focusable="false" class="icon more-admin-arrow"><use href="#i-arrow"></use></svg>
+        </a>
+
         <div class="more-grid">
           <a class="more-card card reveal" href="#home"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-clock"></use></svg></span><strong>يومي</strong><small>لوحة الصلاة والورد والأذكار</small></a>
           <a class="more-card card reveal" href="#quran"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span><strong>المصحف</strong><small>الرسم العثماني والتفسير والاستماع</small></a>
@@ -1542,6 +1658,7 @@
         <a href="#azkar">الأذكار</a>
         <a href="#ruqyah">الرقية الشرعية</a>
         <a href="#wird">الورد والختمة</a>
+        <a href="#quiz">اختبار القرآن</a>
         <a href="#zakat">حاسبة الزكاة</a>
         <a href="#ramadan">رمضان والصيام</a>
         <a href="#more">المزيد</a>
@@ -1932,6 +2049,6 @@
   <script src="js/data/languages.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=58" defer></script>
+  <script src="js/app.js?v=59" defer></script>
 </body>
 </html>

@@ -307,6 +307,7 @@
     ruqyah: 'الرقية الشرعية بالقرآن والأدعية الثابتة — نور الإسلام',
     tasbih: 'السبحة الإلكترونية — نور الإسلام',
     wird: 'الورد وخطة الختمة — نور الإسلام',
+    quiz: 'اختبار القرآن الكريم — نور الإسلام',
     zakat: 'حاسبة الزكاة والصدقات — نور الإسلام',
     ramadan: 'رمضان والصيام — نور الإسلام',
     more: 'كل الأقسام — نور الإسلام',
@@ -623,7 +624,7 @@
 
   /* ------------------------- التنقل ------------------------- */
 
-  const PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'zakat', 'ramadan', 'more', 'account', 'admin', 'download'];
+  const PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'more', 'account', 'admin', 'download'];
 
   function showPage(page) {
     if (PAGES.indexOf(page) === -1) page = 'home';
@@ -674,6 +675,7 @@
     if (page === 'ruqyah') renderRuqyah();
     if (page === 'tasbih') renderTasbih();
     if (page === 'wird') renderWird();
+    if (page === 'quiz') renderQuizPage();
     if (page === 'zakat') renderZakat();
     if (page === 'ramadan') {
       renderRamadan();
@@ -691,6 +693,7 @@
     if (page !== 'quran' && !(radioSyncOn && page === 'radio')) stopAyahPlayback();
     if (page !== 'quran' && listenMode) exitListenMode();
     if (page !== 'radio' && page !== 'quran' && radioSyncOn) radioSyncStop();
+    if (page !== 'quiz' && quizSession.mode) quizReset();
   }
 
   function router() {
@@ -6317,7 +6320,7 @@
 
   /* ------------------------- لوحة إدارة الزيارات ------------------------- */
 
-  const ADMIN_PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'zakat', 'ramadan', 'more', 'account', 'download'];
+  const ADMIN_PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'more', 'account', 'download'];
   const ADMIN_PAGE_AR = {
     home: 'يومي',
     radio: 'الإذاعات',
@@ -6327,6 +6330,7 @@
     ruqyah: 'الرقية',
     tasbih: 'السبحة',
     wird: 'الورد',
+    quiz: 'الاختبار',
     zakat: 'الزكاة',
     ramadan: 'رمضان',
     more: 'المزيد',
@@ -9199,6 +9203,893 @@
     ruqyahPlayList(list, null);
   }
 
+  /* ------------------------- اختبار القرآن ------------------------- */
+
+  const QUIZ_ROUND = 10;
+  const QUIZ_MODE_NAMES = {
+    complete: 'أكمل الآية',
+    surah: 'من أي سورة؟',
+    ayahNum: 'رقم الآية',
+    typing: 'اكتب الكلمة',
+    trueFalse: 'صواب أم خطأ؟',
+    order: 'رتّب الآيات',
+    surahInfo: 'معلومات السور',
+    listen: 'استمع واختر'
+  };
+  const QUIZ_WORD_RE = /^[\u0600-\u06FF\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]+$/;
+  const QUIZ_BADGE_RE = /[\u06DE\u06E9]/;
+
+  const quizSession = {
+    mode: '',
+    questions: [],
+    total: QUIZ_ROUND,
+    i: 0,
+    score: 0,
+    answered: false,
+    chosen: [],
+    reviews: {},
+    used: null,
+    audio: null,
+    audioTried: 0
+  };
+
+  const quizMeta = (s) => SURAH_META[clamp(Number(s) || 1, 1, SURAH_META.length) - 1] || SURAH_META[0];
+  const quizRand = (n) => Math.floor(Math.random() * n);
+  const quizPick = (list) => list[quizRand(list.length)];
+
+  function quizShuffle(list) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = quizRand(i + 1);
+      const t = a[i];
+      a[i] = a[j];
+      a[j] = t;
+    }
+    return a;
+  }
+
+  const quizBest = () => {
+    const b = Store.get('quizBest', null);
+    return b && typeof b === 'object' ? b : {};
+  };
+  const quizHasBest = (mode) => Object.prototype.hasOwnProperty.call(quizBest(), mode) && isFinite(Number(quizBest()[mode]));
+
+  function renderQuizBestChips() {
+    const best = quizBest();
+    $$('#quizModes [data-best]').forEach((el) => {
+      const mode = el.dataset.best;
+      if (Object.prototype.hasOwnProperty.call(best, mode) && isFinite(Number(best[mode]))) {
+        el.textContent = 'أفضل نتيجة ' + arNum(Math.round(Number(best[mode]))) + '٪';
+        el.classList.add('has-best');
+      } else {
+        el.textContent = 'لم تُختبر بعد';
+        el.classList.remove('has-best');
+      }
+    });
+    const head = $('#quizHeadBest');
+    if (head) {
+      const vals = Object.keys(best)
+        .filter((k) => QUIZ_MODE_NAMES[k] && isFinite(Number(best[k])))
+        .map((k) => Number(best[k]));
+      head.textContent = vals.length ? arNum(Math.round(Math.max.apply(null, vals))) + '٪' : '—';
+    }
+  }
+
+  function quizSaveBest(mode, pct) {
+    if (!mode) return;
+    const best = quizBest();
+    const prev = Number(best[mode]);
+    if (!Object.prototype.hasOwnProperty.call(best, mode) || !isFinite(prev) || pct > prev) {
+      best[mode] = Math.round(pct);
+      Store.set('quizBest', best);
+    }
+    renderQuizBestChips();
+  }
+
+  function quizWords(text) {
+    return String(text || '').split(/\s+/).filter(Boolean);
+  }
+
+  function quizCleanWord(w) {
+    return !!w && !QUIZ_BADGE_RE.test(w) && QUIZ_WORD_RE.test(w) && searchNorm(w).length >= 3 && w.length <= 16;
+  }
+
+  function quizRandomAyah(maxLen, minWords) {
+    if (!window.QURAN_TEXT) return null;
+    const used = quizSession.used || new Set();
+    for (let tries = 0; tries < 120; tries++) {
+      const s = quizRand(114) + 1;
+      const ayahs = window.QURAN_TEXT[s - 1];
+      if (!ayahs || !ayahs.length) continue;
+      const a = quizRand(ayahs.length) + 1;
+      const key = s + ':' + a;
+      if (used.has(key)) continue;
+      const text = ayahs[a - 1];
+      if (!text || text.length > (maxLen || 200)) continue;
+      if (minWords && quizWords(text).length < minWords) continue;
+      used.add(key);
+      return { s: s, a: a, text: text };
+    }
+    return null;
+  }
+
+  function quizSurahOptions(correctS) {
+    const set = new Set([correctS]);
+    let guard = 0;
+    while (set.size < 4 && guard++ < 300) set.add(quizRand(114) + 1);
+    return quizShuffle(Array.from(set)).map((s) => ({ label: 'سورة ' + quizMeta(s).name, correct: s === correctS }));
+  }
+
+  function quizNumberOptions(correct, max, count) {
+    const set = new Set([correct]);
+    const hi = Math.max(2, Math.floor(max || 1));
+    let guard = 0;
+    while (set.size < count && guard++ < 300) {
+      const span = 1 + quizRand(Math.min(6, Math.max(1, hi - 1)));
+      let v = correct + (quizRand(2) ? span : -span);
+      if (v < 1 || v > hi) v = 1 + quizRand(hi);
+      set.add(v);
+    }
+    return quizShuffle(Array.from(set)).map((v) => ({ label: arNum(v), correct: v === correct }));
+  }
+
+  function quizRefText(ref) {
+    if (!ref) return '';
+    const meta = quizMeta(ref.s);
+    return 'سورة ' + meta.name + ' — الآية ' + arNum(ref.a);
+  }
+
+  function quizAyahCard(innerHtml, sub) {
+    return '<div class="quiz-ayah-card"><p class="quiz-ayah">' + innerHtml + '</p>' +
+      (sub ? '<span class="quiz-ayah-ref">' + esc(sub) + '</span>' : '') + '</div>';
+  }
+
+  function quizBlankAyah(text) {
+    const words = quizWords(text);
+    const idxs = [];
+    for (let i = 1; i < words.length - 1; i++) if (quizCleanWord(words[i])) idxs.push(i);
+    if (!idxs.length) {
+      for (let i = 0; i < words.length; i++) if (quizCleanWord(words[i])) idxs.push(i);
+    }
+    if (!idxs.length) return null;
+    const idx = quizPick(idxs);
+    const word = words[idx];
+    const before = words.slice(0, idx).join(' ');
+    const after = words.slice(idx + 1).join(' ');
+    const html = (before ? esc(before) + ' ' : '') +
+      '<span class="quiz-blank" aria-label="كلمة ناقصة">؟؟؟</span>' +
+      (after ? ' ' + esc(after) : '');
+    return { word: word, idx: idx, html: html };
+  }
+
+  function quizDistractorWords(correctWord, count) {
+    const out = [];
+    const seen = new Set([searchNorm(correctWord)]);
+    if (!window.QURAN_TEXT) return out;
+    let guard = 0;
+    while (out.length < count && guard++ < 900) {
+      const s = quizRand(114) + 1;
+      const ayahs = window.QURAN_TEXT[s - 1];
+      if (!ayahs || !ayahs.length) continue;
+      const words = quizWords(ayahs[quizRand(ayahs.length)]);
+      if (!words.length) continue;
+      const w = words[quizRand(words.length)];
+      if (!quizCleanWord(w)) continue;
+      const k = searchNorm(w);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(w);
+    }
+    return out;
+  }
+
+  function quizBuildComplete() {
+    const ay = quizRandomAyah(150, 5);
+    if (!ay) return null;
+    const blank = quizBlankAyah(ay.text);
+    if (!blank) return null;
+    const distractors = quizDistractorWords(blank.word, 3);
+    if (distractors.length < 3) return null;
+    const options = quizShuffle(
+      [{ label: blank.word, correct: true }].concat(distractors.map((w) => ({ label: w, correct: false })))
+    );
+    return {
+      mode: 'complete',
+      kind: 'mcq',
+      title: 'أكمل الآية',
+      promptHtml: '<p class="quiz-ask">اختر الكلمة التي تكمل الآية:</p>' +
+        quizAyahCard(blank.html, quizRefText(ay)),
+      options: options,
+      correctLabel: blank.word,
+      explainHtml: 'الكلمة الناقصة: «' + esc(blank.word) + '» — ' + esc(quizRefText(ay) + '.'),
+      ref: ay
+    };
+  }
+
+  function quizBuildSurah() {
+    const ay = quizRandomAyah(170, 2);
+    if (!ay) return null;
+    return {
+      mode: 'surah',
+      kind: 'mcq',
+      title: 'من أي سورة؟',
+      promptHtml: '<p class="quiz-ask">من أي سورة هذه الآية؟</p>' + quizAyahCard(esc(ay.text), ''),
+      options: quizSurahOptions(ay.s),
+      correctLabel: 'سورة ' + quizMeta(ay.s).name,
+      explainHtml: 'الآية من سورة ' + esc(quizMeta(ay.s).name) + ' — الآية ' + arNum(ay.a) + '.',
+      ref: ay
+    };
+  }
+
+  function quizBuildAyahNum() {
+    if (!window.QURAN_TEXT) return null;
+    const used = quizSession.used;
+    for (let tries = 0; tries < 160; tries++) {
+      const s = quizRand(114) + 1;
+      const meta = quizMeta(s);
+      if (Number(meta.count) < 4) continue;
+      const a = quizRand(Number(meta.count)) + 1;
+      const key = s + ':' + a;
+      if (used.has(key)) continue;
+      const text = window.QURAN_TEXT[s - 1][a - 1];
+      if (!text || text.length > 160) continue;
+      used.add(key);
+      return {
+        mode: 'ayahNum',
+        kind: 'mcq',
+        title: 'رقم الآية',
+        promptHtml: '<p class="quiz-ask">في سورة «' + esc(meta.name) + '»، ما رقم هذه الآية؟</p>' +
+          quizAyahCard(esc(text), ''),
+        options: quizNumberOptions(a, Number(meta.count), 4),
+        correctLabel: 'الآية ' + arNum(a),
+        explainHtml: 'هذه الآية رقم ' + arNum(a) + ' من سورة ' + esc(meta.name) + '.',
+        ref: { s: s, a: a }
+      };
+    }
+    return null;
+  }
+
+  function quizBuildTyping() {
+    const ay = quizRandomAyah(140, 5);
+    if (!ay) return null;
+    const blank = quizBlankAyah(ay.text);
+    if (!blank) return null;
+    const letters = searchNorm(blank.word).length;
+    return {
+      mode: 'typing',
+      kind: 'typing',
+      title: 'اكتب الكلمة',
+      promptHtml: '<p class="quiz-ask">اكتب الكلمة الناقصة:</p>' +
+        quizAyahCard(blank.html, quizRefText(ay)) +
+        '<p class="quiz-hint">تلميح: الكلمة من ' + arNum(letters) + ' حروف (بدون التشكيل).</p>',
+      options: null,
+      correctLabel: blank.word,
+      inputCorrect: searchNorm(blank.word),
+      explainHtml: 'الكلمة الناقصة: «' + esc(blank.word) + '» — ' + esc(quizRefText(ay) + '.'),
+      ref: ay
+    };
+  }
+
+  function quizBuildTrueFalse() {
+    const ay = quizRandomAyah(150, 2);
+    if (!ay) return null;
+    const truth = Math.random() < 0.5;
+    let claim = ay.s;
+    if (!truth) {
+      let guard = 0;
+      while ((claim === ay.s || !quizMeta(claim)) && guard++ < 200) claim = quizRand(114) + 1;
+      if (claim === ay.s) return null;
+    }
+    return {
+      mode: 'trueFalse',
+      kind: 'mcq',
+      title: 'صواب أم خطأ؟',
+      promptHtml: '<p class="quiz-ask">هل هذه الآية من سورة «' + esc(quizMeta(claim).name) + '»؟</p>' +
+        quizAyahCard(esc(ay.text), ''),
+      options: [
+        { label: 'صواب', correct: truth },
+        { label: 'خطأ', correct: !truth }
+      ],
+      correctLabel: truth ? 'صواب' : 'خطأ',
+      explainHtml: (truth ? 'صواب — ' : 'خطأ — ') + 'الآية من ' + esc(quizRefText(ay)) + '.',
+      ref: ay
+    };
+  }
+
+  function quizBuildOrder() {
+    if (!window.QURAN_TEXT) return null;
+    const used = quizSession.used;
+    for (let tries = 0; tries < 160; tries++) {
+      const s = quizRand(114) + 1;
+      const list = window.QURAN_TEXT[s - 1];
+      if (!list || list.length < 5) continue;
+      const start = quizRand(list.length - 2);
+      const key = 'o:' + s + ':' + start;
+      if (used.has(key)) continue;
+      const three = [list[start], list[start + 1], list[start + 2]];
+      if (three.some((t) => !t || t.length > 95 || quizWords(t).length < 2)) continue;
+      used.add(key);
+      const items = three.map((text, rank) => ({ text: text, rank: rank }));
+      return {
+        mode: 'order',
+        kind: 'order',
+        title: 'رتّب الآيات',
+        promptHtml: '<p class="quiz-ask">اضغط الآيات الثلاث بترتيبها في سورة «' + esc(quizMeta(s).name) + '»:</p>' +
+          '<p class="quiz-hint" id="quizOrderHint">اختر الآية الأولى ثم الثانية ثم الثالثة.</p>',
+        orderItems: quizShuffle(items),
+        correctLabel: 'الترتيب الصحيح',
+        explainHtml: 'الترتيب الصحيح من الآية ' + arNum(start + 1) + ' إلى ' + arNum(start + 3) + ' في سورة ' + esc(quizMeta(s).name) + '.',
+        ref: { s: s, a: start + 1 }
+      };
+    }
+    return null;
+  }
+
+  function quizBuildSurahInfo() {
+    const s = quizRand(114) + 1;
+    const meta = quizMeta(s);
+    if (!meta) return null;
+    const key = 'i:' + s + ':' + (Math.random() < 0.5 ? 't' : 'c');
+    const used = quizSession.used;
+    if (used.has(key)) return null;
+    used.add(key);
+    if (key.slice(-1) === 't') {
+      const type = meta.type === 'مدنية' ? 'مدنية' : 'مكية';
+      return {
+        mode: 'surahInfo',
+        kind: 'mcq',
+        title: 'معلومات السور',
+        promptHtml: '<p class="quiz-ask">سورة «' + esc(meta.name) + '» هي سورة:</p>',
+        options: quizShuffle([
+          { label: 'مكية', correct: type === 'مكية' },
+          { label: 'مدنية', correct: type === 'مدنية' }
+        ]),
+        correctLabel: type,
+        explainHtml: 'سورة ' + esc(meta.name) + ' ' + type + '، وفيها ' + arNum(Number(meta.count)) + ' آية.',
+        ref: { s: s, a: 1 }
+      };
+    }
+    return {
+      mode: 'surahInfo',
+      kind: 'mcq',
+      title: 'معلومات السور',
+      promptHtml: '<p class="quiz-ask">كم عدد آيات سورة «' + esc(meta.name) + '»؟</p>',
+      options: quizNumberOptions(Number(meta.count), Math.max(20, Number(meta.count) + 10), 4),
+      correctLabel: arNum(Number(meta.count)) + ' آية',
+      explainHtml: 'سورة ' + esc(meta.name) + ' ' + (meta.type === 'مدنية' ? 'مدنية' : 'مكية') +
+        '، وفيها ' + arNum(Number(meta.count)) + ' آية.',
+      ref: { s: s, a: 1 }
+    };
+  }
+
+  const QUIZ_BUILDERS = {
+    complete: quizBuildComplete,
+    surah: quizBuildSurah,
+    ayahNum: quizBuildAyahNum,
+    typing: quizBuildTyping,
+    trueFalse: quizBuildTrueFalse,
+    order: quizBuildOrder,
+    surahInfo: quizBuildSurahInfo,
+    listen: quizBuildListen
+  };
+
+  function quizBuildListen() {
+    if (!window.QURAN_TEXT) return null;
+    const used = quizSession.used;
+    for (let tries = 0; tries < 160; tries++) {
+      const s = quizRand(114) + 1;
+      const key = 'l:' + s;
+      if (used.has(key)) continue;
+      const ayahs = window.QURAN_TEXT[s - 1];
+      if (!ayahs || !ayahs.length) continue;
+      used.add(key);
+      return {
+        mode: 'listen',
+        kind: 'listen',
+        title: 'استمع واختر',
+        promptHtml: '<p class="quiz-ask">استمع للآية ثم اختر سورتها:</p>' +
+          '<p class="quiz-hint">الاستماع بصوت الشيخ مشاري العفاسي — يحتاج اتصالًا بالإنترنت.</p>',
+        options: quizSurahOptions(s),
+        correctLabel: 'سورة ' + quizMeta(s).name,
+        explainHtml: 'الآية من سورة ' + esc(quizMeta(s).name) + ' — أول آية.',
+        audio: { s: s, a: 1 },
+        ref: { s: s, a: 1 }
+      };
+    }
+    return null;
+  }
+
+  function quizEnsureAudio() {
+    if (!quizSession.audio) {
+      const audio = new Audio();
+      audio.preload = 'none';
+      audio.addEventListener('play', quizSyncAudioIcon);
+      audio.addEventListener('pause', quizSyncAudioIcon);
+      audio.addEventListener('ended', quizSyncAudioIcon);
+      quizSession.audio = audio;
+    }
+    return quizSession.audio;
+  }
+
+  function quizSyncAudioIcon() {
+    const btn = $('#quizPlayBtn');
+    if (!btn) return;
+    const playing = quizSession.audio && !quizSession.audio.paused;
+    btn.classList.toggle('is-playing', !!playing);
+    btn.setAttribute('aria-label', playing ? 'إيقاف الآية' : 'تشغيل الآية');
+  }
+
+  function quizStopAudio() {
+    const audio = quizSession.audio;
+    if (!audio) return;
+    try {
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+    } catch (e) {
+      /* تجاهل */
+    }
+    quizSyncAudioIcon();
+  }
+
+  function quizSilenceOthers() {
+    if (surahAudio && !surahAudio.paused) surahAudio.pause();
+    stopAyahPlayback();
+    if (ruqyahPlaying) ruqyahStop(false);
+    if (radio && !radio.paused) radio.pause();
+  }
+
+  function quizPlayAyahAudio(q) {
+    if (!q || !q.audio) return;
+    if (!navigator.onLine) {
+      toast('الاستماع للآية يحتاج اتصال إنترنت');
+      return;
+    }
+    quizSilenceOthers();
+    const audio = quizEnsureAudio();
+    const number = globalAyahNumber(q.audio.s, q.audio.a);
+    const urls = [
+      ayahAudioUrl(DEFAULT_AYAH_EDITION, number, 128),
+      ayahAudioUrl(DEFAULT_AYAH_EDITION, number, 64)
+    ];
+    const note = $('#quizAudioNote');
+    if (note) note.textContent = 'جارٍ تحميل الصوت…';
+    const tryNext = () => {
+      const url = urls.shift();
+      if (!url) {
+        if (note) note.textContent = 'تعذر تحميل الصوت — تحقق من الاتصال';
+        toast('تعذر تحميل صوت الآية');
+        return;
+      }
+      audio.onerror = tryNext;
+      audio.src = url;
+      const p = audio.play();
+      if (p && p.catch) {
+        p.catch(() => {
+          if (note) note.textContent = 'اضغط زر التشغيل للاستماع';
+        });
+      }
+    };
+    tryNext();
+  }
+
+  function quizProgressUpdate() {
+    const total = quizSession.total || QUIZ_ROUND;
+    const done = Object.keys(quizSession.reviews).length;
+    const bar = $('#quizProgress');
+    if (bar) bar.style.width = Math.round((done / total) * 100) + '%';
+  }
+
+  function quizJumpLink(ref) {
+    if (!ref) return '';
+    return '<button class="quiz-jump" type="button" data-quiz-jump="' + ref.s + ':' + ref.a + '">' +
+      '<svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg> افتح في المصحف</button>';
+  }
+
+  function quizShowFeedback(q, ok, chosenLabel) {
+    const fb = $('#quizFeedback');
+    if (!fb) return;
+    fb.hidden = false;
+    fb.className = 'quiz-feedback ' + (ok ? 'is-ok' : 'is-bad');
+    fb.innerHTML =
+      '<div class="qf-head"><span class="qf-mark" aria-hidden="true">' + (ok ? '✓' : '✗') + '</span>' +
+      '<strong>' + (ok ? 'إجابة صحيحة' : 'الإجابة الصحيحة: ' + esc(q.correctLabel)) + '</strong></div>' +
+      '<p>' + q.explainHtml + '</p>' +
+      (!ok && chosenLabel ? '<p class="qf-chosen">إجابتك: ' + esc(chosenLabel) + '</p>' : '') +
+      quizJumpLink(q.ref);
+    const next = $('#quizNext');
+    if (next) {
+      next.hidden = false;
+      next.textContent = quizSession.i >= quizSession.total - 1 ? 'عرض النتيجة' : 'السؤال التالي';
+      setTimeout(() => {
+        if (!next.hidden && document.activeElement !== next) next.focus({ preventScroll: true });
+      }, 30);
+    }
+    quizProgressUpdate();
+  }
+
+  function quizMarkOptions(q, chosenIdx) {
+    $$('#quizOptions .quiz-option').forEach((btn, idx) => {
+      btn.disabled = true;
+      if (q.options[idx] && q.options[idx].correct) btn.classList.add('is-correct');
+      if (idx === chosenIdx && q.options[idx] && !q.options[idx].correct) btn.classList.add('is-wrong');
+    });
+  }
+
+  function quizRecord(q, ok, chosenLabel) {
+    quizSession.answered = true;
+    if (ok) quizSession.score++;
+    quizSession.reviews[quizSession.i] = { ok: ok, chosen: chosenLabel, q: q };
+    const scoreEl = $('#quizScore');
+    if (scoreEl) scoreEl.textContent = arNum(quizSession.score);
+  }
+
+  function quizAfterMcq(q, chosenIdx) {
+    const opt = q.options[chosenIdx];
+    const ok = !!(opt && opt.correct);
+    quizMarkOptions(q, chosenIdx);
+    quizRecord(q, ok, opt ? opt.label : '');
+    quizShowFeedback(q, ok, opt ? opt.label : '');
+  }
+
+  function quizOrderTap(btn) {
+    const q = quizSession.questions[quizSession.i];
+    if (!q || q.kind !== 'order' || quizSession.answered || btn.disabled) return;
+    const idx = Number(btn.dataset.i);
+    quizSession.chosen.push(idx);
+    btn.disabled = true;
+    btn.classList.add('is-picked');
+    const badge = btn.querySelector('.qo-badge');
+    if (badge) {
+      badge.textContent = arNum(quizSession.chosen.length);
+      badge.hidden = false;
+    }
+    const hint = $('#quizOrderHint');
+    if (quizSession.chosen.length < 3) {
+      if (hint) hint.textContent = quizSession.chosen.length === 1
+        ? 'اختر الآية الثانية الآن.'
+        : 'اختر الآية الثالثة والأخيرة.';
+      return;
+    }
+    let ok = true;
+    quizSession.chosen.forEach((itemIdx, pos) => {
+      if (q.orderItems[itemIdx].rank !== pos) ok = false;
+    });
+    $$('#quizOptions .quiz-option').forEach((b) => {
+      b.disabled = true;
+      const rank = q.orderItems[Number(b.dataset.i)].rank;
+      const badge2 = b.querySelector('.qo-badge');
+      if (badge2) {
+        badge2.textContent = arNum(rank + 1);
+        badge2.hidden = false;
+      }
+      if (rank === 0) b.classList.add('is-correct');
+      const chosenPos = quizSession.chosen.indexOf(Number(b.dataset.i));
+      if (chosenPos > -1 && chosenPos !== rank) b.classList.add('is-wrong');
+    });
+    quizRecord(q, ok, quizSession.chosen.map((x) => arNum(q.orderItems[x].rank + 1)).join(' ← '));
+    quizShowFeedback(q, ok, '');
+  }
+
+  function quizSubmitTyping() {
+    const q = quizSession.questions[quizSession.i];
+    if (!q || q.kind !== 'typing' || quizSession.answered) return;
+    const input = $('#quizInput');
+    if (!input) return;
+    const val = input.value.trim();
+    if (!val) {
+      input.focus();
+      toast('اكتب إجابتك أولًا');
+      return;
+    }
+    const ok = searchNorm(val) === q.inputCorrect;
+    input.disabled = true;
+    const submit = $('#quizSubmit');
+    if (submit) submit.disabled = true;
+    quizRecord(q, ok, val);
+    quizShowFeedback(q, ok, val);
+  }
+
+  function quizRenderQuestion() {
+    const q = quizSession.questions[quizSession.i];
+    if (!q) {
+      quizFinish(false);
+      return;
+    }
+    quizSession.answered = false;
+    quizSession.chosen = [];
+    quizStopAudio();
+    const stage = $('#quizStage');
+    if (stage) stage.hidden = false;
+    const modes = $('#quizModes');
+    if (modes) modes.hidden = true;
+    const result = $('#quizResult');
+    if (result) result.hidden = true;
+    $('#quizModeName').textContent = QUIZ_MODE_NAMES[quizSession.mode] || '';
+    $('#quizStep').textContent = 'السؤال ' + arNum(quizSession.i + 1) + ' من ' + arNum(quizSession.total);
+    $('#quizScore').textContent = arNum(quizSession.score);
+    $('#quizQuestion').innerHTML = q.promptHtml;
+    const opts = $('#quizOptions');
+    const typing = $('#quizTyping');
+    const audioBox = $('#quizAudioBox');
+    const fb = $('#quizFeedback');
+    const next = $('#quizNext');
+    fb.hidden = true;
+    fb.innerHTML = '';
+    fb.className = 'quiz-feedback';
+    next.hidden = true;
+    opts.innerHTML = '';
+    opts.hidden = false;
+    typing.hidden = true;
+    audioBox.hidden = true;
+    if (q.kind === 'typing') {
+      opts.hidden = true;
+      typing.hidden = false;
+      const input = $('#quizInput');
+      input.value = '';
+      input.disabled = false;
+      const submit = $('#quizSubmit');
+      if (submit) submit.disabled = false;
+      setTimeout(() => {
+        if (state.page === 'quiz' && !quizSession.answered) input.focus({ preventScroll: true });
+      }, 120);
+    } else if (q.kind === 'order') {
+      opts.innerHTML = q.orderItems.map((item, idx) =>
+        '<button class="quiz-option quiz-order-option" type="button" data-i="' + idx + '">' +
+        '<span class="qo-badge" aria-hidden="true" hidden></span>' +
+        '<span class="qo-text quiz-order-text">' + esc(item.text) + '</span>' +
+        '</button>'
+      ).join('');
+    } else {
+      opts.innerHTML = q.options.map((opt, idx) =>
+        '<button class="quiz-option" type="button" data-i="' + idx + '">' +
+        '<span class="qo-key" aria-hidden="true">' + ['أ', 'ب', 'ج', 'د'][idx] + '</span>' +
+        '<span class="qo-text">' + esc(opt.label) + '</span>' +
+        '</button>'
+      ).join('');
+    }
+    if (q.kind === 'listen') {
+      audioBox.hidden = false;
+      const note = $('#quizAudioNote');
+      if (note) note.textContent = 'جارٍ تحميل الصوت…';
+      quizPlayAyahAudio(q);
+      const audio = quizSession.audio;
+      if (audio && !audio.dataset.quizNoteBound) {
+        audio.dataset.quizNoteBound = '1';
+        audio.addEventListener('playing', () => {
+          const n2 = $('#quizAudioNote');
+          if (n2) n2.textContent = 'اضغط لإعادة الاستماع';
+        });
+      }
+    }
+    quizProgressUpdate();
+    const stageBox = $('#quizStage');
+    if (stageBox && stageBox.getBoundingClientRect().top < 0) {
+      stageBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function quizStart(mode) {
+    if (!QUIZ_MODE_NAMES[mode]) return;
+    quizSession.mode = mode;
+    quizSession.questions = [];
+    quizSession.total = QUIZ_ROUND;
+    quizSession.i = 0;
+    quizSession.score = 0;
+    quizSession.reviews = {};
+    quizSession.used = new Set();
+    quizSession.answered = false;
+    quizSession.chosen = [];
+    quizStopAudio();
+    const stage = $('#quizStage');
+    const modes = $('#quizModes');
+    const result = $('#quizResult');
+    if (modes) modes.hidden = true;
+    if (result) result.hidden = true;
+    if (stage) stage.hidden = false;
+    $('#quizModeName').textContent = QUIZ_MODE_NAMES[mode];
+    $('#quizStep').textContent = 'السؤال ١ من ' + arNum(QUIZ_ROUND);
+    $('#quizScore').textContent = '٠';
+    $('#quizProgress').style.width = '0%';
+    $('#quizQuestion').innerHTML = '<p class="quiz-loading">جارٍ تجهيز الأسئلة من نص المصحف…</p>';
+    $('#quizOptions').innerHTML = '';
+    $('#quizTyping').hidden = true;
+    $('#quizAudioBox').hidden = true;
+    $('#quizFeedback').hidden = true;
+    $('#quizNext').hidden = true;
+    if (stage) stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const build = () => {
+      if (state.page !== 'quiz' || quizSession.mode !== mode) return;
+      const builder = QUIZ_BUILDERS[mode];
+      let guard = 0;
+      while (quizSession.questions.length < QUIZ_ROUND && guard++ < 600) {
+        const q = builder();
+        if (q) quizSession.questions.push(q);
+      }
+      if (!quizSession.questions.length) {
+        toast('تعذر تجهيز الأسئلة — تأكد من وجود ملف نص المصحف ثم أعد المحاولة');
+        quizReset();
+        return;
+      }
+      quizSession.total = quizSession.questions.length;
+      quizRenderQuestion();
+    };
+    if (window.QURAN_TEXT) build();
+    else ensureQuran().then(build).catch(() => {
+      toast('تعذر تحميل نص المصحف — تحقق من الاتصال أو الملفات');
+      quizReset();
+    });
+  }
+
+  function quizReset() {
+    quizStopAudio();
+    quizSession.mode = '';
+    quizSession.questions = [];
+    quizSession.i = 0;
+    quizSession.score = 0;
+    quizSession.reviews = {};
+    quizSession.answered = false;
+    quizSession.chosen = [];
+    const stage = $('#quizStage');
+    const modes = $('#quizModes');
+    const result = $('#quizResult');
+    if (stage) stage.hidden = true;
+    if (result) result.hidden = true;
+    if (modes) modes.hidden = false;
+    renderQuizBestChips();
+  }
+
+  function quizQuit() {
+    if (!quizSession.mode) return;
+    const done = Object.keys(quizSession.reviews).length;
+    if (!done) {
+      quizReset();
+      return;
+    }
+    quizFinish(true);
+  }
+
+  function quizFinish(aborted) {
+    quizStopAudio();
+    const done = Object.keys(quizSession.reviews).length;
+    const total = aborted ? Math.max(1, quizSession.total) : quizSession.total;
+    const pct = Math.round((quizSession.score / Math.max(1, aborted ? done : total)) * 100);
+    if (!aborted) quizSaveBest(quizSession.mode, pct);
+    const stage = $('#quizStage');
+    const result = $('#quizResult');
+    if (stage) stage.hidden = true;
+    if (result) result.hidden = false;
+    $('#quizResultMode').textContent = QUIZ_MODE_NAMES[quizSession.mode] || '';
+    const title = aborted
+      ? 'أنهيت الاختبار مبكرًا'
+      : pct === 100
+        ? 'ما شاء الله! علامة كاملة'
+        : pct >= 80
+          ? 'ممتاز — حفظ متين'
+          : pct >= 60
+            ? 'جيد جدًا'
+            : pct >= 40
+              ? 'بداية طيبة'
+              : 'لا بأس — التكرار يعلم';
+    $('#quizResultTitle').textContent = title;
+    $('#quizResultText').textContent = 'أجبت إجابة صحيحة على ' + arNum(quizSession.score) + ' من ' +
+      arNum(aborted ? done : quizSession.total) + ' سؤالًا في «' + (QUIZ_MODE_NAMES[quizSession.mode] || '') + '».';
+    $('#quizResultPct').textContent = arNum(pct) + '٪';
+    $('#quizResultScoreFrac').textContent = arNum(quizSession.score) + ' من ' + arNum(aborted ? done : quizSession.total);
+    const ring = $('#quizRing');
+    if (ring) ring.style.setProperty('--pct', pct + '%');
+    const bestEl = $('#quizResultBest');
+    if (aborted) {
+      bestEl.textContent = 'أكمل الاختبار كاملًا لتُحفظ نتيجتك ضمن أفضل النتائج.';
+    } else if (quizHasBest(quizSession.mode)) {
+      bestEl.textContent = 'أفضل نتيجة لك في هذا النوع: ' + arNum(Math.round(Number(quizBest()[quizSession.mode]))) + '٪';
+    } else {
+      bestEl.textContent = '';
+    }
+    const review = $('#quizReview');
+    if (review) {
+      review.innerHTML = quizSession.questions.map((q, idx) => {
+        const r = quizSession.reviews[idx];
+        if (!r) {
+          return '<li class="quiz-review-item is-skip"><span class="qr-mark" aria-hidden="true">—</span>' +
+            '<div class="qr-body"><small>' + esc(q.title) + '</small><p>لم تُجب عن هذا السؤال.</p></div></li>';
+        }
+        return '<li class="quiz-review-item ' + (r.ok ? 'is-ok' : 'is-bad') + '">' +
+          '<span class="qr-mark" aria-hidden="true">' + (r.ok ? '✓' : '✗') + '</span>' +
+          '<div class="qr-body"><small>' + esc(q.title) + '</small>' +
+          '<p>الإجابة الصحيحة: <strong>' + esc(q.correctLabel) + '</strong></p>' +
+          (!r.ok && r.chosen ? '<p class="qr-chosen">إجابتك: ' + esc(r.chosen) + '</p>' : '') +
+          (q.ref ? '<button class="quiz-jump" type="button" data-quiz-jump="' + q.ref.s + ':' + q.ref.a + '">افتح في المصحف</button>' : '') +
+          '</div></li>';
+      }).join('');
+    }
+    if (result) result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    renderQuizBestChips();
+  }
+
+  function renderQuizPage() {
+    renderQuizBestChips();
+  }
+
+  function initQuiz() {
+    const modes = $('#quizModes');
+    if (modes) {
+      modes.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-mode]');
+        if (btn) quizStart(btn.dataset.mode);
+      });
+    }
+    const opts = $('#quizOptions');
+    if (opts) {
+      opts.addEventListener('click', (e) => {
+        const btn = e.target.closest('.quiz-option');
+        if (!btn || quizSession.answered) return;
+        const q = quizSession.questions[quizSession.i];
+        if (!q) return;
+        if (q.kind === 'order') {
+          quizOrderTap(btn);
+          return;
+        }
+        quizAfterMcq(q, Number(btn.dataset.i));
+      });
+    }
+    const next = $('#quizNext');
+    if (next) {
+      next.addEventListener('click', () => {
+        if (quizSession.i >= quizSession.total - 1) {
+          quizFinish(false);
+          return;
+        }
+        quizSession.i++;
+        quizRenderQuestion();
+      });
+    }
+    const back = $('#quizBack');
+    if (back) back.addEventListener('click', () => quizReset());
+    const quit = $('#quizQuit');
+    if (quit) quit.addEventListener('click', quizQuit);
+    const submit = $('#quizSubmit');
+    if (submit) submit.addEventListener('click', quizSubmitTyping);
+    const input = $('#quizInput');
+    if (input) {
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          quizSubmitTyping();
+        }
+      });
+    }
+    const play = $('#quizPlayBtn');
+    if (play) {
+      play.addEventListener('click', () => {
+        const q = quizSession.questions[quizSession.i];
+        if (!q || !q.audio) return;
+        if (quizSession.audio && !quizSession.audio.paused) {
+          quizSession.audio.pause();
+          return;
+        }
+        quizPlayAyahAudio(q);
+      });
+    }
+    const fb = $('#quizFeedback');
+    if (fb) {
+      fb.addEventListener('click', (e) => {
+        const jump = e.target.closest('[data-quiz-jump]');
+        if (!jump) return;
+        const parts = String(jump.dataset.quizJump).split(':').map(Number);
+        quizReset();
+        jumpToAyah(parts[0], parts[1]);
+      });
+    }
+    const retry = $('#quizRetry');
+    if (retry) {
+      retry.addEventListener('click', () => quizStart(quizSession.mode || 'complete'));
+    }
+    const types = $('#quizTypes');
+    if (types) types.addEventListener('click', () => quizReset());
+    renderQuizBestChips();
+  }
+
   function initRuqyah() {
     const tabs = $('#ruqyahTabs');
     if (tabs) {
@@ -9263,6 +10154,7 @@
     initSound();
     initAzkar();
     initRuqyah();
+    initQuiz();
     initReciterPickers();
     loadTasbihState();
     renderTasbih();
