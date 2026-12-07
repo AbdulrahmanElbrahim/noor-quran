@@ -1,7 +1,7 @@
 /* عامل الخدمة — يخزّن ملفات الموقع للعمل دون إنترنت.
    البث المباشر ومواقيت الصلاة تحتاج إنترنت دائمًا. */
 
-const CACHE = 'noor-quran-v51';
+const CACHE = 'noor-quran-v52';
 const CORE = [
   './',
   './index.html',
@@ -81,6 +81,24 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => caches.match('./index.html').then((res) => res || caches.match('./')))
+    );
+    return;
+  }
+
+  // ملفات الواجهة (app.js وstyle.css): من الشبكة أولًا كي لا تختلط نسخة HTML
+  // جديدة بنسخة JS قديمة من الكاش؛ والكاش بديل عند انقطاع الإنترنت فقط.
+  const isShellAsset = /\.(?:js|css)$/.test(url.pathname) && url.pathname.indexOf('/js/data/') === -1;
+  if (isShellAsset) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((res) => res || caches.match(url.pathname)))
     );
     return;
   }
