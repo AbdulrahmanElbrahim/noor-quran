@@ -9292,6 +9292,123 @@
     renderQuizBestChips();
   }
 
+  const QUIZ_PAGE_MAX = 604;
+
+  function quizNormalizeRange(from, to) {
+    let a = clamp(Math.round(Number(from) || 1), 1, QUIZ_PAGE_MAX);
+    let b = clamp(Math.round(Number(to) || QUIZ_PAGE_MAX), 1, QUIZ_PAGE_MAX);
+    if (a > b) {
+      const t = a;
+      a = b;
+      b = t;
+    }
+    return { from: a, to: b };
+  }
+
+  let quizRange = (function () {
+    const saved = Store.get('quizRange', null);
+    return quizNormalizeRange(saved && saved.from, saved && saved.to);
+  })();
+
+  let quizJuzSpansCache = null;
+  function quizJuzSpans() {
+    if (quizJuzSpansCache) return quizJuzSpansCache;
+    const juz = window.QURAN_PAGE_JUZ;
+    const spans = {};
+    if (juz && juz.length >= QUIZ_PAGE_MAX) {
+      for (let p = 1; p <= QUIZ_PAGE_MAX; p++) {
+        const z = clamp(Number(juz[p - 1]) || 1, 1, 30);
+        if (!spans[z]) spans[z] = [p, p];
+        else spans[z][1] = p;
+      }
+    }
+    quizJuzSpansCache = [];
+    for (let z = 1; z <= 30; z++) quizJuzSpansCache.push(spans[z] || [1, QUIZ_PAGE_MAX]);
+    return quizJuzSpansCache;
+  }
+
+  function quizRangePool(from, to) {
+    const pages = window.QURAN_PAGES;
+    const meta = window.SURAH_META;
+    const out = [];
+    if (!pages || !meta) return out;
+    let g = 0;
+    for (let s = 1; s <= meta.length; s++) {
+      const count = Number(meta[s - 1].count) || 0;
+      for (let a = 1; a <= count; a++) {
+        const p = Number(pages[g + a - 1]);
+        if (p >= from && p <= to) out.push({ s: s, a: a });
+      }
+      g += count;
+    }
+    return out;
+  }
+
+  function quizRangeSummaryText() {
+    const stats = quizRangePool(quizRange.from, quizRange.to);
+    const surahs = new Set();
+    for (let i = 0; i < stats.length; i++) surahs.add(stats[i].s);
+    let label = quizRange.from === quizRange.to
+      ? 'صفحة واحدة (' + arNum(quizRange.from) + ')'
+      : (quizRange.from === 1 && quizRange.to === QUIZ_PAGE_MAX)
+        ? 'كل المصحف'
+        : 'الصفحات ' + arNum(quizRange.from) + ' – ' + arNum(quizRange.to);
+    if (!stats.length) return label + ' — لا توجد آيات في هذا النطاق';
+    return label + ' — ' + arNum(stats.length) + ' آية في ' + arNum(surahs.size) + ' من السور';
+  }
+
+  function quizUpdateRangeUI() {
+    const fromEl = $('#quizPageFrom');
+    const toEl = $('#quizPageTo');
+    const juzEl = $('#quizJuzSelect');
+    const summary = $('#quizRangeSummary');
+    if (fromEl) fromEl.value = quizRange.from;
+    if (toEl) toEl.value = quizRange.to;
+    if (juzEl) {
+      const spans = quizJuzSpans();
+      let match = 'all';
+      for (let z = 0; z < spans.length; z++) {
+        if (spans[z][0] === quizRange.from && spans[z][1] === quizRange.to) {
+          match = String(z + 1);
+          break;
+        }
+      }
+      juzEl.value = match;
+    }
+    if (summary) {
+      summary.textContent = quizRangeSummaryText();
+      summary.classList.toggle('is-empty', !quizRangePool(quizRange.from, quizRange.to).length);
+    }
+  }
+
+  function setQuizRange(from, to) {
+    quizRange = quizNormalizeRange(from, to);
+    Store.set('quizRange', quizRange);
+    quizUpdateRangeUI();
+  }
+
+  function initQuizRange() {
+    const juzEl = $('#quizJuzSelect');
+    if (juzEl && !juzEl.options.length) {
+      let html = '<option value="all">كل الأجزاء</option>';
+      for (let z = 1; z <= 30; z++) html += '<option value="' + z + '">الجزء ' + arNum(z) + '</option>';
+      juzEl.innerHTML = html;
+      juzEl.addEventListener('change', () => {
+        if (juzEl.value === 'all') {
+          setQuizRange(1, QUIZ_PAGE_MAX);
+          return;
+        }
+        const span = quizJuzSpans()[Number(juzEl.value) - 1] || [1, QUIZ_PAGE_MAX];
+        setQuizRange(span[0], span[1]);
+      });
+    }
+    const fromEl = $('#quizPageFrom');
+    const toEl = $('#quizPageTo');
+    if (fromEl) fromEl.addEventListener('change', () => setQuizRange(fromEl.value, toEl ? toEl.value : quizRange.to));
+    if (toEl) toEl.addEventListener('change', () => setQuizRange(fromEl ? fromEl.value : quizRange.from, toEl.value));
+    quizUpdateRangeUI();
+  }
+
   function quizWords(text) {
     return String(text || '').split(/\s+/).filter(Boolean);
   }
@@ -9303,11 +9420,21 @@
   function quizRandomAyah(maxLen, minWords) {
     if (!window.QURAN_TEXT) return null;
     const used = quizSession.used || new Set();
-    for (let tries = 0; tries < 120; tries++) {
-      const s = quizRand(114) + 1;
+    const pool = quizSession.pool && quizSession.pool.length ? quizSession.pool : null;
+    for (let tries = 0; tries < (pool ? 240 : 120); tries++) {
+      let s;
+      let a;
+      if (pool) {
+        const ref = pool[quizRand(pool.length)];
+        s = ref.s;
+        a = ref.a;
+      } else {
+        s = quizRand(114) + 1;
+        a = 0;
+      }
       const ayahs = window.QURAN_TEXT[s - 1];
       if (!ayahs || !ayahs.length) continue;
-      const a = quizRand(ayahs.length) + 1;
+      if (!a) a = quizRand(ayahs.length) + 1;
       const key = s + ':' + a;
       if (used.has(key)) continue;
       const text = ayahs[a - 1];
@@ -9321,8 +9448,12 @@
 
   function quizSurahOptions(correctS) {
     const set = new Set([correctS]);
+    const pool = quizSession.poolSurahs && quizSession.poolSurahs.length ? quizSession.poolSurahs : null;
     let guard = 0;
-    while (set.size < 4 && guard++ < 300) set.add(quizRand(114) + 1);
+    if (pool) {
+      while (set.size < 4 && guard++ < 300) set.add(quizPick(pool));
+    }
+    while (set.size < 4 && guard++ < 600) set.add(quizRand(114) + 1);
     return quizShuffle(Array.from(set)).map((s) => ({ label: 'سورة ' + quizMeta(s).name, correct: s === correctS }));
   }
 
@@ -9430,11 +9561,21 @@
   function quizBuildAyahNum() {
     if (!window.QURAN_TEXT) return null;
     const used = quizSession.used;
-    for (let tries = 0; tries < 160; tries++) {
-      const s = quizRand(114) + 1;
+    const pool = quizSession.pool && quizSession.pool.length ? quizSession.pool : null;
+    for (let tries = 0; tries < 240; tries++) {
+      let s;
+      let a;
+      if (pool) {
+        const ref = pool[quizRand(pool.length)];
+        s = ref.s;
+        a = ref.a;
+      } else {
+        s = quizRand(114) + 1;
+        a = 0;
+      }
       const meta = quizMeta(s);
       if (Number(meta.count) < 4) continue;
-      const a = quizRand(Number(meta.count)) + 1;
+      if (!a) a = quizRand(Number(meta.count)) + 1;
       const key = s + ':' + a;
       if (used.has(key)) continue;
       const text = window.QURAN_TEXT[s - 1][a - 1];
@@ -9482,8 +9623,12 @@
     const truth = Math.random() < 0.5;
     let claim = ay.s;
     if (!truth) {
+      const pool = quizSession.poolSurahs && quizSession.poolSurahs.length ? quizSession.poolSurahs : null;
       let guard = 0;
-      while ((claim === ay.s || !quizMeta(claim)) && guard++ < 200) claim = quizRand(114) + 1;
+      while (guard++ < 300) {
+        claim = pool ? quizPick(pool) : quizRand(114) + 1;
+        if (claim !== ay.s) break;
+      }
       if (claim === ay.s) return null;
     }
     return {
@@ -9505,11 +9650,25 @@
   function quizBuildOrder() {
     if (!window.QURAN_TEXT) return null;
     const used = quizSession.used;
-    for (let tries = 0; tries < 160; tries++) {
-      const s = quizRand(114) + 1;
+    const pool = quizSession.pool && quizSession.pool.length ? quizSession.pool : null;
+    for (let tries = 0; tries < 240; tries++) {
+      let s;
+      let start;
+      if (pool) {
+        const ref = pool[quizRand(pool.length)];
+        s = ref.s;
+        start = ref.a - 1;
+        const g = globalAyahNumber(s, start + 1);
+        const pages = window.QURAN_PAGES;
+        if (pages && g && (Number(pages[g]) > quizRange.to || Number(pages[g + 1]) > quizRange.to)) continue;
+      } else {
+        s = quizRand(114) + 1;
+        start = 0;
+      }
       const list = window.QURAN_TEXT[s - 1];
       if (!list || list.length < 5) continue;
-      const start = quizRand(list.length - 2);
+      if (!pool) start = quizRand(list.length - 2);
+      if (start + 2 >= list.length) continue;
       const key = 'o:' + s + ':' + start;
       if (used.has(key)) continue;
       const three = [list[start], list[start + 1], list[start + 2]];
@@ -9532,7 +9691,8 @@
   }
 
   function quizBuildSurahInfo() {
-    const s = quizRand(114) + 1;
+    const pool = quizSession.poolSurahs && quizSession.poolSurahs.length ? quizSession.poolSurahs : null;
+    const s = pool ? quizPick(pool) : quizRand(114) + 1;
     const meta = quizMeta(s);
     if (!meta) return null;
     const key = 'i:' + s + ':' + (Math.random() < 0.5 ? 't' : 'c');
@@ -9582,12 +9742,22 @@
   function quizBuildListen() {
     if (!window.QURAN_TEXT) return null;
     const used = quizSession.used;
-    for (let tries = 0; tries < 160; tries++) {
-      const s = quizRand(114) + 1;
-      const key = 'l:' + s;
+    const pool = quizSession.pool && quizSession.pool.length ? quizSession.pool : null;
+    for (let tries = 0; tries < 240; tries++) {
+      let s;
+      let a;
+      if (pool) {
+        const ref = pool[quizRand(pool.length)];
+        s = ref.s;
+        a = ref.a;
+      } else {
+        s = quizRand(114) + 1;
+        a = 1;
+      }
+      const key = 'l:' + s + ':' + a;
       if (used.has(key)) continue;
       const ayahs = window.QURAN_TEXT[s - 1];
-      if (!ayahs || !ayahs.length) continue;
+      if (!ayahs || !ayahs.length || !ayahs[a - 1]) continue;
       used.add(key);
       return {
         mode: 'listen',
@@ -9597,9 +9767,9 @@
           '<p class="quiz-hint">الاستماع بصوت الشيخ مشاري العفاسي — يحتاج اتصالًا بالإنترنت.</p>',
         options: quizSurahOptions(s),
         correctLabel: 'سورة ' + quizMeta(s).name,
-        explainHtml: 'الآية من سورة ' + esc(quizMeta(s).name) + ' — أول آية.',
-        audio: { s: s, a: 1 },
-        ref: { s: s, a: 1 }
+        explainHtml: 'الآية من سورة ' + esc(quizMeta(s).name) + ' — الآية ' + arNum(a) + '.',
+        audio: { s: s, a: a },
+        ref: { s: s, a: a }
       };
     }
     return null;
@@ -9884,13 +10054,29 @@
     quizSession.score = 0;
     quizSession.reviews = {};
     quizSession.used = new Set();
+    quizSession.pool = window.QURAN_PAGES ? quizRangePool(quizRange.from, quizRange.to) : null;
+    quizSession.poolSurahs = null;
+    if (quizSession.pool) {
+      quizSession.poolSurahs = [];
+      for (let i = 0; i < quizSession.pool.length; i++) {
+        const s = quizSession.pool[i].s;
+        if (quizSession.poolSurahs.indexOf(s) < 0) quizSession.poolSurahs.push(s);
+      }
+      if (!quizSession.pool.length) {
+        toast('لا توجد آيات في النطاق المحدد — عدّل الجزء أو الصفحات');
+        quizReset();
+        return;
+      }
+    }
     quizSession.answered = false;
     quizSession.chosen = [];
     quizStopAudio();
     const stage = $('#quizStage');
     const modes = $('#quizModes');
+    const rangeBox = $('#quizRange');
     const result = $('#quizResult');
     if (modes) modes.hidden = true;
+    if (rangeBox) rangeBox.hidden = true;
     if (result) result.hidden = true;
     if (stage) stage.hidden = false;
     $('#quizModeName').textContent = QUIZ_MODE_NAMES[mode];
@@ -9938,11 +10124,14 @@
     quizSession.chosen = [];
     const stage = $('#quizStage');
     const modes = $('#quizModes');
+    const rangeBox = $('#quizRange');
     const result = $('#quizResult');
     if (stage) stage.hidden = true;
     if (result) result.hidden = true;
+    if (rangeBox) rangeBox.hidden = false;
     if (modes) modes.hidden = false;
     renderQuizBestChips();
+    quizUpdateRangeUI();
   }
 
   function quizQuit() {
@@ -10018,6 +10207,7 @@
   }
 
   function initQuiz() {
+    initQuizRange();
     const modes = $('#quizModes');
     if (modes) {
       modes.addEventListener('click', (e) => {

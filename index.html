@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=60" />
+  <link rel="stylesheet" href="css/style.css?v=61" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -470,9 +470,9 @@
             <div class="tool-stack">
               <span>حجم الخط</span>
               <div class="font-tools" role="group" aria-label="حجم خط المصحف">
-                <button class="font-btn" id="fontMinus" type="button" aria-label="تصغير حجم الخط">أ−</button>
-                <output class="font-size-value" id="fontSizeValue" aria-live="polite">٢٨</output>
-                <button class="font-btn" id="fontPlus" type="button" aria-label="تكبير حجم الخط">أ+</button>
+                <button class="font-btn" id="fontMinus" type="button" aria-label="تصغير حجم الخط" title="تصغير حجم الخط">−</button>
+                <output class="font-size-value" id="fontSizeValue" aria-live="polite" title="حجم الخط الحالي">٢٨</output>
+                <button class="font-btn" id="fontPlus" type="button" aria-label="تكبير حجم الخط" title="تكبير حجم الخط">+</button>
               </div>
             </div>
             <div class="tool-stack">
@@ -1355,6 +1355,30 @@
           </div>
         </div>
 
+        <div class="quiz-range card reveal" id="quizRange" aria-labelledby="quizRangeTitle">
+          <div class="quiz-range-head">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-info"></use></svg></span>
+            <div class="quiz-range-copy">
+              <strong id="quizRangeTitle">نطاق الاختبار</strong>
+              <small id="quizRangeSummary">كل المصحف</small>
+            </div>
+          </div>
+          <div class="quiz-range-fields">
+            <label class="select-box quiz-range-juz">
+              <span>الجزء</span>
+              <select id="quizJuzSelect" aria-label="اختيار جزء الاختبار"></select>
+            </label>
+            <label class="quiz-range-page">
+              <span>من صفحة</span>
+              <input id="quizPageFrom" type="number" inputmode="numeric" min="1" max="604" step="1" value="1" aria-label="من صفحة">
+            </label>
+            <label class="quiz-range-page">
+              <span>إلى صفحة</span>
+              <input id="quizPageTo" type="number" inputmode="numeric" min="1" max="604" step="1" value="604" aria-label="إلى صفحة">
+            </label>
+          </div>
+        </div>
+
         <div class="quiz-modes" id="quizModes">
           <button class="quiz-mode card reveal" type="button" data-mode="complete" aria-label="اختبار أكمل الآية: اختر الكلمة الناقصة">
             <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span>
@@ -2050,6 +2074,6 @@
   <script src="js/data/languages.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=60" defer></script>
+  <script src="js/app.js?v=61" defer></script>
 </body>
 </html>
