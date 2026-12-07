@@ -5595,3 +5595,296 @@ kbd {
   .sync-signedout .field { min-width: 0; }
   .shortcut-list > div { flex-direction: column; align-items: flex-start; gap: 4px; }
 }
+
+/* ============================================================
+   البحث في الآيات والكلمات (صفحة المصحف)
+   ============================================================ */
+.ayah-results {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--gold-line);
+}
+.ayah-results[hidden] {
+  display: none;
+}
+.ayah-results-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-bottom: 7px;
+}
+.ayah-results-head b {
+  color: var(--gold-text);
+  font-size: 11.5px;
+}
+.ayah-results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 38vh;
+  overflow-y: auto;
+  padding-inline-end: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold-line) transparent;
+}
+.ayah-hit {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--gold-line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  text-align: start;
+  transition: background-color 0.18s, border-color 0.18s;
+}
+.ayah-hit:hover {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+}
+.ayah-hit-ref {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gold-text);
+}
+.ayah-hit-text {
+  font-family: var(--font-quran);
+  font-size: 14px;
+  line-height: 1.95;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ayah-results-more {
+  margin: 7px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+.surah-panel.has-ayah-results .surah-list {
+  max-height: 30vh;
+}
+.verse.is-target {
+  background: var(--gold-soft);
+  box-shadow: 0 0 0 2px var(--gold-line);
+  border-radius: 10px;
+  transition: background-color 0.3s;
+}
+
+/* ============================================================
+   صفحة الرقية الشرعية
+   ============================================================ */
+.ruqyah-player {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px 22px;
+  align-items: center;
+  padding: 22px 26px;
+  margin-bottom: 18px;
+}
+.ruqyah-player-main .overline {
+  display: inline-block;
+}
+.ruqyah-player-main h2 {
+  font-size: 22px;
+  margin: 4px 0 2px;
+  color: var(--text-strong);
+}
+.ruqyah-player-main p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ruqyah-player-side {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ruqyah-player-side .select-box {
+  min-width: 210px;
+}
+.ruqyah-player-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ruqyah-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ruqyah-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold-line) transparent;
+}
+.ruqyah-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ruqyah-section-head {
+  margin: 4px 0 2px;
+}
+.ruqyah-section-head h2 {
+  font-size: 20px;
+  color: var(--text-strong);
+  margin: 0 0 4px;
+}
+.ruqyah-section-head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ruqyah-item {
+  padding: 20px 24px;
+}
+.ruqyah-item-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ruqyah-item-head h3 {
+  margin: 0;
+  font-size: 16.5px;
+  color: var(--gold-text-strong);
+}
+.ruqyah-item-head .ruqyah-ref {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.ruqyah-ayah {
+  margin: 12px 0 0;
+  font-family: var(--font-quran);
+  font-size: clamp(20px, 2vw, 26px);
+  line-height: 2.1;
+  color: var(--text-strong);
+}
+.ruqyah-ayah .rn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  margin-inline-start: 5px;
+  padding: 0 4px;
+  border-radius: 50%;
+  border: 1px solid var(--gold-line);
+  color: var(--gold-text);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  vertical-align: 4px;
+}
+.ruqyah-dua {
+  margin: 12px 0 0;
+  font-family: var(--font-quran);
+  font-size: clamp(19px, 1.9vw, 24px);
+  line-height: 2.05;
+  color: var(--text-strong);
+}
+.ruqyah-manner {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--gold-text);
+}
+.ruqyah-fadl {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  line-height: 1.9;
+  color: var(--muted);
+}
+.ruqyah-text-item {
+  margin: 10px 0 0;
+  font-size: 15px;
+  line-height: 1.95;
+  color: var(--text-strong);
+}
+.ruqyah-item-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--gold-line);
+}
+.ruqyah-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ruqyah-actions .icon {
+  width: 14px;
+  height: 14px;
+}
+.ruqyah-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-line);
+  background: var(--gold-soft);
+  color: var(--gold-text-strong);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.ruqyah-play:hover {
+  border-color: var(--gold);
+}
+.ruqyah-play.is-on {
+  border-color: var(--gold);
+  background: var(--gold-line);
+}
+.ruqyah-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-line);
+  color: var(--text);
+  font-size: 12px;
+}
+.ruqyah-open:hover {
+  border-color: var(--gold);
+  color: var(--gold-text-strong);
+}
+.ruqyah-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.ruqyah-chip b {
+  color: var(--gold-text);
+}
+
+@media (max-width: 860px) {
+  .ruqyah-player {
+    grid-template-columns: 1fr;
+    padding: 18px;
+  }
+  .ruqyah-player-side {
+    align-items: stretch;
+  }
+  .ruqyah-player-side .select-box {
+    flex: 1 1 200px;
+  }
+  .ruqyah-item {
+    padding: 16px;
+  }
+}

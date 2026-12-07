@@ -135,6 +135,7 @@
         <a href="#radio" data-nav="radio">الإذاعات</a>
         <a href="#prayer" data-nav="prayer">الصلاة</a>
         <a href="#azkar" data-nav="azkar">الأذكار</a>
+        <a href="#ruqyah" data-nav="ruqyah">الرقية</a>
         <a href="#wird" data-nav="wird">الورد</a>
         <a href="#more" data-nav="more">المزيد</a>
         <a href="#account" data-nav="account">حسابي</a>
@@ -489,10 +490,18 @@
           <aside class="surah-panel card reveal" aria-label="فهرس السور">
             <label class="search-box small">
               <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
-              <input type="search" id="surahSearch" placeholder="ابحث عن سورة…" aria-label="بحث في السور" />
+              <input type="search" id="surahSearch" placeholder="سورة أو آية أو كلمة…" aria-label="بحث في السور والآيات والكلمات" autocomplete="off" spellcheck="false" />
             </label>
             <div class="surah-list" id="surahList"></div>
-            <p class="panel-hint" id="surahEmpty" hidden>لا توجد سورة بهذا الاسم.</p>
+            <p class="panel-hint" id="surahEmpty" hidden>لا توجد سورة مطابقة.</p>
+            <div class="ayah-results" id="ayahResults" hidden aria-live="polite">
+              <div class="ayah-results-head">
+                <span>نتائج من الآيات</span>
+                <b id="ayahResultsCount"></b>
+              </div>
+              <div class="ayah-results-list" id="ayahResultsList"></div>
+              <p class="ayah-results-more" id="ayahResultsMore" hidden></p>
+            </div>
           </aside>
 
           <article class="mushaf card reveal" id="mushafView">
@@ -765,6 +774,46 @@
         <h2 class="sr-only">قائمة الأذكار والأدعية</h2>
         <div class="tabs azkar-tabs reveal" id="azkarTabs" role="tablist" aria-label="أقسام الأذكار والأدعية"></div>
         <div class="azkar-grid notranslate" id="azkarList" translate="no"></div>
+      </div>
+    </section>
+
+    <!-- ================= الرقية الشرعية ================= -->
+    <section class="page" id="ruqyah" data-page="ruqyah" hidden>
+      <div class="container">
+        <div class="page-head reveal">
+          <div>
+            <span class="overline">شفاء ورحمة</span>
+            <h1>الرقية الشرعية</h1>
+            <p>آيات القرآن وأدعية النبي ﷺ الثابتة في الصحيحين والسنن للرقية والشفاء — اقرأها أو استمع إليها بصوت أي قارئ تختاره من قرّاء الموقع.</p>
+          </div>
+        </div>
+
+        <section class="ruqyah-player card reveal" aria-label="مشغل الرقية الشرعية">
+          <div class="ruqyah-player-main">
+            <span class="overline">استماع الرقية</span>
+            <h2 id="ruqyahNow">لم يبدأ الاستماع بعد</h2>
+            <p id="ruqyahNowSub">اختر الشيخ ثم شغّل كل الآيات أو قسمًا بعينه.</p>
+          </div>
+          <div class="ruqyah-player-side">
+            <label class="select-box">
+              <span>الشيخ</span>
+              <select id="ruqyahReciter" aria-label="اختيار الشيخ لقراءة الرقية"></select>
+            </label>
+            <div class="ruqyah-player-actions">
+              <button class="btn btn-gold" id="ruqyahPlayAll" type="button">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-play"></use></svg>
+                تشغيل كل الآيات
+              </button>
+              <button class="btn btn-ghost" id="ruqyahStop" type="button" hidden>إيقاف</button>
+            </div>
+          </div>
+          <p class="ruqyah-note">تُتلى الرقية آية آية بصوت الشيخ المختار. وإن لم يتوفر للقارئ تسجيل آية بآية فتُتلى بصوت مشاري العفاسي مع تنبيه.</p>
+        </section>
+
+        <div class="tabs ruqyah-tabs reveal" id="ruqyahTabs" role="tablist" aria-label="أقسام الرقية الشرعية"></div>
+        <div class="ruqyah-content notranslate" id="ruqyahContent" translate="no" aria-live="polite"></div>
+
+        <p class="source-note">نصوص الآيات من مصحف حفص عن عاصم، والأدعية من الصحيحين والسنن بذكر أرقامها. الرقية سبب، والشفاء من الله وحده، ولا تُغني عن مراجعة الطبيب عند الحاجة.</p>
       </div>
     </section>
 
@@ -1421,6 +1470,7 @@
           <a class="more-card card reveal" href="#wird"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-timer"></use></svg></span><strong>الورد والختمة</strong><small>خطة يومية وتتبع تقدمك</small></a>
           <a class="more-card card reveal" href="#prayer"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-compass"></use></svg></span><strong>الصلاة والقبلة</strong><small>مواقيت وأذان واتجاه القبلة</small></a>
           <a class="more-card card reveal" href="#azkar"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-beads"></use></svg></span><strong>الأذكار والأدعية</strong><small>الصباح والمساء والنوم</small></a>
+          <a class="more-card card reveal" href="#ruqyah"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg></span><strong>الرقية الشرعية</strong><small>آيات وأدعية بالقراءة والاستماع</small></a>
           <a class="more-card card reveal" href="#tasbih"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star"></use></svg></span><strong>السبحة</strong><small>عدّاد إلكتروني محفوظ</small></a>
           <a class="more-card card reveal" href="#radio"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-radio"></use></svg></span><strong>الإذاعات</strong><small>149 إذاعة قرآنية مباشرة</small></a>
           <a class="more-card card reveal" href="#zakat"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg></span><strong>الزكاة</strong><small>حساب النصاب والزكاة</small></a>
@@ -1469,6 +1519,7 @@
         <a href="#radio">الإذاعات</a>
         <a href="#prayer">مواقيت الصلاة</a>
         <a href="#azkar">الأذكار</a>
+        <a href="#ruqyah">الرقية الشرعية</a>
         <a href="#wird">الورد والختمة</a>
         <a href="#zakat">حاسبة الزكاة</a>
         <a href="#ramadan">رمضان والصيام</a>
@@ -1847,6 +1898,7 @@
   <script src="js/data/ayahs.js" defer></script>
   <script src="js/data/azkar.js" defer></script>
   <script src="js/data/duas.js" defer></script>
+  <script src="js/data/ruqyah.js" defer></script>
   <script src="js/data/quran-pages.js" defer></script>
   <script src="js/data/tafsirs.js" defer></script>
   <script src="js/data/languages.js" defer></script>
