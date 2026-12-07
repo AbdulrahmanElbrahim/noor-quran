@@ -1410,20 +1410,44 @@
 
   function positionReciterPanel() {
     if (!reciterPanel || !reciterPanelSelect) return;
+    const vv = window.visualViewport;
+    const vTop = vv ? vv.offsetTop : 0;
+    const vHeight = vv ? vv.height : window.innerHeight;
+    const vBottom = vTop + vHeight;
     const rect = reciterPanelSelect.getBoundingClientRect();
     const width = Math.min(Math.max(rect.width, 264), Math.min(window.innerWidth - 16, 360));
     reciterPanel.style.width = width + 'px';
     let rightOffset = Math.max(8, window.innerWidth - rect.right);
     if (window.innerWidth - rightOffset - width < 8) rightOffset = Math.max(8, window.innerWidth - width - 8);
     reciterPanel.style.right = rightOffset + 'px';
+    const searchEl = reciterPanel._input.closest('.reciter-panel-search') || reciterPanel._input;
+    const chrome = searchEl.offsetHeight + 24;
+    const spaceBelow = vBottom - rect.bottom - 14;
+    const spaceAbove = rect.top - vTop - 14;
+    let placeBelow = true;
+    let avail = spaceBelow;
+    if (spaceBelow < 220 && spaceAbove > spaceBelow) {
+      placeBelow = false;
+      avail = spaceAbove;
+    }
+    reciterPanel._list.style.maxHeight = Math.max(120, Math.min(300, avail - chrome)) + 'px';
     const ph = reciterPanel.getBoundingClientRect().height;
-    if (rect.bottom + 8 + ph <= window.innerHeight - 8) {
+    if (placeBelow && rect.bottom + 6 + ph <= vBottom - 8) {
       reciterPanel.style.top = rect.bottom + 6 + 'px';
-    } else if (rect.top - 8 - ph >= 8) {
+    } else if (rect.top - 6 - ph >= vTop + 8) {
       reciterPanel.style.top = rect.top - ph - 6 + 'px';
     } else {
-      reciterPanel.style.top = Math.max(8, window.innerHeight - ph - 8) + 'px';
+      reciterPanel.style.top = Math.max(vTop + 8, vBottom - ph - 8) + 'px';
     }
+  }
+
+  let reciterPanelFrame = 0;
+  function scheduleReciterPanelPosition() {
+    if (!reciterPanelSelect || reciterPanel.hidden || reciterPanelFrame) return;
+    reciterPanelFrame = requestAnimationFrame(() => {
+      reciterPanelFrame = 0;
+      if (reciterPanelSelect) positionReciterPanel();
+    });
   }
 
   function openReciterPanel(select) {
@@ -1525,11 +1549,21 @@
       closeReciterPanel();
     }, true);
     window.addEventListener('scroll', (e) => {
-      if (reciterPanelSelect && !reciterPanel.contains(e.target)) closeReciterPanel();
+      if (!reciterPanelSelect) return;
+      if (e.target && e.target.nodeType && reciterPanel.contains(e.target)) return;
+      const r = reciterPanelSelect.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > window.innerHeight) {
+        closeReciterPanel();
+        return;
+      }
+      scheduleReciterPanelPosition();
     }, true);
-    window.addEventListener('resize', () => {
-      if (reciterPanelSelect) closeReciterPanel();
-    });
+    // كيبورد الهاتف وفتحه/غلقه يُحدث resize فلا نغلق القائمة، بل نعيد تمركزها فوق الكيبورد
+    window.addEventListener('resize', scheduleReciterPanelPosition);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', scheduleReciterPanelPosition);
+      window.visualViewport.addEventListener('scroll', scheduleReciterPanelPosition);
+    }
     window.addEventListener('hashchange', closeReciterPanel);
   }
 
