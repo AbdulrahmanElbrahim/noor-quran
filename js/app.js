@@ -1331,6 +1331,208 @@
     return { html, count: matches.length };
   }
 
+  /* قائمة بحث مدمجة تُفتح فوق أي قائمة شيوخ: خانة البحث أعلى قائمة قابلة للتمرير */
+  const RECITER_PICKERS = ['#reciterSelect', '#ayahReciterSelect', '#listenReciterSelect', '#radioSyncReciter', '#ruqyahReciter'];
+  let reciterPanel = null;
+  let reciterPanelSelect = null;
+  let reciterPanelActive = -1;
+
+  function reciterPanelData(filterText) {
+    const q = normalizeArabicName(filterText || '');
+    const full = [];
+    const partial = [];
+    const matches = [];
+    RECITERS.forEach((r, i) => {
+      if (!q) {
+        (r.surahs && r.surahs.length ? partial : full).push(i);
+        return;
+      }
+      if (normalizeArabicName(r.name).indexOf(q) > -1 || normalizeArabicName(r.reader || '').indexOf(q) > -1) matches.push(i);
+    });
+    if (!q) {
+      const groups = [{ label: 'تسجيلات المصحف الكامل — ' + arNum(full.length), items: full }];
+      if (partial.length) groups.push({ label: 'قرّاء بسور مختارة — ' + arNum(partial.length), items: partial });
+      return { groups, count: full.length + partial.length };
+    }
+    return { groups: [{ label: 'نتائج البحث — ' + arNum(matches.length), items: matches }], count: matches.length };
+  }
+
+  function paintReciterPanel() {
+    if (!reciterPanel || !reciterPanelSelect) return;
+    const q = reciterPanel._input.value.trim();
+    const data = reciterPanelData(q);
+    const cur = Number(reciterPanelSelect.value);
+    const flat = [];
+    let html = '';
+    data.groups.forEach((group) => {
+      if (!group.items.length) return;
+      html += '<p class="reciter-panel-group">' + group.label + '</p>';
+      group.items.forEach((idx) => {
+        flat.push(idx);
+        html += '<button type="button" role="option" class="reciter-option' + (idx === cur ? ' is-current' : '') +
+          '" data-idx="' + idx + '" aria-selected="' + (idx === cur ? 'true' : 'false') + '">' + esc(RECITERS[idx].name) + '</button>';
+      });
+    });
+    if (!data.count) html = '<p class="reciter-panel-empty">لا يوجد شيخ مطابق — جرّب جزءًا آخر من الاسم</p>';
+    const list = reciterPanel._list;
+    list.innerHTML = html;
+    reciterPanel._flat = flat;
+    reciterPanelActive = -1;
+    if (q) {
+      list.scrollTop = 0;
+      if (flat.length) setReciterPanelActive(0);
+    } else {
+      const curEl = list.querySelector('.is-current');
+      list.scrollTop = curEl
+        ? Math.max(0, curEl.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - 96)
+        : 0;
+    }
+  }
+
+  function setReciterPanelActive(i) {
+    if (!reciterPanel) return;
+    const items = reciterPanel._list.querySelectorAll('.reciter-option');
+    items.forEach((el) => el.classList.remove('is-active'));
+    if (!items.length) {
+      reciterPanelActive = -1;
+      return;
+    }
+    const n = Math.max(0, Math.min(items.length - 1, i));
+    reciterPanelActive = n;
+    const el = items[n];
+    el.classList.add('is-active');
+    const list = reciterPanel._list;
+    const r = el.getBoundingClientRect();
+    const lr = list.getBoundingClientRect();
+    if (r.top < lr.top) list.scrollTop -= lr.top - r.top + 4;
+    else if (r.bottom > lr.bottom) list.scrollTop += r.bottom - lr.bottom + 4;
+  }
+
+  function positionReciterPanel() {
+    if (!reciterPanel || !reciterPanelSelect) return;
+    const rect = reciterPanelSelect.getBoundingClientRect();
+    const width = Math.min(Math.max(rect.width, 264), Math.min(window.innerWidth - 16, 360));
+    reciterPanel.style.width = width + 'px';
+    let rightOffset = Math.max(8, window.innerWidth - rect.right);
+    if (window.innerWidth - rightOffset - width < 8) rightOffset = Math.max(8, window.innerWidth - width - 8);
+    reciterPanel.style.right = rightOffset + 'px';
+    const ph = reciterPanel.getBoundingClientRect().height;
+    if (rect.bottom + 8 + ph <= window.innerHeight - 8) {
+      reciterPanel.style.top = rect.bottom + 6 + 'px';
+    } else if (rect.top - 8 - ph >= 8) {
+      reciterPanel.style.top = rect.top - ph - 6 + 'px';
+    } else {
+      reciterPanel.style.top = Math.max(8, window.innerHeight - ph - 8) + 'px';
+    }
+  }
+
+  function openReciterPanel(select) {
+    if (!reciterPanel || !select) return;
+    if (reciterPanelSelect === select && !reciterPanel.hidden) {
+      closeReciterPanel();
+      return;
+    }
+    reciterPanelSelect = select;
+    reciterPanel._input.value = '';
+    reciterPanel.hidden = false;
+    paintReciterPanel();
+    positionReciterPanel();
+    reciterPanel._input.focus({ preventScroll: true });
+  }
+
+  function closeReciterPanel() {
+    if (!reciterPanel || reciterPanel.hidden) return;
+    const hadFocus = reciterPanel.contains(document.activeElement);
+    reciterPanel.hidden = true;
+    const select = reciterPanelSelect;
+    reciterPanelSelect = null;
+    reciterPanelActive = -1;
+    if (hadFocus && select) select.focus({ preventScroll: true });
+  }
+
+  function chooseReciterFromPanel(idx) {
+    const select = reciterPanelSelect;
+    if (!select || idx == null) return;
+    select.value = String(idx);
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    closeReciterPanel();
+  }
+
+  /* عند تغيّر القارئ برمجيًا نغلق أي قائمة بحث مفتوحة */
+  function closeReciterPanels() {
+    closeReciterPanel();
+  }
+
+  function initReciterPickers() {
+    reciterPanel = $('#reciterPanel');
+    if (!reciterPanel) return;
+    reciterPanel._input = $('#reciterPanelFilter');
+    reciterPanel._list = reciterPanel.querySelector('.reciter-panel-list');
+    reciterPanel._flat = [];
+
+    reciterPanel._input.addEventListener('input', paintReciterPanel);
+    reciterPanel._input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        // لا نترك Escape يصل لاختصارات الصفحة (مثل إغلاق وضع الاستماع) أثناء البحث
+        e.stopPropagation();
+        closeReciterPanel();
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setReciterPanelActive(reciterPanelActive + 1);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setReciterPanelActive(reciterPanelActive - 1);
+        return;
+      }
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const idx = reciterPanel._flat[reciterPanelActive];
+      if (idx != null) chooseReciterFromPanel(idx);
+    });
+    reciterPanel._list.addEventListener('click', (e) => {
+      const btn = e.target.closest('.reciter-option');
+      if (!btn) return;
+      chooseReciterFromPanel(Number(btn.dataset.idx));
+    });
+
+    RECITER_PICKERS.forEach((sel) => {
+      const select = $(sel);
+      if (!select) return;
+      const field = select.closest('.reciter-field') || select;
+      field.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        openReciterPanel(select);
+      });
+      select.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeReciterPanel();
+          return;
+        }
+        if (e.key !== 'ArrowDown' && e.key !== 'Enter') return;
+        e.preventDefault();
+        openReciterPanel(select);
+      });
+    });
+
+    document.addEventListener('pointerdown', (e) => {
+      if (!reciterPanelSelect) return;
+      if (reciterPanel.contains(e.target) || reciterPanelSelect === e.target) return;
+      closeReciterPanel();
+    }, true);
+    window.addEventListener('scroll', (e) => {
+      if (reciterPanelSelect && !reciterPanel.contains(e.target)) closeReciterPanel();
+    }, true);
+    window.addEventListener('resize', () => {
+      if (reciterPanelSelect) closeReciterPanel();
+    });
+    window.addEventListener('hashchange', closeReciterPanel);
+  }
+
   function loadReciter() {
     const savedServer = settingValue('reciterServer', null);
     let idx = -1;
@@ -2366,6 +2568,7 @@
     $$('#ayahReciterSelect, #listenReciterSelect, #radioSyncReciter').forEach((el) => {
       if (el && el.value !== String(idx)) el.value = String(idx);
     });
+    closeReciterPanels();
     return true;
   }
 
@@ -2811,6 +3014,7 @@
     $$(added).forEach((el) => {
       if (el && el.value !== String(state.ayahReciter)) el.value = String(state.ayahReciter);
     });
+    closeReciterPanels();
     if (radioSyncOn) radioSyncPlayCurrent();
     else if (listenMode) listenStart(listenPos.surah, listenPos.ayah);
     else stopAyahPlayback();
@@ -8955,22 +9159,6 @@
     ruqyahPlayList(list, null);
   }
 
-  function applyRuqyahReciterFilter() {
-    const select = $('#ruqyahReciter');
-    const input = $('#ruqyahReciterFilter');
-    if (!select || !input) return null;
-    const q = input.value.trim();
-    const res = reciterOptionsHtml(q, state.ayahReciter);
-    select.innerHTML = res.html;
-    select.value = String(state.ayahReciter);
-    const note = $('#ruqyahReciterNote');
-    if (note) {
-      note.hidden = !q;
-      note.textContent = q ? (res.count ? arNum(res.count) + ' شيخًا مطابقًا' : 'لا يوجد شيخ مطابق — جرّب جزءًا آخر من الاسم') : '';
-    }
-    return res;
-  }
-
   function initRuqyah() {
     const tabs = $('#ruqyahTabs');
     if (tabs) {
@@ -9009,36 +9197,12 @@
     if (reciter) {
       reciter.addEventListener('change', () => {
         setAyahReciter(reciter.value);
-        const filter = $('#ruqyahReciterFilter');
-        if (filter && filter.value) {
-          filter.value = '';
-          applyRuqyahReciterFilter();
-        }
         if (ruqyahPlaying) {
           ruqyahPlan = [];
           ruqyahPlanIdx = 0;
           ruqyahSeq++;
           ruqyahPlayCurrent();
         }
-      });
-    }
-    const reciterFilter = $('#ruqyahReciterFilter');
-    if (reciterFilter) {
-      reciterFilter.addEventListener('input', () => applyRuqyahReciterFilter());
-      reciterFilter.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-          reciterFilter.value = '';
-          applyRuqyahReciterFilter();
-          return;
-        }
-        if (e.key !== 'Enter') return;
-        e.preventDefault();
-        const res = applyRuqyahReciterFilter();
-        if (!res || res.count < 1 || !reciter) return;
-        const first = reciter.querySelector('optgroup[label^="نتائج البحث"] option');
-        if (!first) return;
-        reciter.value = first.value;
-        reciter.dispatchEvent(new Event('change', { bubbles: true }));
       });
     }
   }
@@ -9057,6 +9221,7 @@
     initSound();
     initAzkar();
     initRuqyah();
+    initReciterPickers();
     loadTasbihState();
     renderTasbih();
     initHome();

@@ -35,7 +35,7 @@
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/amiri-quran-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=53" />
+  <link rel="stylesheet" href="css/style.css?v=54" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -370,10 +370,12 @@
                 <h3 id="radioSyncTitle" aria-live="polite">سورة الفاتحة — الآية ١</h3>
                 <p class="radio-sync-meta" id="radioSyncMeta">إذاعة القرآن الكريم</p>
               </div>
-              <label class="listen-reciter-pick radio-sync-reciter">
-                <span>القارئ</span>
-                <select id="radioSyncReciter" aria-label="اختيار قارئ التلاوة"></select>
-              </label>
+              <div class="reciter-field radio-sync-reciter">
+                <div class="listen-reciter-pick">
+                  <span>القارئ</span>
+                  <select id="radioSyncReciter" aria-label="اختيار قارئ التلاوة"></select>
+                </div>
+              </div>
             </div>
             <p class="radio-sync-text notranslate" id="radioSyncText" translate="no" aria-live="polite"></p>
             <p class="listen-reciter" id="radioSyncFallback" hidden></p>
@@ -438,14 +440,18 @@
             <p>نص المصحف كاملًا بالرسم العثماني، مع إمكانية الاستماع لأي سورة بصوت نخبة من القرّاء.</p>
           </div>
           <div class="mushaf-tools">
-            <label class="select-box">
-              <span>القارئ</span>
-              <select id="reciterSelect" aria-label="اختيار القارئ"></select>
-            </label>
-            <label class="select-box">
-              <span>قارئ الآيات</span>
-              <select id="ayahReciterSelect" aria-label="اختيار قارئ الآيات"></select>
-            </label>
+            <div class="reciter-field">
+              <div class="select-box">
+                <span>القارئ</span>
+                <select id="reciterSelect" aria-label="اختيار القارئ"></select>
+              </div>
+            </div>
+            <div class="reciter-field">
+              <div class="select-box">
+                <span>قارئ الآيات</span>
+                <select id="ayahReciterSelect" aria-label="اختيار قارئ الآيات"></select>
+              </div>
+            </div>
             <label class="select-box">
               <span>الخط</span>
               <select id="quranFontSelect" aria-label="اختيار خط المصحف">
@@ -526,10 +532,12 @@
               <div class="listen-stanza">
                 <h2 class="listen-surah" id="listenSurah" aria-live="polite">سورة الفاتحة</h2>
                 <p class="listen-ayah" id="listenAyah" aria-live="polite">الآية ١</p>
-                <label class="listen-reciter-pick">
-                  <span>القارئ</span>
-                  <select id="listenReciterSelect" aria-label="تغيير قارئ الآيات"></select>
-                </label>
+                <div class="reciter-field listen-reciter-field">
+                  <div class="listen-reciter-pick">
+                    <span>القارئ</span>
+                    <select id="listenReciterSelect" aria-label="تغيير قارئ الآيات"></select>
+                  </div>
+                </div>
                 <p class="listen-reciter" id="listenReciter" hidden></p>
               </div>
               <p class="listen-text notranslate" id="listenText" translate="no" aria-live="polite" hidden></p>
@@ -795,16 +803,11 @@
             <p id="ruqyahNowSub">اختر الشيخ ثم شغّل كل الآيات أو قسمًا بعينه.</p>
           </div>
           <div class="ruqyah-player-side">
-            <div class="ruqyah-reciter-field">
-              <label class="search-box small ruqyah-reciter-search">
-                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
-                <input type="search" id="ruqyahReciterFilter" placeholder="ابحث باسم الشيخ…" aria-label="ابحث عن الشيخ بالاسم" autocomplete="off" spellcheck="false" />
-              </label>
-              <label class="select-box">
+            <div class="ruqyah-reciter-field reciter-field">
+              <div class="select-box">
                 <span>الشيخ</span>
                 <select id="ruqyahReciter" aria-label="اختيار الشيخ لقراءة الرقية"></select>
-              </label>
-              <p class="reciter-filter-note" id="ruqyahReciterNote" aria-live="polite" hidden></p>
+              </div>
             </div>
             <div class="ruqyah-player-actions">
               <button class="btn btn-gold" id="ruqyahPlayAll" type="button">
@@ -1897,6 +1900,15 @@
     </div>
   </dialog>
 
+  <!-- قائمة بحث القرّاء: تُفتح فوق أي قائمة شيوخ في الموقع -->
+  <div class="reciter-panel" id="reciterPanel" hidden>
+    <label class="search-box small reciter-panel-search">
+      <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
+      <input type="search" id="reciterPanelFilter" placeholder="ابحث باسم الشيخ…" aria-label="ابحث باسم الشيخ أو القارئ" autocomplete="off" spellcheck="false" />
+    </label>
+    <div class="reciter-panel-list" role="listbox" aria-label="قائمة الشيوخ والقرّاء"></div>
+  </div>
+
   <!-- ملفات البيانات: تُحمَّل قبل منطق التطبيق -->
   <script src="js/data/stations.js" defer></script>
   <script src="js/data/surahs.js" defer></script>
@@ -1911,6 +1923,6 @@
   <script src="js/data/languages.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=53" defer></script>
+  <script src="js/app.js?v=54" defer></script>
 </body>
 </html>
