@@ -690,6 +690,7 @@
     trackPageView(page);
     if (page !== 'quran' && !surahAudio.paused) surahAudio.pause();
     if (page !== 'ruqyah' && ruqyahPlaying) ruqyahStop();
+    if (page !== 'ruqyah' && ruqyahRecCurrent) ruqyahRecStop();
     if (page !== 'quran' && !(radioSyncOn && page === 'radio')) stopAyahPlayback();
     if (page !== 'quran' && listenMode) exitListenMode();
     if (page !== 'radio' && page !== 'quran' && radioSyncOn) radioSyncStop();
@@ -9171,6 +9172,7 @@
     if (surahAudio && !surahAudio.paused) surahAudio.pause();
     if (radio && !radio.paused) radio.pause();
     stopAyahPlayback();
+    if (ruqyahRecCurrent) ruqyahRecStop();
     if (ruqyahActiveBtn) {
       ruqyahActiveBtn.classList.remove('is-on');
       const old = ruqyahActiveBtn.querySelector('span');
@@ -10344,6 +10346,231 @@
     }
   }
 
+  /* ------------------ تسجيلات الرقية الكاملة ------------------ */
+
+  const RUQYAH_REC_TAGS = [
+    { key: 'all', label: 'الكل' },
+    { key: 'عين', label: 'للعين' },
+    { key: 'حسد', label: 'للحسد' },
+    { key: 'سحر', label: 'للسحر' },
+    { key: 'مس', label: 'للمس' },
+    { key: 'منزل', label: 'للمنزل' },
+    { key: 'شامل', label: 'شاملة لكل شيء' }
+  ];
+  let ruqyahRecTag = 'all';
+  let ruqyahRecQuery = '';
+  let ruqyahRecAudio = null;
+  let ruqyahRecCurrent = null;
+
+  function ruqyahRecList() {
+    return Array.isArray(window.RUQYAH_AUDIO) ? window.RUQYAH_AUDIO : [];
+  }
+
+  function ruqyahRecUrl(ra) {
+    return 'https://archive.org/download/' + ra.archiveId + '/' + encodeURIComponent(ra.file);
+  }
+
+  function ruqyahRecSheikh(ra) {
+    return ra.sheikh || 'قارئ غير مذكور';
+  }
+
+  function ruqyahRecDur(sec) {
+    const m = Math.max(1, Math.round(Number(sec) / 60));
+    if (m < 60) return arNum(m) + ' دقيقة';
+    const h = Math.floor(m / 60);
+    const rest = m % 60;
+    const hTxt = h === 1 ? 'ساعة' : h === 2 ? 'ساعتان' : arNum(h) + ' ساعات';
+    return hTxt + (rest ? ' و' + arNum(rest) + ' دقيقة' : '');
+  }
+
+  function ruqyahRecClock(sec) {
+    const total = Math.max(0, Math.floor(Number(sec) || 0));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return arNum(m) + ':' + (s < 10 ? '٠' : '') + arNum(s);
+  }
+
+  function ruqyahRecMatches(ra) {
+    if (ruqyahRecTag !== 'all' && ra.tags.indexOf(ruqyahRecTag) < 0) return false;
+    if (!ruqyahRecQuery) return true;
+    const q = normalizeArabicName(ruqyahRecQuery);
+    if (!q) return true;
+    return normalizeArabicName(ra.title + ' ' + (ra.sheikh || '')).indexOf(q) >= 0;
+  }
+
+  function ruqyahRecSyncUI() {
+    const playingId = ruqyahRecAudio && !ruqyahRecAudio.paused && ruqyahRecCurrent ? ruqyahRecCurrent.id : '';
+    $$('#ruqyahRecList .rr-item').forEach((item) => {
+      const btn = item.querySelector('[data-ra]');
+      if (!btn) return;
+      const on = btn.dataset.ra === playingId;
+      item.classList.toggle('is-playing', on);
+      btn.setAttribute('aria-label', (on ? 'إيقاف: ' : 'تشغيل: ') + (btn.dataset.title || ''));
+      const use = btn.querySelector('use');
+      if (use) use.setAttribute('href', on ? '#i-pause' : '#i-play');
+    });
+  }
+
+  function ruqyahRecTick() {
+    const audio = ruqyahRecAudio;
+    const cur = ruqyahRecCurrent;
+    if (!audio || !cur) return;
+    const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(cur.sec) || 0;
+    const bar = $('#ruqyahRecBar');
+    const time = $('#ruqyahRecTime');
+    if (bar && dur) bar.style.width = Math.min(100, (audio.currentTime / dur) * 100) + '%';
+    if (time) time.textContent = ruqyahRecClock(audio.currentTime) + ' / ' + ruqyahRecClock(dur);
+  }
+
+  function ruqyahRecEnsureAudio() {
+    if (ruqyahRecAudio) return ruqyahRecAudio;
+    ruqyahRecAudio = new Audio();
+    ruqyahRecAudio.preload = 'none';
+    ruqyahRecAudio.addEventListener('timeupdate', ruqyahRecTick);
+    ruqyahRecAudio.addEventListener('durationchange', ruqyahRecTick);
+    ruqyahRecAudio.addEventListener('play', ruqyahRecSyncUI);
+    ruqyahRecAudio.addEventListener('pause', ruqyahRecSyncUI);
+    ruqyahRecAudio.addEventListener('ended', () => ruqyahRecStop());
+    ruqyahRecAudio.addEventListener('error', () => {
+      if (!ruqyahRecCurrent) return;
+      toast('تعذر تشغيل التسجيل — تحقق من اتصالك بالإنترنت');
+      ruqyahRecStop();
+    });
+    return ruqyahRecAudio;
+  }
+
+  function ruqyahRecStop() {
+    const audio = ruqyahRecAudio;
+    ruqyahRecCurrent = null;
+    if (audio) {
+      try {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+      } catch (e) {
+        /* تجاهل */
+      }
+    }
+    const player = $('#ruqyahRecPlayer');
+    if (player) player.hidden = true;
+    const bar = $('#ruqyahRecBar');
+    if (bar) bar.style.width = '0%';
+    ruqyahRecSyncUI();
+  }
+
+  function ruqyahRecPlay(ra) {
+    const audio = ruqyahRecEnsureAudio();
+    const same = ruqyahRecCurrent && ruqyahRecCurrent.id === ra.id;
+    if (same && !audio.paused) {
+      audio.pause();
+      return;
+    }
+    if (same && audio.getAttribute('src')) {
+      const resume = audio.play();
+      if (resume && resume.catch) resume.catch(() => toast('تعذر متابعة التشغيل'));
+      return;
+    }
+    if (!navigator.onLine) {
+      toast('الاستماع للتسجيلات يحتاج اتصالًا بالإنترنت');
+      return;
+    }
+    if (surahAudio && !surahAudio.paused) surahAudio.pause();
+    if (radio && !radio.paused) radio.pause();
+    stopAyahPlayback();
+    if (ruqyahPlaying) ruqyahStop(false);
+    quizStopAudio();
+    ruqyahRecCurrent = ra;
+    const player = $('#ruqyahRecPlayer');
+    const now = $('#ruqyahRecNow');
+    const sub = $('#ruqyahRecNowSub');
+    const time = $('#ruqyahRecTime');
+    if (now) now.textContent = ra.title;
+    if (sub) sub.textContent = ruqyahRecSheikh(ra) + ' • ' + ra.tags.join('، ') + ' • ' + ruqyahRecDur(ra.sec);
+    if (time) time.textContent = '٠:٠٠ / ' + ruqyahRecClock(ra.sec);
+    if (player) player.hidden = false;
+    audio.src = ruqyahRecUrl(ra);
+    const p = audio.play();
+    if (p && p.catch) p.catch(() => {
+      toast('تعذر تشغيل التسجيل — جرّب مرة أخرى');
+      ruqyahRecStop();
+    });
+    ruqyahRecSyncUI();
+  }
+
+  function renderRuqyahRecChips() {
+    const box = $('#ruqyahRecChips');
+    if (!box || box.childElementCount) return;
+    box.innerHTML = RUQYAH_REC_TAGS.map((t) =>
+      '<button class="rr-chip' + (t.key === 'all' ? ' is-active' : '') + '" type="button" data-tag="' + t.key + '" aria-pressed="' + (t.key === 'all') + '">' + t.label + '</button>'
+    ).join('');
+  }
+
+  function renderRuqyahRec() {
+    const list = $('#ruqyahRecList');
+    if (!list) return;
+    const all = ruqyahRecList();
+    const shown = all.filter(ruqyahRecMatches);
+    const count = $('#ruqyahRecCount');
+    if (count) count.textContent = 'المعروض: ' + arNum(shown.length) + ' من ' + arNum(all.length);
+    if (!shown.length) {
+      list.innerHTML = '<li class="rr-empty card">لا توجد تسجيلات مطابقة — جرّب غرضًا آخر أو امسح البحث.</li>';
+    } else {
+      list.innerHTML = shown.map((ra) => {
+        const tags = ra.tags.map((t) => '<span class="rr-tag">' + esc(t) + '</span>').join('');
+        return '<li class="rr-item card">' +
+          '<button class="rr-play" type="button" data-ra="' + esc(ra.id) + '" data-title="' + esc(ra.title) + '" aria-label="تشغيل: ' + esc(ra.title) + '">' +
+            '<svg aria-hidden="true" focusable="false" class="icon"><use href="#i-play"></use></svg>' +
+          '</button>' +
+          '<div class="rr-copy">' +
+            '<strong>' + esc(ra.title) + '</strong>' +
+            '<div class="rr-meta"><span class="rr-sheikh">' + esc(ruqyahRecSheikh(ra)) + '</span>' +
+              '<span class="rr-tags">' + tags + '</span>' +
+              '<span class="rr-dur">' + ruqyahRecDur(ra.sec) + '</span></div>' +
+          '</div>' +
+          '<a class="rr-src" href="https://archive.org/details/' + encodeURIComponent(ra.archiveId) + '" target="_blank" rel="noopener noreferrer">المصدر</a>' +
+        '</li>';
+      }).join('');
+    }
+    ruqyahRecSyncUI();
+  }
+
+  function initRuqyahRec() {
+    renderRuqyahRecChips();
+    renderRuqyahRec();
+    const chips = $('#ruqyahRecChips');
+    if (chips) {
+      chips.addEventListener('click', (e) => {
+        const btn = e.target.closest('.rr-chip');
+        if (!btn) return;
+        ruqyahRecTag = btn.dataset.tag || 'all';
+        $$('.rr-chip', chips).forEach((c) => {
+          const on = c === btn;
+          c.classList.toggle('is-active', on);
+          c.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        renderRuqyahRec();
+      });
+    }
+    const search = $('#ruqyahRecSearch');
+    if (search) {
+      search.addEventListener('input', () => {
+        ruqyahRecQuery = search.value.trim();
+        renderRuqyahRec();
+      });
+    }
+    const list = $('#ruqyahRecList');
+    if (list) {
+      list.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-ra]');
+        if (!btn) return;
+        const ra = ruqyahRecList().find((x) => x.id === btn.dataset.ra);
+        if (ra) ruqyahRecPlay(ra);
+      });
+    }
+    const stop = $('#ruqyahRecStop');
+    if (stop) stop.addEventListener('click', ruqyahRecStop);
+  }
+
   function init() {
     consumeSyncAuthHash();
     initTheme();
@@ -10358,6 +10585,7 @@
     initSound();
     initAzkar();
     initRuqyah();
+    initRuqyahRec();
     initQuiz();
     initReciterPickers();
     loadTasbihState();

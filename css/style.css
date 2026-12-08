@@ -5959,6 +5959,310 @@ kbd {
   font-size: 12px;
   color: var(--muted);
 }
+
+/* ---------- تسجيلات الرقية الشرعية الكاملة ---------- */
+.ruqyah-rec {
+  margin: 26px 0 22px;
+}
+.rr-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.rr-head .feature-icon {
+  margin: 0;
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+}
+.rr-head-copy {
+  min-width: 0;
+}
+.rr-head-copy .overline {
+  display: inline-block;
+}
+.rr-head-copy h2 {
+  font-size: clamp(19px, 2.2vw, 23px);
+  margin: 3px 0 4px;
+  color: var(--text-strong);
+}
+.rr-head-copy p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+  max-width: 78ch;
+}
+#ruqyahRecCount {
+  font-weight: 700;
+  color: var(--gold-text-strong);
+  white-space: nowrap;
+}
+.rr-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 16px 0 14px;
+}
+.rr-chips {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.rr-chip {
+  border: 1px solid var(--gold-line);
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.rr-chip:hover {
+  border-color: var(--gold);
+  color: var(--text);
+}
+.rr-chip.is-active {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  color: var(--gold-text-strong);
+}
+.rr-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 240px;
+  flex: 1 1 240px;
+  max-width: 340px;
+  height: 42px;
+  padding: 0 13px;
+  border: 1px solid var(--gold-line);
+  border-radius: 11px;
+  background: var(--field);
+  color: var(--muted);
+}
+.rr-search .icon {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+}
+.rr-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: 0;
+}
+.rr-search:focus-within {
+  border-color: var(--gold);
+}
+.rr-now {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, 2fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  background: var(--gold-soft);
+  border-color: var(--gold);
+}
+.rr-now-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rr-now-copy strong {
+  font-size: 13.5px;
+  color: var(--text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rr-now-copy small {
+  font-size: 11.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rr-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--gold-line);
+  overflow: hidden;
+}
+.rr-track span {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: var(--gold);
+  border-radius: inherit;
+  transition: width 0.3s linear;
+}
+.rr-clock {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold-text-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rr-stop-btn {
+  padding: 7px 14px;
+  font-size: 12.5px;
+}
+.rr-list {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+.rr-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.rr-item:hover {
+  border-color: var(--gold);
+}
+.rr-item.is-playing {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold-soft);
+  background: var(--gold-soft);
+}
+.rr-play {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--gold-line);
+  background: var(--surface-2);
+  color: var(--gold-text-strong);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, border-color 0.2s;
+}
+.rr-play .icon {
+  width: 18px;
+  height: 18px;
+}
+.rr-play:hover {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+}
+.rr-item.is-playing .rr-play {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #10201a;
+}
+.rr-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rr-copy strong {
+  font-size: 13.5px;
+  color: var(--text-strong);
+  line-height: 1.45;
+}
+.rr-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+.rr-sheikh {
+  font-weight: 700;
+  color: var(--gold-text-strong);
+}
+.rr-tags {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.rr-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-line);
+  background: var(--surface-2);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.rr-dur {
+  white-space: nowrap;
+}
+.rr-src {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 1px dashed var(--gold-line);
+  white-space: nowrap;
+}
+.rr-src:hover {
+  color: var(--gold-text-strong);
+  border-color: var(--gold);
+}
+.rr-empty {
+  grid-column: 1 / -1;
+  padding: 18px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.rr-note {
+  margin: 12px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+@media (max-width: 1080px) {
+  .rr-list {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .rr-toolbar {
+    align-items: stretch;
+  }
+  .rr-search {
+    max-width: none;
+  }
+  .rr-search input {
+    font-size: 16px;
+  }
+  .rr-now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .rr-now-copy {
+    flex: 1 1 100%;
+  }
+  .rr-track {
+    flex: 1 1 100%;
+  }
+}
 .ruqyah-tabs {
   flex-wrap: nowrap;
   overflow-x: auto;

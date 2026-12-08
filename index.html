@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=61" />
+  <link rel="stylesheet" href="css/style.css?v=62" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -831,6 +831,35 @@
 
         <div class="tabs ruqyah-tabs reveal" id="ruqyahTabs" role="tablist" aria-label="أقسام الرقية الشرعية"></div>
         <div class="ruqyah-content notranslate" id="ruqyahContent" translate="no" aria-live="polite"></div>
+
+        <section class="ruqyah-rec reveal" id="ruqyahRecSection" aria-labelledby="ruqyahRecTitle">
+          <div class="rr-head">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-headphones"></use></svg></span>
+            <div class="rr-head-copy">
+              <span class="overline">بأصوات القرّاء</span>
+              <h2 id="ruqyahRecTitle">تسجيلات الرقية الشرعية كاملة</h2>
+              <p>تسجيلات رقية كاملة مصنّفة حسب الغرض — العين، الحسد، السحر، المس، المنزل، أو شاملة لكل شيء — مع اسم القارئ ومدة التسجيل. <span id="ruqyahRecCount"></span></p>
+            </div>
+          </div>
+          <div class="rr-toolbar">
+            <div class="rr-chips" id="ruqyahRecChips" role="group" aria-label="تصفية التسجيلات حسب الغرض"></div>
+            <label class="rr-search">
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
+              <input id="ruqyahRecSearch" type="search" placeholder="ابحث باسم الشيخ أو عنوان التسجيل…" aria-label="ابحث في تسجيلات الرقية">
+            </label>
+          </div>
+          <div class="rr-now card" id="ruqyahRecPlayer" hidden>
+            <div class="rr-now-copy">
+              <strong id="ruqyahRecNow">—</strong>
+              <small id="ruqyahRecNowSub"></small>
+            </div>
+            <div class="rr-track" aria-hidden="true"><span id="ruqyahRecBar"></span></div>
+            <span class="rr-clock" id="ruqyahRecTime" dir="ltr">٠:٠٠ / ٠:٠٠</span>
+            <button class="btn btn-ghost rr-stop-btn" id="ruqyahRecStop" type="button">إيقاف</button>
+          </div>
+          <ul class="rr-list" id="ruqyahRecList"></ul>
+          <p class="rr-note">التسجيلات من أرشيف الإنترنت (archive.org)، ولكل تسجيل رابط مصدره. الاستماع يحتاج اتصالًا بالإنترنت، والتسجيلات بجودة المصدر نفسه.</p>
+        </section>
 
         <p class="source-note">نصوص الآيات من مصحف حفص عن عاصم، والأدعية من الصحيحين والسنن بذكر أرقامها. الرقية سبب، والشفاء من الله وحده، ولا تُغني عن مراجعة الطبيب عند الحاجة.</p>
       </div>
@@ -2069,11 +2098,12 @@
   <script src="js/data/azkar.js" defer></script>
   <script src="js/data/duas.js" defer></script>
   <script src="js/data/ruqyah.js" defer></script>
+  <script src="js/data/ruqyah-audio.js" defer></script>
   <script src="js/data/quran-pages.js" defer></script>
   <script src="js/data/tafsirs.js" defer></script>
   <script src="js/data/languages.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=61" defer></script>
+  <script src="js/app.js?v=62" defer></script>
 </body>
 </html>
