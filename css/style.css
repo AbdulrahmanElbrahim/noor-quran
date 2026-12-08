@@ -6383,10 +6383,11 @@ kbd {
 .ruqyah-ayahs {
   margin-top: 14px;
   font-family: var(--font-uthmani);
-  font-size: clamp(20px, 2vw, 26px);
-  line-height: 2.25;
+  font-size: clamp(21px, 2.05vw, 27px);
+  line-height: 2.3;
   color: var(--text-strong);
-  text-align: start;
+  text-align: center;
+  text-wrap: pretty;
   word-spacing: 0.02em;
 }
 .ruqyah-ayah {
@@ -6411,32 +6412,38 @@ kbd {
   vertical-align: 0.08em;
 }
 .ruqyah-dua {
-  margin: 12px 0 0;
+  margin: 12px auto 0;
+  max-width: 92ch;
   font-family: var(--font-quran);
-  font-size: clamp(19px, 1.9vw, 24px);
-  line-height: 2.05;
+  font-size: clamp(20px, 2vw, 25px);
+  line-height: 2.15;
   color: var(--text-strong);
+  text-align: center;
+  text-wrap: pretty;
 }
 .ruqyah-manner {
-  margin: 9px 0 0;
+  margin: 9px auto 0;
   max-width: 92ch;
   font-size: 13px;
   line-height: 1.9;
   color: var(--gold-text);
+  text-align: center;
 }
 .ruqyah-fadl {
-  margin: 10px 0 0;
+  margin: 10px auto 0;
   max-width: 92ch;
   font-size: 13.5px;
   line-height: 2;
   color: var(--muted);
+  text-align: center;
 }
 .ruqyah-text-item {
-  margin: 10px 0 0;
+  margin: 10px auto 0;
   max-width: 92ch;
-  font-size: 15.5px;
-  line-height: 2;
+  font-size: 16px;
+  line-height: 2.05;
   color: var(--text-strong);
+  text-align: center;
 }
 .ruqyah-item-foot {
   display: flex;
