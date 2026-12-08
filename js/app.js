@@ -9221,7 +9221,7 @@
     typing: 'اكتب الكلمة',
     trueFalse: 'صواب أم خطأ؟',
     order: 'رتّب الآيات',
-    surahInfo: 'معلومات السور',
+    surahInfo: 'معلومات السورة',
     listen: 'استمع واختر'
   };
   const QUIZ_WORD_RE = /^[\u0600-\u06FF\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]+$/;
@@ -9307,9 +9307,32 @@
     return { from: a, to: b };
   }
 
+  function quizNormalizeSurah(n) {
+    const v = Math.round(Number(n));
+    const max = window.SURAH_META ? window.SURAH_META.length : 114;
+    return v >= 1 && v <= max ? v : null;
+  }
+
+  function quizSurahSpan(n) {
+    const pages = window.QURAN_PAGES;
+    const meta = window.SURAH_META;
+    if (!pages || !meta || !meta[n - 1]) return [1, QUIZ_PAGE_MAX];
+    let g = 0;
+    for (let s = 1; s < n; s++) g += Number(meta[s - 1].count) || 0;
+    const count = Number(meta[n - 1].count) || 0;
+    if (!count) return [1, QUIZ_PAGE_MAX];
+    return [Number(pages[g]) || 1, Number(pages[g + count - 1]) || QUIZ_PAGE_MAX];
+  }
+
   let quizRange = (function () {
     const saved = Store.get('quizRange', null);
-    return quizNormalizeRange(saved && saved.from, saved && saved.to);
+    const base = quizNormalizeRange(saved && saved.from, saved && saved.to);
+    const surah = quizNormalizeSurah(saved && saved.surah);
+    if (surah != null) {
+      const span = quizSurahSpan(surah);
+      return { surah: surah, from: span[0], to: span[1] };
+    }
+    return { surah: null, from: base.from, to: base.to };
   })();
 
   let quizJuzSpansCache = null;
@@ -9346,6 +9369,17 @@
     return out;
   }
 
+  function quizCurrentPool() {
+    const meta = window.SURAH_META;
+    if (quizRange.surah != null && meta && meta[quizRange.surah - 1]) {
+      const out = [];
+      const count = Number(meta[quizRange.surah - 1].count) || 0;
+      for (let a = 1; a <= count; a++) out.push({ s: quizRange.surah, a: a });
+      return out;
+    }
+    return quizRangePool(quizRange.from, quizRange.to);
+  }
+
   function quizArabicCount(n, one, two, few, many) {
     if (n === 1) return one;
     if (n === 2) return two;
@@ -9354,7 +9388,12 @@
   }
 
   function quizRangeSummaryText() {
-    const stats = quizRangePool(quizRange.from, quizRange.to);
+    const stats = quizCurrentPool();
+    if (quizRange.surah != null && window.SURAH_META && window.SURAH_META[quizRange.surah - 1]) {
+      const name = window.SURAH_META[quizRange.surah - 1].name;
+      if (!stats.length) return 'سورة ' + name + ' — لا توجد آيات في هذا النطاق';
+      return 'سورة ' + name + ' — ' + quizArabicCount(stats.length, 'آية واحدة', 'آيتين', 'آيات', 'آية');
+    }
     const surahs = new Set();
     for (let i = 0; i < stats.length; i++) surahs.add(stats[i].s);
     let label = quizRange.from === quizRange.to
@@ -9371,9 +9410,12 @@
     const fromEl = $('#quizPageFrom');
     const toEl = $('#quizPageTo');
     const juzEl = $('#quizJuzSelect');
+    const surahEl = $('#quizSurahSelect');
     const summary = $('#quizRangeSummary');
+    const locked = quizRange.surah != null;
     if (fromEl) fromEl.value = quizRange.from;
     if (toEl) toEl.value = quizRange.to;
+    if (surahEl) surahEl.value = locked ? String(quizRange.surah) : 'all';
     if (juzEl) {
       const spans = quizJuzSpans();
       let match = 'all';
@@ -9383,21 +9425,45 @@
           break;
         }
       }
-      juzEl.value = match;
+      juzEl.value = locked ? 'all' : match;
+      juzEl.disabled = locked;
     }
+    if (fromEl) fromEl.disabled = locked;
+    if (toEl) toEl.disabled = locked;
     if (summary) {
       summary.textContent = quizRangeSummaryText();
-      summary.classList.toggle('is-empty', !quizRangePool(quizRange.from, quizRange.to).length);
+      summary.classList.toggle('is-empty', !quizCurrentPool().length);
     }
   }
 
-  function setQuizRange(from, to) {
-    quizRange = quizNormalizeRange(from, to);
+  function setQuizRange(from, to, surah) {
+    const base = quizNormalizeRange(from, to);
+    quizRange = { surah: quizNormalizeSurah(surah), from: base.from, to: base.to };
     Store.set('quizRange', quizRange);
     quizUpdateRangeUI();
   }
 
+  function setQuizSurah(surah) {
+    if (surah == null) {
+      setQuizRange(1, QUIZ_PAGE_MAX, null);
+      return;
+    }
+    const span = quizSurahSpan(surah);
+    setQuizRange(span[0], span[1], surah);
+  }
+
   function initQuizRange() {
+    const surahEl = $('#quizSurahSelect');
+    if (surahEl && !surahEl.options.length) {
+      let html = '<option value="all">كل السور</option>';
+      const meta = window.SURAH_META || [];
+      for (let s = 1; s <= meta.length; s++) html += '<option value="' + s + '">' + esc(meta[s - 1].name) + '</option>';
+      surahEl.innerHTML = html;
+      surahEl.addEventListener('change', () => {
+        if (surahEl.value === 'all') setQuizSurah(null);
+        else setQuizSurah(Number(surahEl.value));
+      });
+    }
     const juzEl = $('#quizJuzSelect');
     if (juzEl && !juzEl.options.length) {
       let html = '<option value="all">كل الأجزاء</option>';
@@ -9405,17 +9471,17 @@
       juzEl.innerHTML = html;
       juzEl.addEventListener('change', () => {
         if (juzEl.value === 'all') {
-          setQuizRange(1, QUIZ_PAGE_MAX);
+          setQuizRange(1, QUIZ_PAGE_MAX, null);
           return;
         }
         const span = quizJuzSpans()[Number(juzEl.value) - 1] || [1, QUIZ_PAGE_MAX];
-        setQuizRange(span[0], span[1]);
+        setQuizRange(span[0], span[1], null);
       });
     }
     const fromEl = $('#quizPageFrom');
     const toEl = $('#quizPageTo');
-    if (fromEl) fromEl.addEventListener('change', () => setQuizRange(fromEl.value, toEl ? toEl.value : quizRange.to));
-    if (toEl) toEl.addEventListener('change', () => setQuizRange(fromEl ? fromEl.value : quizRange.from, toEl.value));
+    if (fromEl) fromEl.addEventListener('change', () => setQuizRange(fromEl.value, toEl ? toEl.value : quizRange.to, null));
+    if (toEl) toEl.addEventListener('change', () => setQuizRange(fromEl ? fromEl.value : quizRange.from, toEl.value, null));
     quizUpdateRangeUI();
   }
 
@@ -9530,8 +9596,12 @@
     return out;
   }
 
+  function quizRandomAyahForBlank(maxLen) {
+    return quizRandomAyah(maxLen, 5) || quizRandomAyah(maxLen, 3) || quizRandomAyah(maxLen, 2);
+  }
+
   function quizBuildComplete() {
-    const ay = quizRandomAyah(150, 5);
+    const ay = quizRandomAyahForBlank(150);
     if (!ay) return null;
     const blank = quizBlankAyah(ay.text);
     if (!blank) return null;
@@ -9584,7 +9654,7 @@
         a = 0;
       }
       const meta = quizMeta(s);
-      if (Number(meta.count) < 4) continue;
+      if (Number(meta.count) < 3) continue;
       if (!a) a = quizRand(Number(meta.count)) + 1;
       const key = s + ':' + a;
       if (used.has(key)) continue;
@@ -9597,7 +9667,7 @@
         title: 'رقم الآية',
         promptHtml: '<p class="quiz-ask">في سورة «' + esc(meta.name) + '»، ما رقم هذه الآية؟</p>' +
           quizAyahCard(esc(text), ''),
-        options: quizNumberOptions(a, Number(meta.count), 4),
+        options: quizNumberOptions(a, Number(meta.count), Math.min(4, Number(meta.count))),
         correctLabel: 'الآية ' + arNum(a),
         explainHtml: 'هذه الآية رقم ' + arNum(a) + ' من سورة ' + esc(meta.name) + '.',
         ref: { s: s, a: a }
@@ -9607,7 +9677,7 @@
   }
 
   function quizBuildTyping() {
-    const ay = quizRandomAyah(140, 5);
+    const ay = quizRandomAyahForBlank(140);
     if (!ay) return null;
     const blank = quizBlankAyah(ay.text);
     if (!blank) return null;
@@ -9676,7 +9746,7 @@
         start = 0;
       }
       const list = window.QURAN_TEXT[s - 1];
-      if (!list || list.length < 5) continue;
+      if (!list || list.length < 3) continue;
       if (!pool) start = quizRand(list.length - 2);
       if (start + 2 >= list.length) continue;
       const key = 'o:' + s + ':' + start;
@@ -9714,7 +9784,7 @@
       return {
         mode: 'surahInfo',
         kind: 'mcq',
-        title: 'معلومات السور',
+        title: 'معلومات السورة',
         promptHtml: '<p class="quiz-ask">سورة «' + esc(meta.name) + '» هي سورة:</p>',
         options: quizShuffle([
           { label: 'مكية', correct: type === 'مكية' },
@@ -9728,7 +9798,7 @@
     return {
       mode: 'surahInfo',
       kind: 'mcq',
-      title: 'معلومات السور',
+      title: 'معلومات السورة',
       promptHtml: '<p class="quiz-ask">كم عدد آيات سورة «' + esc(meta.name) + '»؟</p>',
       options: quizNumberOptions(Number(meta.count), Math.max(20, Number(meta.count) + 10), 4),
       correctLabel: arNum(Number(meta.count)) + ' آية',
@@ -10064,7 +10134,7 @@
     quizSession.score = 0;
     quizSession.reviews = {};
     quizSession.used = new Set();
-    quizSession.pool = window.QURAN_PAGES ? quizRangePool(quizRange.from, quizRange.to) : null;
+    quizSession.pool = (window.QURAN_PAGES || quizRange.surah != null) ? quizCurrentPool() : null;
     quizSession.poolSurahs = null;
     if (quizSession.pool) {
       quizSession.poolSurahs = [];

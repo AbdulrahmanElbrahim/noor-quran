@@ -6775,8 +6775,15 @@ kbd {
   gap: 10px;
   flex-wrap: wrap;
 }
+.quiz-range-surah {
+  min-width: 170px;
+}
 .quiz-range-juz {
   min-width: 150px;
+}
+.quiz-range-fields :disabled {
+  opacity: .5;
+  cursor: not-allowed;
 }
 .quiz-range-page {
   display: flex;
@@ -6818,6 +6825,9 @@ kbd {
   }
   .quiz-range-fields {
     width: 100%;
+  }
+  .quiz-range-surah {
+    flex: 1 1 100%;
   }
   .quiz-range-juz {
     flex: 1 1 100%;

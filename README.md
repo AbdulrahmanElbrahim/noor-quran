@@ -271,7 +271,7 @@ site/
 - **نص المصحف** في `js/data/quran.js` (~1.3 ميجا) لا يُحمَّل إلا عند فتح صفحة المصحف، لتسريع الفتح الأول. أما `quran-pages.js` فصغير ويُحمَّل دائمًا ليعمل وضع الصفحات فورًا.
 - **بعد أي تعديل على `index.html` أو CSS/JS**: غيّر رقم الكاش في أول `sw.js`، **وغيّر أيضًا رقم `?v=` في وسَمَي `css/style.css?v=…` و`js/app.js?v=…` داخل `index.html` إلى نفس الرقم**:
   ```js
-  const CACHE = 'noor-quran-v64';   // ← اجعلها v64 ثم v65 ... عند كل تحديث
+  const CACHE = 'noor-quran-v65';   // ← اجعلها v65 ثم v66 ... عند كل تحديث
   ```
   ```html
   <link rel="stylesheet" href="css/style.css?v=63" />
