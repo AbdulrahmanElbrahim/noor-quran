@@ -10361,6 +10361,10 @@
   let ruqyahRecQuery = '';
   let ruqyahRecAudio = null;
   let ruqyahRecCurrent = null;
+  let ruqyahRecSeeking = false;
+  let ruqyahRecSeekTarget = null;
+  let ruqyahRecSeekFrac = null;
+  let ruqyahRecSeekRetry = 0;
 
   function ruqyahRecList() {
     return Array.isArray(window.RUQYAH_AUDIO) ? window.RUQYAH_AUDIO : [];
@@ -10411,23 +10415,65 @@
     });
   }
 
+  function ruqyahRecPaintSeek() {
+    const audio = ruqyahRecAudio;
+    const seek = $('#ruqyahRecSeek');
+    const time = $('#ruqyahRecTime');
+    if (!audio || !seek || !ruqyahRecCurrent) return;
+    const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(ruqyahRecCurrent.sec) || 0;
+    const target = ruqyahRecSeekTarget != null
+      ? ruqyahRecSeekTarget
+      : ruqyahRecSeekFrac != null && dur
+        ? ruqyahRecSeekFrac * dur
+        : null;
+    const pct = ruqyahRecSeeking
+      ? Math.min(100, Math.max(0, Number(seek.value) / 10))
+      : target != null && dur
+        ? Math.min(100, Math.max(0, (target / dur) * 100))
+        : (dur ? Math.min(100, Math.max(0, (audio.currentTime / dur) * 100)) : 0);
+    if (!ruqyahRecSeeking) seek.value = String(Math.round(pct * 10));
+    seek.style.background = 'linear-gradient(to right, var(--gold) ' + pct + '%, var(--gold-line) ' + pct + '%)';
+    if (time) {
+      const shown = target != null ? target : audio.currentTime;
+      time.textContent = ruqyahRecClock(shown) + ' / ' + ruqyahRecClock(dur);
+    }
+  }
+
   function ruqyahRecTick() {
     const audio = ruqyahRecAudio;
-    const cur = ruqyahRecCurrent;
-    if (!audio || !cur) return;
-    const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(cur.sec) || 0;
-    const bar = $('#ruqyahRecBar');
-    const time = $('#ruqyahRecTime');
-    if (bar && dur) bar.style.width = Math.min(100, (audio.currentTime / dur) * 100) + '%';
-    if (time) time.textContent = ruqyahRecClock(audio.currentTime) + ' / ' + ruqyahRecClock(dur);
+    if (audio && ruqyahRecSeekFrac != null && isFinite(audio.duration) && audio.duration > 0) {
+      const at = ruqyahRecSeekFrac * audio.duration;
+      ruqyahRecSeekFrac = null;
+      ruqyahRecSeekTarget = at;
+      audio.currentTime = at;
+    }
+    ruqyahRecPaintSeek();
+  }
+
+  function ruqyahRecNudge(delta) {
+    const audio = ruqyahRecAudio;
+    if (!audio || !ruqyahRecCurrent || !isFinite(audio.duration) || audio.duration <= 0) return;
+    audio.currentTime = Math.min(audio.duration, Math.max(0, audio.currentTime + delta));
+    ruqyahRecPaintSeek();
   }
 
   function ruqyahRecEnsureAudio() {
     if (ruqyahRecAudio) return ruqyahRecAudio;
     ruqyahRecAudio = new Audio();
-    ruqyahRecAudio.preload = 'none';
+    ruqyahRecAudio.preload = 'metadata';
     ruqyahRecAudio.addEventListener('timeupdate', ruqyahRecTick);
     ruqyahRecAudio.addEventListener('durationchange', ruqyahRecTick);
+    ruqyahRecAudio.addEventListener('loadedmetadata', ruqyahRecTick);
+    ruqyahRecAudio.addEventListener('seeked', () => {
+      if (ruqyahRecSeekTarget != null && Math.abs(ruqyahRecAudio.currentTime - ruqyahRecSeekTarget) > 2 && ruqyahRecSeekRetry < 3) {
+        ruqyahRecSeekRetry++;
+        ruqyahRecAudio.currentTime = ruqyahRecSeekTarget;
+        return;
+      }
+      ruqyahRecSeekTarget = null;
+      ruqyahRecSeekRetry = 0;
+      ruqyahRecTick();
+    });
     ruqyahRecAudio.addEventListener('play', ruqyahRecSyncUI);
     ruqyahRecAudio.addEventListener('pause', ruqyahRecSyncUI);
     ruqyahRecAudio.addEventListener('ended', () => ruqyahRecStop());
@@ -10442,6 +10488,10 @@
   function ruqyahRecStop() {
     const audio = ruqyahRecAudio;
     ruqyahRecCurrent = null;
+    ruqyahRecSeekTarget = null;
+    ruqyahRecSeekFrac = null;
+    ruqyahRecSeekRetry = 0;
+    ruqyahRecSeeking = false;
     if (audio) {
       try {
         audio.pause();
@@ -10453,8 +10503,13 @@
     }
     const player = $('#ruqyahRecPlayer');
     if (player) player.hidden = true;
-    const bar = $('#ruqyahRecBar');
-    if (bar) bar.style.width = '0%';
+    const seek = $('#ruqyahRecSeek');
+    if (seek) {
+      seek.value = '0';
+      seek.style.background = '';
+    }
+    const time = $('#ruqyahRecTime');
+    if (time) time.textContent = '٠:٠٠ / ٠:٠٠';
     ruqyahRecSyncUI();
   }
 
@@ -10480,13 +10535,22 @@
     if (ruqyahPlaying) ruqyahStop(false);
     quizStopAudio();
     ruqyahRecCurrent = ra;
+    ruqyahRecSeeking = false;
+    ruqyahRecSeekTarget = null;
+    ruqyahRecSeekFrac = null;
+    ruqyahRecSeekRetry = 0;
     const player = $('#ruqyahRecPlayer');
     const now = $('#ruqyahRecNow');
     const sub = $('#ruqyahRecNowSub');
     const time = $('#ruqyahRecTime');
+    const seek = $('#ruqyahRecSeek');
     if (now) now.textContent = ra.title;
     if (sub) sub.textContent = ruqyahRecSheikh(ra) + ' • ' + ra.tags.join('، ') + ' • ' + ruqyahRecDur(ra.sec);
     if (time) time.textContent = '٠:٠٠ / ' + ruqyahRecClock(ra.sec);
+    if (seek) {
+      seek.value = '0';
+      seek.style.background = '';
+    }
     if (player) player.hidden = false;
     audio.src = ruqyahRecUrl(ra);
     const p = audio.play();
@@ -10569,6 +10633,39 @@
     }
     const stop = $('#ruqyahRecStop');
     if (stop) stop.addEventListener('click', ruqyahRecStop);
+    const seek = $('#ruqyahRecSeek');
+    if (seek) {
+      seek.addEventListener('input', () => {
+        const audio = ruqyahRecAudio;
+        if (!audio || !ruqyahRecCurrent || !isFinite(audio.duration) || audio.duration <= 0) return;
+        ruqyahRecSeeking = true;
+        const at = (Number(seek.value) / 1000) * audio.duration;
+        const time = $('#ruqyahRecTime');
+        if (time) time.textContent = ruqyahRecClock(at) + ' / ' + ruqyahRecClock(audio.duration);
+        ruqyahRecPaintSeek();
+      });
+      seek.addEventListener('change', () => {
+        const audio = ruqyahRecAudio;
+        ruqyahRecSeeking = false;
+        ruqyahRecSeekRetry = 0;
+        if (!audio || !ruqyahRecCurrent) return;
+        const frac = Number(seek.value) / 1000;
+        if (!isFinite(audio.duration) || audio.duration <= 0) {
+          ruqyahRecSeekFrac = frac;
+          ruqyahRecSeekTarget = null;
+          ruqyahRecPaintSeek();
+          return;
+        }
+        ruqyahRecSeekFrac = null;
+        ruqyahRecSeekTarget = frac * audio.duration;
+        audio.currentTime = ruqyahRecSeekTarget;
+        ruqyahRecPaintSeek();
+      });
+    }
+    const back = $('#ruqyahRecBack');
+    if (back) back.addEventListener('click', () => ruqyahRecNudge(-10));
+    const fwd = $('#ruqyahRecFwd');
+    if (fwd) fwd.addEventListener('click', () => ruqyahRecNudge(10));
   }
 
   function init() {

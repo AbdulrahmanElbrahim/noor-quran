@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=62" />
+  <link rel="stylesheet" href="css/style.css?v=63" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -853,9 +853,13 @@
               <strong id="ruqyahRecNow">—</strong>
               <small id="ruqyahRecNowSub"></small>
             </div>
-            <div class="rr-track" aria-hidden="true"><span id="ruqyahRecBar"></span></div>
             <span class="rr-clock" id="ruqyahRecTime" dir="ltr">٠:٠٠ / ٠:٠٠</span>
             <button class="btn btn-ghost rr-stop-btn" id="ruqyahRecStop" type="button">إيقاف</button>
+            <div class="rr-seek">
+              <button class="rr-skip" id="ruqyahRecBack" type="button" aria-label="تأخير ١٠ ثوانٍ" title="تأخير ١٠ ثوانٍ">−١٠</button>
+              <input class="rr-range" id="ruqyahRecSeek" type="range" min="0" max="1000" step="1" value="0" aria-label="الانتقال داخل التسجيل">
+              <button class="rr-skip" id="ruqyahRecFwd" type="button" aria-label="تقديم ١٠ ثوانٍ" title="تقديم ١٠ ثوانٍ">+١٠</button>
+            </div>
           </div>
           <ul class="rr-list" id="ruqyahRecList"></ul>
           <p class="rr-note">التسجيلات من أرشيف الإنترنت (archive.org)، ولكل تسجيل رابط مصدره. الاستماع يحتاج اتصالًا بالإنترنت، والتسجيلات بجودة المصدر نفسه.</p>
@@ -2104,6 +2108,6 @@
   <script src="js/data/languages.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=62" defer></script>
+  <script src="js/app.js?v=63" defer></script>
 </body>
 </html>
