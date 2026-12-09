@@ -734,6 +734,7 @@
     }
     if (page === 'prayer') ensurePrayer(false);
     if (page === 'radio' && !window.QURAN_TEXT) ensureQuran().catch(() => {});
+    if (page === 'radio') radioAutoplayOnOpen();
     if (page === 'azkar') {
       const tabs = $('#azkarTabs');
       const box = $('#azkarList');
@@ -1091,19 +1092,25 @@
     }
   }
 
-  function startStation(st) {
+  function startStation(st, options) {
     if (!st || !radio) return;
+    const follow = !options || options.follow !== false;
     if (ruqyahPlaying) ruqyahStop(false);
     if (radioSyncOn) radioSyncStop(true);
     if (state.currentStation && state.currentStation.url === st.url) {
       if (radio.paused) {
         state.loading = true;
         updatePlaybackUI();
-        radio.play().catch(() => {
-          state.loading = false;
-          updatePlaybackUI();
-          toast('تعذر استئناف البث — جرّب إذاعة أخرى');
-        });
+        const p = radio.play();
+        if (p && p.catch) {
+          p.catch((err) => {
+            state.loading = false;
+            updatePlaybackUI();
+            toast(err && err.name === 'NotAllowedError'
+              ? 'المتصفح منع التشغيل التلقائي — اضغط زر التشغيل لبدء الإذاعة'
+              : 'تعذر استئناف البث — جرّب إذاعة أخرى');
+          });
+        }
       } else {
         radio.pause();
       }
@@ -1135,9 +1142,11 @@
         if (err && err.name === 'AbortError') return;
         state.loading = false;
         updatePlaybackUI();
-        toast('تعذر تشغيل «' + st.name + '» — جرّب إذاعة أخرى');
+        toast(err && err.name === 'NotAllowedError'
+          ? 'المتصفح منع التشغيل التلقائي — اضغط زر التشغيل لبدء الإذاعة'
+          : 'تعذر تشغيل «' + st.name + '» — جرّب إذاعة أخرى');
       });
-      if (p.then) p.then(() => maybeFollowStation(st)).catch(() => {});
+      if (p.then) p.then(() => { if (follow) maybeFollowStation(st); }).catch(() => {});
     }
 
     clearTimeout(state.loadTimeout);
@@ -1157,6 +1166,19 @@
 
   function playCairo() {
     if (CAIRO) startStation(CAIRO);
+  }
+
+  let lastRadioAutoplay = 0;
+  function radioAutoplayOnOpen(force) {
+    if (!radio) return;
+    if (!force && state.page !== 'radio') return;
+    if (Date.now() - lastRadioAutoplay < 1500) return;
+    if (radioSyncOn || listenMode) return;
+    if (state.currentStation && !radio.paused) return;
+    const st = state.currentStation || CAIRO || STATIONS[0];
+    if (!st) return;
+    lastRadioAutoplay = Date.now();
+    startStation(st, { follow: false });
   }
 
   function stepStation(dir) {
@@ -1232,6 +1254,13 @@
   function initPlayer() {
     initRadioAudio();
     mediaSessionSetup();
+
+    document.addEventListener('click', (e) => {
+      const link = e.target && e.target.closest ? e.target.closest('a[href="#radio"]') : null;
+      if (!link || e.defaultPrevented) return;
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      radioAutoplayOnOpen(true);
+    });
 
     const playBtn = $('#playerPlay');
     if (playBtn) {

@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=73" />
+  <link rel="stylesheet" href="css/style.css?v=74" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -443,6 +443,7 @@
           <h3>لا توجد نتائج</h3>
           <p>جرّب اسمًا آخر أو اختر تصنيفًا مختلفًا.</p>
         </div>
+        <p class="source-note">مصدر قائمة الإذاعات والروابط: <a href="https://mp3quran.net" target="_blank" rel="noopener">MP3Quran</a> — البثوث ملك لأصحابها، وقد يتوقف بث بعض الإذاعات من المصدر.</p>
       </div>
     </section>
 
@@ -2136,6 +2137,23 @@
           </ul>
           <p class="source-note">لا نعرض أي حديث أو حكم شرعي إلا بعد التحقق من مصدره وتخريجه.</p>
         </section>
+
+        <section class="card sources-card reveal" aria-labelledby="sourcesTitle">
+          <h2 id="sourcesTitle">مصادر البيانات</h2>
+          <p>كل نص أو صوت أو وقت في الموقع منقول من مصدره المعلن، والروابط الأصلية متاحة للرجوع إليها:</p>
+          <ul class="check-list sources-list">
+            <li><a href="https://quran.com" target="_blank" rel="noopener">Quran.com</a> — نص المصحف والرسم العثماني وصوت الكلمة.</li>
+            <li><a href="https://mp3quran.net" target="_blank" rel="noopener">MP3Quran</a> — التلاوات الكاملة وقائمة الإذاعات.</li>
+            <li><a href="https://aladhan.com" target="_blank" rel="noopener">AlAdhan</a> — مواقيت الصلاة.</li>
+            <li><a href="https://sunnah.com" target="_blank" rel="noopener">Sunnah.com</a> عبر <a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener">hadith-api</a> — نصوص الأحاديث ودرجاتها كما وردت في المصدر.</li>
+            <li><a href="https://github.com/spa5k/tafsir_api" target="_blank" rel="noopener">tafsir_api</a> — التفاسير.</li>
+            <li><a href="https://github.com/fawazahmed0/quran-api" target="_blank" rel="noopener">quran-api</a> — ترجمات الآيات.</li>
+            <li><a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a> — بيانات الصفحات والأجزاء.</li>
+            <li><a href="https://cdn.islamic.network" target="_blank" rel="noopener">islamic.network</a> و<a href="https://everyayah.com" target="_blank" rel="noopener">EveryAyah</a> — تلاوات الآيات المفردة.</li>
+            <li><a href="https://praytimes.org" target="_blank" rel="noopener">praytimes.org</a> — أصوات الأذان، و<a href="https://archive.org" target="_blank" rel="noopener">archive.org</a> — تلاوتا الصلاة على النبي ﷺ.</li>
+          </ul>
+          <p class="source-note">البثوث والتسجيلات ملك لأصحابها وتُعرض هنا للاستماع فقط. لا نغيّر النصوص المنقولة، وما لا يتوفر له مصدر موثوق لا نعرضه.</p>
+        </section>
       </div>
     </section>
   </main>
@@ -2558,6 +2576,6 @@
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=73" defer></script>
+  <script src="js/app.js?v=74" defer></script>
 </body>
 </html>
