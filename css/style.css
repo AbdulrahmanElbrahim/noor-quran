@@ -5574,6 +5574,9 @@ html.font-hafs .ayah-num:focus-visible {
   padding: 13px 18px;
   text-align: start;
 }
+.more-quiz {
+  margin-bottom: 14px;
+}
 .more-admin .feature-icon {
   margin: 0;
   flex: 0 0 auto;
