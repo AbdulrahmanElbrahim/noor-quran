@@ -240,6 +240,7 @@
         surah: clamp(Number(savedLastReadRaw.surah) || 1, 1, 114),
         ayah: clamp(Number(savedLastReadRaw.ayah) || 1, 1, 300),
         page: savedLastReadRaw.page ? clamp(Number(savedLastReadRaw.page) || 1, 1, 604) : null,
+        juz: savedLastReadRaw.juz ? clamp(Number(savedLastReadRaw.juz) || 1, 1, 30) : null,
         at: Number(savedLastReadRaw.at) || 0
       }
     : null;
@@ -313,6 +314,8 @@
     ramadan: 'رمضان والصيام — نور الإسلام',
     more: 'كل الأقسام — نور الإسلام',
     account: 'حسابي وتقدم القراءة — نور الإسلام',
+    profile: 'ملفي الشخصي — نور الإسلام',
+    settings: 'إعدادات الحساب — نور الإسلام',
     admin: 'لوحة الزيارات والإحصاءات — نور الإسلام',
     download: 'تحميل تطبيق نور الإسلام'
   };
@@ -371,6 +374,8 @@
     compassHandler: null,
     azkarCat: (AZKAR[0] && AZKAR[0].id) || '',
     azkarCounts: {},
+    azkarCompleted: {},
+    azkarHistory: {},
     tasbih: { i: 0, target: 33, count: 0 },
     sound: {
       adhan: Store.get('adhanOn', false) === true,
@@ -396,6 +401,68 @@
   const favorites = new Set(
     (savedProfile && Array.isArray(savedProfile.favs) ? savedProfile.favs : Store.get('favs', [])) || []
   );
+
+  /* مفضلة القرآن (سور وآيات) — منفصلة عن مفضلة الإذاعات. */
+  const quranFav = {
+    surahs: new Set(
+      (Store.get('quranFavSurahs', []) || []).map((n) => Number(n)).filter((n) => n >= 1 && n <= 114)
+    ),
+    ayat: new Set(
+      (Store.get('quranFavAyat', []) || []).filter((r) => /^\d{1,3}:\d{1,3}$/.test(String(r)))
+    )
+  };
+
+  function saveQuranFav() {
+    Store.set('quranFavSurahs', Array.from(quranFav.surahs).sort((a, b) => a - b));
+    Store.set('quranFavAyat', Array.from(quranFav.ayat));
+  }
+
+  function isSurahFav(n) {
+    return quranFav.surahs.has(Number(n));
+  }
+
+  function isAyahFav(s, a) {
+    return quranFav.ayat.has(Number(s) + ':' + Number(a));
+  }
+
+  function renderSurahFavButton() {
+    const btn = $('#surahFavBtn');
+    if (!btn) return;
+    const on = isSurahFav(state.surah);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.setAttribute('aria-label', on ? 'إزالة السورة من المفضلة' : 'إضافة السورة إلى المفضلة');
+    const cap = btn.querySelector('.btn-caption');
+    if (cap) cap.textContent = on ? 'محفوظة' : 'مفضلة';
+  }
+
+  function toggleSurahFav() {
+    const n = state.surah;
+    if (quranFav.surahs.has(n)) quranFav.surahs.delete(n);
+    else quranFav.surahs.add(n);
+    saveQuranFav();
+    renderSurahFavButton();
+    renderCloudProfile();
+    toast(quranFav.surahs.has(n) ? 'أُضيفت سورة ' + (SURAH_META[n - 1] || {}).name + ' إلى المفضلة' : 'أُزيلت السورة من المفضلة');
+  }
+
+  function renderTafsirFavButton() {
+    const btn = $('#tafsirFavAyah');
+    const v = state.tafsirView;
+    if (!btn || !v) return;
+    const on = isAyahFav(v.surah, v.ayah);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.textContent = on ? 'الآية محفوظة — إزالة من المفضلة' : 'حفظ الآية في المفضلة';
+  }
+
+  function toggleAyahFav(s, a) {
+    const ref = Number(s) + ':' + Number(a);
+    if (quranFav.ayat.has(ref)) quranFav.ayat.delete(ref);
+    else quranFav.ayat.add(ref);
+    saveQuranFav();
+    renderTafsirFavButton();
+    renderCloudProfile();
+    toast(quranFav.ayat.has(ref) ? 'أُضيفت الآية إلى المفضلة' : 'أُزيلت الآية من المفضلة');
+  }
 
   let radio = null;
   let toastTimer = null;
@@ -625,7 +692,7 @@
 
   /* ------------------------- التنقل ------------------------- */
 
-  const PAGES = ['home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'more', 'account', 'admin', 'download'];
+  const PAGES = ['home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'more', 'account', 'profile', 'settings', 'admin', 'download'];
 
   function showPage(page) {
     if (PAGES.indexOf(page) === -1) page = 'home';
@@ -692,6 +759,8 @@
       renderAccount();
       mountGoogleButton();
     }
+    if (page === 'profile') renderCloudProfile();
+    if (page === 'settings') renderCloudSettings();
     if (page === 'download') refreshInstallHint();
     if (page === 'admin') renderAdmin();
     trackPageView(page);
@@ -1832,6 +1901,7 @@
     const bismillah = $('#bismillah');
     if (bismillah) bismillah.hidden = state.quranMode === 'pages' || n === 1 || n === 9;
     syncSurahAudioName();
+    renderSurahFavButton();
     $$('#surahList .surah-item').forEach((item) => {
       item.classList.toggle('active', Number(item.dataset.n) === n);
     });
@@ -2183,8 +2253,11 @@
     const ayah = clamp(Number(patch.ayah) || 1, 1, 300);
     const page = patch.page ? clamp(Number(patch.page) || 1, 1, 604) : pageOfAyah(surah, ayah);
     const prev = state.lastRead;
-    if (prev && prev.surah === surah && prev.ayah === ayah && prev.page === page) return;
-    const next = { surah: surah, ayah: ayah, page: page, at: Date.now() };
+    const juz = window.QURAN_PAGE_JUZ && window.QURAN_PAGE_JUZ[page - 1]
+      ? clamp(Number(window.QURAN_PAGE_JUZ[page - 1]) || 1, 1, 30)
+      : (patch.juz || (prev && prev.juz) || null);
+    if (prev && prev.surah === surah && prev.ayah === ayah && prev.page === page && prev.juz === juz) return;
+    const next = { surah: surah, ayah: ayah, page: page, juz: juz, at: Date.now() };
     state.lastRead = next;
     Store.set('lastSurah', surah);
     if (activeProfileId()) updateActiveProfile((p) => { p.lastRead = next; });
@@ -3647,6 +3720,15 @@
     if (cacheBtn) cacheBtn.addEventListener('click', toggleSurahCache);
     const copy = $('#copySurah');
     if (copy) copy.addEventListener('click', copySurah);
+    const surahFav = $('#surahFavBtn');
+    if (surahFav) surahFav.addEventListener('click', toggleSurahFav);
+    const tafsirFav = $('#tafsirFavAyah');
+    if (tafsirFav) {
+      tafsirFav.addEventListener('click', () => {
+        const v = state.tafsirView;
+        if (v) toggleAyahFav(v.surah, v.ayah);
+      });
+    }
 
     const versesBox = $('#verses');
     if (versesBox) {
@@ -4607,15 +4689,52 @@
 
   /* ------------------------- الأذكار ------------------------- */
 
-  function initAzkarState() {
+  function azkarRaw() {
     const saved = Store.get('azkar', null);
+    return saved && typeof saved === 'object' ? saved : null;
+  }
+
+  function initAzkarState() {
+    const saved = azkarRaw();
+    state.azkarHistory = saved && saved.history && typeof saved.history === 'object' ? saved.history : {};
     if (saved && saved.date === todayKey() && saved.counts) {
       state.azkarCounts = saved.counts;
+      state.azkarCompleted = saved.completed && typeof saved.completed === 'object' ? saved.completed : {};
     } else {
       state.azkarCounts = {};
-      Store.set('azkar', { date: todayKey(), counts: {} });
+      state.azkarCompleted = {};
+      saveAzkarProgress();
     }
     state.azkarCat = (AZKAR[0] && AZKAR[0].id) || '';
+  }
+
+  function saveAzkarProgress() {
+    const history = {};
+    Object.keys(state.azkarHistory || {}).sort().slice(-120).forEach((day) => {
+      const list = state.azkarHistory[day];
+      if (Array.isArray(list) && list.length) history[day] = list.slice(0, 20);
+    });
+    Store.set('azkar', {
+      date: todayKey(),
+      counts: state.azkarCounts,
+      completed: state.azkarCompleted,
+      history: history
+    });
+  }
+
+  function azkarCategoryDone(catId) {
+    const cat = AZKAR.find((c) => c.id === catId);
+    if (!cat) return false;
+    return cat.items.every((item, i) => (state.azkarCounts[zikrKey(catId, i)] || 0) >= item.repeat);
+  }
+
+  function azkarMarkDone(catId) {
+    if (!catId || !azkarCategoryDone(catId)) return;
+    const day = todayKey();
+    state.azkarHistory[day] = Array.isArray(state.azkarHistory[day]) ? state.azkarHistory[day] : [];
+    if (state.azkarHistory[day].indexOf(catId) === -1) state.azkarHistory[day].push(catId);
+    if (!state.azkarCompleted[catId]) state.azkarCompleted[catId] = Date.now();
+    saveAzkarProgress();
   }
 
   function activeAzkarCat() {
@@ -4694,6 +4813,7 @@
 
   function initAzkar() {
     initAzkarState();
+    AZKAR.forEach((cat) => azkarMarkDone(cat.id));
     renderAzkarTabs();
     renderAzkar();
     const tabs = $('#azkarTabs');
@@ -4732,7 +4852,7 @@
         if (current >= repeat) return;
         const next = current + 1;
         state.azkarCounts[key] = next;
-        Store.set('azkar', { date: todayKey(), counts: state.azkarCounts });
+        saveAzkarProgress();
 
         const done = next >= repeat;
         card.classList.toggle('done', done);
@@ -4747,6 +4867,8 @@
         updateAzkarProgress();
         const after = $('#azkarProgress').textContent;
         if (before !== after && after.indexOf('تم بحمد الله') > -1) {
+          azkarMarkDone(cat.id);
+          renderCloudProfile();
           toast('تقبّل الله — أكملت ' + cat.name);
         }
       });
@@ -4963,6 +5085,7 @@
     const count = (window.QURAN_TEXT[s - 1] || []).length || 1;
     const a = clamp(Number(ayah) || 1, 1, count);
     state.tafsirView = { surah: s, ayah: a };
+    renderTafsirFavButton();
     const dialog = $('#tafsirDialog');
     if (!dialog) return;
     if (!dialog.open) {
@@ -6017,6 +6140,7 @@
 
   function safeAvatarUrl(url) {
     const u = String(url || '').trim();
+    if (/^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\/avatars\//i.test(u)) return u;
     return /^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//i.test(u) ? u : '';
   }
 
@@ -7438,6 +7562,7 @@
       surah: state.lastRead && state.lastRead.surah ? state.lastRead.surah : 1,
       ayah: state.lastRead && state.lastRead.ayah ? state.lastRead.ayah : 1,
       page: plan.currentPage,
+      juz: window.QURAN_PAGE_JUZ && window.QURAN_PAGE_JUZ[plan.currentPage - 1] ? window.QURAN_PAGE_JUZ[plan.currentPage - 1] : (state.lastRead && state.lastRead.juz) || null,
       at: Date.now()
     });
     renderWird();
@@ -7996,6 +8121,347 @@
   let syncBusy = false;
   let syncSyncedHash = '';
   let syncTimer = null;
+  let cloudClient = null;
+  let cloudReady = null;
+  state.cloudProfile = null;
+  state.cloudIdentities = [];
+  state.cloudRecovery = false;
+
+  function hasCloudSdk() {
+    return !!(window.supabase && typeof window.supabase.createClient === 'function');
+  }
+
+  function cloudRedirect() {
+    return location.origin + location.pathname.replace(/index\.html?$/i, '');
+  }
+
+  function cloudProviderEnabled(name) {
+    const cfg = window.NOOR_CONFIG || {};
+    return !!(cfg.oauth && cfg.oauth[name] === true);
+  }
+
+  function mirrorCloudSession(session) {
+    if (!session || !session.access_token || !session.user) {
+      Store.set('syncSession', null);
+      return;
+    }
+    Store.set('syncSession', {
+      access_token: session.access_token,
+      refresh_token: session.refresh_token || '',
+      expires_at: Number(session.expires_at) ? Number(session.expires_at) * 1000 : Date.now() + 3600 * 1000,
+      user: {
+        id: session.user.id,
+        email: session.user.email || '',
+        user_metadata: session.user.user_metadata || {}
+      }
+    });
+  }
+
+  function initCloud() {
+    if (cloudReady) return cloudReady;
+    const cfg = syncConfig();
+    if (!cfg || !hasCloudSdk()) return Promise.resolve(null);
+    try {
+      cloudClient = window.supabase.createClient(cfg.url, cfg.key, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          flowType: 'pkce',
+          storageKey: 'noor.cloud.auth'
+        }
+      });
+    } catch (e) {
+      cloudClient = null;
+      return Promise.resolve(null);
+    }
+    cloudClient.auth.onAuthStateChange((event, session) => {
+      mirrorCloudSession(session);
+      if (event === 'PASSWORD_RECOVERY') {
+        state.cloudRecovery = true;
+        if (location.hash !== '#settings') location.hash = '#settings';
+        setTimeout(() => {
+          toast('اختر كلمة مرور جديدة لحسابك');
+          const input = $('#settingsPasswordNew');
+          if (input) input.focus();
+        }, 350);
+      }
+      if (event === 'SIGNED_OUT') {
+        state.cloudProfile = null;
+        state.cloudIdentities = [];
+      }
+      if (session) {
+        loadCloudProfile().then(syncRender);
+        loadCloudIdentities().then(renderCloudSettings);
+      }
+      syncRender();
+      renderCloudProfile();
+      renderCloudSettings();
+    });
+    const legacy = syncSession();
+    cloudReady = cloudClient.auth.getSession()
+      .then(({ data }) => {
+        let session = data && data.session;
+        if (!session && legacy && legacy.access_token && legacy.refresh_token) {
+          return cloudClient.auth.setSession({
+            access_token: legacy.access_token,
+            refresh_token: legacy.refresh_token
+          }).then(({ data: d }) => (d && d.session) || null).catch(() => null);
+        }
+        return session;
+      })
+      .then((session) => {
+        mirrorCloudSession(session);
+        return cloudClient;
+      })
+      .catch(() => cloudClient);
+    return cloudReady;
+  }
+
+  async function cloudCall(fn) {
+    await initCloud();
+    if (!cloudClient) throw new Error('cloud-off');
+    return fn(cloudClient);
+  }
+
+  function cloudUser() {
+    const s = syncSession();
+    return s ? s.user : null;
+  }
+
+  function cloudErrorText(err) {
+    const code = (err && (err.code || err.error_code)) || '';
+    const msg = String((err && (err.message || err.error_description)) || '');
+    if (!navigator.onLine) return 'لا يوجد اتصال بالإنترنت الآن.';
+    if (code === 'invalid_credentials' || /invalid login credentials/i.test(msg)) return 'البريد أو كلمة المرور غير صحيحة.';
+    if (code === 'email_not_confirmed' || /email not confirmed/i.test(msg)) return 'لم يُؤكَّد بريدك بعد — افتح رسالة التأكيد ثم حاول الدخول.';
+    if (code === 'user_already_exists' || /already registered|already exists/i.test(msg)) return 'هذا البريد مسجّل بالفعل — استخدم تسجيل الدخول أو استعد كلمة المرور.';
+    if (code === 'over_email_send_rate_limit' || /rate limit|too many/i.test(msg)) return 'تم إرسال رسائل كثيرة حديثًا. انتظر دقيقة ثم أعد المحاولة.';
+    if (code === 'weak_password' || /password should be|password.*least/i.test(msg)) return 'كلمة المرور ضعيفة — استخدم 8 أحرف على الأقل.';
+    if (code === 'email_exists' || /email.*already/i.test(msg)) return 'هذا البريد مستخدم في حساب آخر بالفعل.';
+    if (code === 'session_not_found' || code === 'refresh_token_not_found') return 'انتهت الجلسة — سجّل الدخول من جديد.';
+    if (/provider is not enabled|unsupported provider/i.test(msg)) return 'هذه الوسيلة غير مفعّلة في إعدادات الخادم بعد.';
+    if (/manual linking/i.test(msg)) return 'ربط الحسابات يحتاج تفعيل «Manual linking» في إعدادات Supabase.';
+    if (/bucket not found/i.test(msg)) return 'حاوية الصور غير مهيأة — نفّذ ملف schema.sql أولًا.';
+    if (/row-level security|permission denied/i.test(msg)) return 'تعذّر حفظ البيانات: تحقق من سياسات RLS في القاعدة.';
+    return 'تعذّر إكمال العملية الآن. حاول مرة أخرى بعد قليل.';
+  }
+
+  async function cloudSignUp(name, email, password) {
+    return cloudCall((c) => c.auth.signUp({
+      email: email,
+      password: password,
+      options: {
+        data: { display_name: name },
+        emailRedirectTo: cloudRedirect() + '#account'
+      }
+    })).then(({ data, error }) => {
+      if (error) throw error;
+      if (data && data.session) {
+        mirrorCloudSession(data.session);
+        afterCloudSignIn(true);
+      }
+      return data;
+    });
+  }
+
+  async function cloudSignIn(email, password) {
+    return cloudCall((c) => c.auth.signInWithPassword({ email: email, password: password }))
+      .then(({ data, error }) => {
+        if (error) throw error;
+        mirrorCloudSession(data && data.session);
+        afterCloudSignIn(true);
+        return data;
+      });
+  }
+
+  async function cloudSignInOauth(provider) {
+    if (!cloudProviderEnabled(provider)) throw new Error('provider-off');
+    return cloudCall((c) => c.auth.signInWithOAuth({
+      provider: provider,
+      options: { redirectTo: cloudRedirect() + '#account' }
+    })).then(({ error }) => {
+      if (error) throw error;
+    });
+  }
+
+  async function cloudMagicLink(email) {
+    return cloudCall((c) => c.auth.signInWithOtp({
+      email: email,
+      options: { emailRedirectTo: cloudRedirect() + '#account', shouldCreateUser: true }
+    })).then(({ error }) => {
+      if (error) throw error;
+    });
+  }
+
+  async function cloudForgot(email) {
+    return cloudCall((c) => c.auth.resetPasswordForEmail(email, {
+      redirectTo: cloudRedirect() + '#settings'
+    })).then(({ error }) => {
+      if (error) throw error;
+    });
+  }
+
+  async function cloudSignOut() {
+    try {
+      await cloudCall((c) => c.auth.signOut());
+    } catch (e) {
+      /* الجلسة قد تكون منتهية بالفعل */
+    }
+    Store.set('syncSession', null);
+    Store.set('syncPending', false);
+    Store.set('syncLastAt', 0);
+    Store.set('syncLocalStamp', 0);
+    syncSyncedHash = '';
+    state.cloudProfile = null;
+    state.cloudIdentities = [];
+    syncRender();
+    renderCloudProfile();
+    renderCloudSettings();
+  }
+
+  function afterCloudSignIn(showToast) {
+    const user = cloudUser();
+    if (!user) return;
+    if (showToast) toast('تم تسجيل الدخول — جارٍ مزامنة تقدمك');
+    setTimeout(() => syncRun(true), 500);
+    setTimeout(() => {
+      renderCloudProfile();
+      renderCloudSettings();
+      loadCloudProfile();
+    }, 700);
+  }
+
+  async function loadCloudProfile() {
+    const user = cloudUser();
+    if (!user) {
+      state.cloudProfile = null;
+      return null;
+    }
+    try {
+      const res = await cloudCall((c) => c.from('profiles').select('*').eq('id', user.id).maybeSingle());
+      if (res.error) throw res.error;
+      let row = res.data;
+      if (!row) {
+        const meta = user.user_metadata || {};
+        const name = meta.display_name || meta.full_name || meta.name || String(user.email || '').split('@')[0];
+        const created = await cloudCall((c) => c.from('profiles').upsert({
+          id: user.id,
+          display_name: name,
+          avatar_url: meta.avatar_url || null
+        }, { onConflict: 'id' }).select('*').maybeSingle());
+        if (created.error) throw created.error;
+        row = created.data;
+      }
+      state.cloudProfile = row || null;
+      return state.cloudProfile;
+    } catch (e) {
+      state.cloudProfile = null;
+      return null;
+    }
+  }
+
+  async function loadCloudIdentities() {
+    if (!cloudUser()) {
+      state.cloudIdentities = [];
+      return [];
+    }
+    try {
+      const { data, error } = await cloudCall((c) => c.auth.getUser());
+      if (error) throw error;
+      state.cloudIdentities = (data && data.user && data.user.identities) || [];
+    } catch (e) {
+      state.cloudIdentities = [];
+    }
+    return state.cloudIdentities;
+  }
+
+  function cloudIdentity(provider) {
+    return state.cloudIdentities.find((x) => x.provider === provider) || null;
+  }
+
+  async function cloudUpdateProfile(patch) {
+    const user = cloudUser();
+    if (!user) throw new Error('no-session');
+    const res = await cloudCall((c) => c.from('profiles').update(patch).eq('id', user.id).select('*').maybeSingle());
+    if (res.error) throw res.error;
+    state.cloudProfile = res.data || Object.assign({}, state.cloudProfile, patch);
+    renderCloudProfile();
+    renderCloudSettings();
+    return state.cloudProfile;
+  }
+
+  async function cloudUploadAvatar(file) {
+    const user = cloudUser();
+    if (!user) throw new Error('no-session');
+    if (!file) return;
+    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    if (allowed.indexOf(file.type) === -1) throw new Error('نوع الصورة غير مدعوم — استخدم JPG أو PNG أو WebP.');
+    if (file.size > 2 * 1024 * 1024) throw new Error('حجم الصورة أكبر من 2 ميجابايت.');
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = user.id + '/avatar-' + Date.now() + '.' + ext;
+    const prev = state.cloudProfile && state.cloudProfile.avatar_url;
+    const up = await cloudCall((c) => c.storage.from('avatars').upload(path, file, {
+      cacheControl: '31536000',
+      upsert: true,
+      contentType: file.type
+    }));
+    if (up.error) throw up.error;
+    const pub = await cloudCall((c) => c.storage.from('avatars').getPublicUrl(path));
+    const url = pub && pub.data && pub.data.publicUrl;
+    if (!url) throw new Error('تعذّر إنشاء رابط الصورة.');
+    await cloudUpdateProfile({ avatar_url: url });
+    try {
+      await cloudCall((c) => c.auth.updateUser({ data: { avatar_url: url } }));
+    } catch (e) {}
+    const marker = '/storage/v1/object/public/avatars/';
+    const at = typeof prev === 'string' ? prev.indexOf(marker) : -1;
+    if (at > -1) {
+      const oldPath = prev.slice(at + marker.length);
+      if (oldPath && oldPath !== path) {
+        cloudCall((c) => c.storage.from('avatars').remove([oldPath])).catch(() => {});
+      }
+    }
+    return url;
+  }
+
+  async function cloudRemoveAvatar() {
+    const user = cloudUser();
+    if (!user) return;
+    const prev = state.cloudProfile && state.cloudProfile.avatar_url;
+    await cloudUpdateProfile({ avatar_url: null });
+    const marker = '/storage/v1/object/public/avatars/';
+    const at = typeof prev === 'string' ? prev.indexOf(marker) : -1;
+    if (at > -1) {
+      const path = prev.slice(at + marker.length);
+      if (path) await cloudCall((c) => c.storage.from('avatars').remove([path])).catch(() => {});
+    }
+  }
+
+  async function cloudLink(provider) {
+    if (!cloudProviderEnabled(provider)) throw new Error('provider-off');
+    const { error } = await cloudCall((c) => c.auth.linkIdentity({
+      provider: provider,
+      options: { redirectTo: cloudRedirect() + '#settings' }
+    }));
+    if (error) throw error;
+  }
+
+  async function cloudUnlink(provider) {
+    const identity = cloudIdentity(provider);
+    if (!identity) return;
+    if (state.cloudIdentities.length <= 1) throw new Error('لا يمكن فصل وسيلة الدخول الوحيدة.');
+    const { error } = await cloudCall((c) => c.auth.unlinkIdentity(identity));
+    if (error) throw error;
+    await loadCloudIdentities();
+    renderCloudSettings();
+  }
+
+  async function cloudDeleteAccount() {
+    const { error } = await cloudCall((c) => c.rpc('delete_own_account'));
+    if (error) throw error;
+    await cloudSignOut();
+  }
 
   function syncConfig() {
     const cfg = window.NOOR_CONFIG || {};
@@ -8069,6 +8535,16 @@
     const s = syncSession();
     if (!s) return false;
     if (syncSessionValid(s)) return true;
+    if (cloudClient) {
+      try {
+        const { data, error } = await cloudClient.auth.refreshSession();
+        if (error) throw error;
+        mirrorCloudSession(data && data.session);
+        return !!syncSession();
+      } catch (e) {
+        return false;
+      }
+    }
     if (!s.refresh_token) return false;
     const cfg = syncConfig();
     if (!cfg) return false;
@@ -8155,10 +8631,24 @@
     });
     return {
       app: 'noor-islam',
-      schema: 1,
+      schema: 2,
       settings: settings,
       favs: Array.from(favorites).slice(0, 500),
       lastRead: state.lastRead || null,
+      quranFavSurahs: Array.from(quranFav.surahs).sort((a, b) => a - b),
+      quranFavAyat: Array.from(quranFav.ayat).slice(0, 500),
+      sunnahFavs: sunnahFavs(),
+      sunnahLast: sunnahLastRead(),
+      sunnahLastSection: Store.get('sunnahLastSection', null),
+      azkar: (() => {
+        const raw = azkarRaw();
+        return raw ? {
+          date: raw.date || '',
+          counts: raw.counts || {},
+          completed: raw.completed || {},
+          history: raw.history || {}
+        } : { date: todayKey(), counts: state.azkarCounts, completed: state.azkarCompleted, history: state.azkarHistory };
+      })(),
       wird: Store.get('wirdPlan', null),
       prayerLog: Store.get('prayerLog', null),
       fastingLog: Store.get('fastingLog', null),
@@ -8237,6 +8727,49 @@
     return String(remote.date || '') > String(local.date || '') ? remote : local;
   }
 
+  function mergeAzkarData(local, remote) {
+    if (!local) return remote || null;
+    if (!remote) return local;
+    const history = {};
+    const addHistory = (state) => {
+      if (!state || !state.history || typeof state.history !== 'object') return;
+      Object.keys(state.history).forEach((day) => {
+        const list = Array.isArray(state.history[day]) ? state.history[day] : [];
+        history[day] = Array.from(new Set((history[day] || []).concat(list))).slice(0, 20);
+      });
+    };
+    addHistory(local);
+    addHistory(remote);
+    const kept = {};
+    Object.keys(history).sort().slice(-120).forEach((day) => { if (history[day].length) kept[day] = history[day]; });
+    const sameDay = String(local.date || '') === String(remote.date || '');
+    const base = sameDay ? local : (String(remote.date || '') > String(local.date || '') ? remote : local);
+    const other = sameDay ? remote : (base === local ? remote : local);
+    const counts = {};
+    if (sameDay) {
+      const keys = new Set(Object.keys(local.counts || {}).concat(Object.keys(remote.counts || {})));
+      keys.forEach((k) => { counts[k] = Math.max(Number(local.counts && local.counts[k]) || 0, Number(remote.counts && remote.counts[k]) || 0); });
+    } else {
+      Object.keys(base.counts || {}).forEach((k) => { counts[k] = Number(base.counts[k]) || 0; });
+    }
+    const completed = Object.assign({}, (base.completed || {}));
+    Object.keys(other.completed || {}).forEach((k) => {
+      completed[k] = Math.max(Number(completed[k]) || 0, Number(other.completed[k]) || 0);
+    });
+    return { date: base.date || '', counts: counts, completed: completed, history: kept };
+  }
+
+  function mergeSunnahFavs(local, remote) {
+    const out = [];
+    const seen = {};
+    (Array.isArray(local) ? local : []).concat(Array.isArray(remote) ? remote : []).forEach((x) => {
+      if (!x || typeof x.ref !== 'string' || seen[x.ref]) return;
+      seen[x.ref] = 1;
+      out.push(x);
+    });
+    return out.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0)).slice(0, 200);
+  }
+
   function mergeSyncData(local, remote) {
     const remoteNewer = syncTs(remote.updatedAt) > syncTs(Store.get('syncLocalStamp', 0));
     const settings = {};
@@ -8253,10 +8786,26 @@
     });
     return {
       app: 'noor-islam',
-      schema: 1,
+      schema: 2,
       settings: settings,
       favs: favs.slice(0, 500),
       lastRead: syncPickNewer(local.lastRead, remote.lastRead, 'at'),
+      quranFavSurahs: Array.from(new Set(
+        (Array.isArray(local.quranFavSurahs) ? local.quranFavSurahs : [])
+          .concat(Array.isArray(remote.quranFavSurahs) ? remote.quranFavSurahs : [])
+          .map((n) => Number(n))
+          .filter((n) => n >= 1 && n <= 114)
+      )).sort((a, b) => a - b),
+      quranFavAyat: Array.from(new Set(
+        (Array.isArray(local.quranFavAyat) ? local.quranFavAyat : [])
+          .concat(Array.isArray(remote.quranFavAyat) ? remote.quranFavAyat : [])
+          .map(String)
+          .filter((r) => /^\d{1,3}:\d{1,3}$/.test(r))
+      )).slice(0, 500),
+      sunnahFavs: mergeSunnahFavs(local.sunnahFavs, remote.sunnahFavs),
+      sunnahLast: syncPickNewer(local.sunnahLast, remote.sunnahLast, 'at'),
+      sunnahLastSection: syncPickNewer(local.sunnahLastSection, remote.sunnahLastSection, 'at'),
+      azkar: mergeAzkarData(local.azkar, remote.azkar),
       wird: mergeWirdData(local.wird, remote.wird),
       prayerLog: mergePrayerData(local.prayerLog, remote.prayerLog),
       fastingLog: mergeDayFlags(local.fastingLog, remote.fastingLog),
@@ -8290,6 +8839,58 @@
         state.lastRead = data.lastRead;
         if (activeProfileId()) updateActiveProfile((p) => { p.lastRead = data.lastRead; Store.set('lastRead', data.lastRead); });
         else Store.set('lastRead', data.lastRead);
+        result.changed = true;
+      }
+    }
+    if (Array.isArray(data.quranFavSurahs)) {
+      const next = new Set(data.quranFavSurahs.map((n) => Number(n)).filter((n) => n >= 1 && n <= 114));
+      if (next.size !== quranFav.surahs.size || Array.from(next).some((n) => !quranFav.surahs.has(n))) {
+        quranFav.surahs = next;
+        saveQuranFav();
+        renderSurahFavButton();
+        result.changed = true;
+      }
+    }
+    if (Array.isArray(data.quranFavAyat)) {
+      const next = new Set(data.quranFavAyat.filter((r) => /^\d{1,3}:\d{1,3}$/.test(r)));
+      if (next.size !== quranFav.ayat.size || Array.from(next).some((r) => !quranFav.ayat.has(r))) {
+        quranFav.ayat = next;
+        saveQuranFav();
+        renderTafsirFavButton();
+        result.changed = true;
+      }
+    }
+    if (Array.isArray(data.sunnahFavs)) {
+      const current = JSON.stringify(sunnahFavs());
+      if (current !== JSON.stringify(data.sunnahFavs)) {
+        Store.set('sunnahFavs', data.sunnahFavs.slice(0, 200));
+        result.changed = true;
+      }
+    }
+    if (data.sunnahLast && typeof data.sunnahLast === 'object') {
+      const current = sunnahLastRead();
+      if (!current || syncTs(data.sunnahLast.at) > syncTs(current.at)) {
+        Store.set('sunnahLast', data.sunnahLast);
+        result.changed = true;
+      }
+    }
+    if (data.sunnahLastSection && typeof data.sunnahLastSection === 'object') {
+      const current = Store.get('sunnahLastSection', null);
+      if (!current || syncTs(data.sunnahLastSection.at) > syncTs(current.at)) {
+        Store.set('sunnahLastSection', data.sunnahLastSection);
+        result.changed = true;
+      }
+    }
+    if (data.azkar && typeof data.azkar === 'object') {
+      const current = azkarRaw();
+      if (JSON.stringify(current) !== JSON.stringify(data.azkar)) {
+        Store.set('azkar', data.azkar);
+        if (data.azkar.date === todayKey()) {
+          state.azkarCounts = data.azkar.counts || {};
+          state.azkarCompleted = data.azkar.completed || {};
+          if (state.page === 'azkar') renderAzkar();
+        }
+        state.azkarHistory = data.azkar.history || state.azkarHistory;
         result.changed = true;
       }
     }
@@ -8345,6 +8946,8 @@
     renderDashboard();
     renderNotifySetting();
     renderAccount();
+    renderCloudProfile();
+    renderCloudSettings();
   }
 
   function syncMaybeReload(settingsChanged) {
@@ -8378,6 +8981,19 @@
     if (session) {
       const email = $('#syncUserEmail');
       if (email) email.textContent = session.user.email || 'حسابك السحابي';
+      const name = $('#cloudUserName');
+      if (name) {
+        const p = state.cloudProfile;
+        const meta = session.user.user_metadata || {};
+        name.textContent = (p && p.display_name) || meta.display_name || meta.full_name || String(session.user.email || '').split('@')[0] || 'حسابك';
+      }
+      const avatar = $('#cloudUserAvatar');
+      if (avatar) {
+        const url = state.cloudProfile ? safeAvatarUrl(state.cloudProfile.avatar_url) : '';
+        avatar.innerHTML = url
+          ? '<img src="' + esc(url) + '" alt="" referrerpolicy="no-referrer" />'
+          : esc((($('#cloudUserName') || {}).textContent || 'ن').trim().charAt(0) || 'ن');
+      }
       const lastAt = $('#syncLastAt');
       if (lastAt) {
         const stamp = Number(Store.get('syncLastAt', 0)) || 0;
@@ -8472,6 +9088,17 @@
     if (!syncConfig()) { card.hidden = true; return; }
     card.hidden = false;
     syncRender();
+    if (hasCloudSdk()) {
+      initCloud().then(() => {
+        syncRender();
+        if (cloudUser()) {
+          loadCloudProfile().then(syncRender);
+          loadCloudIdentities();
+          renderCloudProfile();
+          renderCloudSettings();
+        }
+      });
+    }
 
     const form = $('#syncForm');
     if (form) {
@@ -8489,7 +9116,11 @@
         }
         if (btn) btn.disabled = true;
         try {
-          await syncSendLink(email);
+          if (hasCloudSdk()) {
+            await cloudMagicLink(email);
+          } else {
+            await syncSendLink(email);
+          }
           toast('أرسلنا رابط الدخول إلى ' + email + ' — افتح بريدك واضغط الرابط');
           const hint = $('#syncHint');
           if (hint) hint.textContent = 'تم إرسال الرابط. إن لم يظهر خلال دقيقة، تحقق من مجلد غير المرغوب فيه ثم أعد المحاولة.';
@@ -8506,14 +9137,14 @@
     if (now) now.addEventListener('click', () => { syncRun(true); });
     const out = $('#syncSignOut');
     if (out) {
-      out.addEventListener('click', () => {
-        Store.set('syncSession', null);
-        Store.set('syncPending', false);
-        Store.set('syncLastAt', 0);
-        Store.set('syncLocalStamp', 0);
-        syncSyncedHash = '';
-        syncRender();
-        toast('قُطع الاتصال السحابي من هذا الجهاز — بياناتك المحلية باقية');
+      out.addEventListener('click', async () => {
+        out.disabled = true;
+        try {
+          await cloudSignOut();
+          toast('تم تسجيل الخروج — بياناتك المحلية باقية على هذا الجهاز');
+        } finally {
+          out.disabled = false;
+        }
       });
     }
 
@@ -8561,6 +9192,548 @@
           body: JSON.stringify([{ user_id: session.user.id, data: snapshot, updated_at: snapshot.updatedAt }])
         }).catch(() => {});
       } catch (e) {}
+    });
+  }
+
+  /* ------------------------- واجهات الملف والإعدادات ------------------------- */
+
+  function cloudDisplayName() {
+    const user = cloudUser();
+    if (!user) return '';
+    const p = state.cloudProfile;
+    const meta = user.user_metadata || {};
+    return (p && p.display_name) || meta.display_name || meta.full_name || meta.name || String(user.email || '').split('@')[0] || 'مستخدم';
+  }
+
+  function sunnahTopicLabel(id) {
+    const cat = SUNNAH_CAT();
+    if (!cat || !id) return '';
+    const t = cat.topics.find((x) => x.id === id);
+    return t ? t.name : '';
+  }
+
+  function sunnahSubLabel(topicId, subId) {
+    const cat = SUNNAH_CAT();
+    if (!cat || !topicId || !subId) return '';
+    const t = cat.topics.find((x) => x.id === topicId);
+    const s = t && t.subs ? t.subs.find((x) => x.id === subId) : null;
+    return s ? s.name : '';
+  }
+
+  function cloudSetAvatar(el, url, name) {
+    if (!el) return;
+    const safe = safeAvatarUrl(url);
+    el.innerHTML = safe
+      ? '<img src="' + esc(safe) + '" alt="" referrerpolicy="no-referrer" />'
+      : esc((String(name || 'ن').trim().charAt(0) || 'ن'));
+  }
+
+  function azkarCategoryProgress(catId) {
+    const cat = AZKAR.find((c) => c.id === catId);
+    if (!cat) return { done: 0, total: 0, label: '' };
+    let done = 0;
+    cat.items.forEach((item, i) => {
+      if ((state.azkarCounts[zikrKey(catId, i)] || 0) >= item.repeat) done++;
+    });
+    return { done: done, total: cat.items.length, label: cat.name };
+  }
+
+  function renderCloudProfile() {
+    const user = cloudUser();
+    const guest = $('#profileGuest');
+    const body = $('#profileBody');
+    if (guest) guest.hidden = !!user;
+    if (body) body.hidden = !user;
+    if (!user) return;
+
+    const p = state.cloudProfile;
+    const name = cloudDisplayName();
+    const url = p && p.avatar_url;
+    cloudSetAvatar($('#profilePageAvatar'), url, name);
+    const nameEl = $('#profilePageName');
+    if (nameEl) nameEl.textContent = name;
+    const emailEl = $('#profilePageEmail');
+    if (emailEl) emailEl.textContent = user.email || '—';
+    const sinceEl = $('#profilePageSince');
+    if (sinceEl) {
+      sinceEl.textContent = p && p.created_at
+        ? 'عضو منذ ' + formatProfileDate(p.created_at)
+        : 'عضو في نور الإسلام';
+    }
+    const nameInput = $('#profileNameInput');
+    if (nameInput && document.activeElement !== nameInput) nameInput.value = name;
+
+    const lr = state.lastRead;
+    const qLast = $('#profileQuranLast');
+    const qBar = $('#profileQuranBar');
+    const qProgress = $('#profileQuranProgress');
+    if (lr) {
+      const info = readingMeta(lr);
+      const page = Number(lr.page) || 1;
+      const juz = lr.juz || (window.QURAN_PAGE_JUZ && window.QURAN_PAGE_JUZ[page - 1]) || null;
+      if (qLast) qLast.textContent = 'سورة ' + info.surah + ' — الآية ' + arNum(info.ayah) + (juz ? ' — الجزء ' + arNum(juz) : '');
+      if (qBar) qBar.style.width = Math.max(1.5, Math.round((page / 604) * 100)) + '%';
+      if (qProgress) qProgress.textContent = 'صفحة ' + arNum(page) + ' من 604' + (lr.at ? ' • آخر قراءة ' + formatProfileDate(lr.at) : '');
+    } else {
+      if (qLast) qLast.textContent = 'لم تبدأ القراءة بعد.';
+      if (qBar) qBar.style.width = '0%';
+      if (qProgress) qProgress.textContent = 'افتح المصحف وسيُحفظ موضعك تلقائيًا.';
+    }
+
+    const sl = sunnahLastRead();
+    const slEl = $('#profileSunnahLast');
+    if (slEl) {
+      if (sl) {
+        const sec = Store.get('sunnahLastSection', null);
+        const topic = sec ? sunnahTopicLabel(sec.topic) : '';
+        const sub = sec ? sunnahSubLabel(sec.topic, sec.sub) : '';
+        slEl.textContent = (sl.bookName || 'الحديث') + ' — الحديث ' + arNum(sl.n) + (topic ? ' • ' + topic : '') + (sub ? ' / ' + sub : '');
+      } else {
+        const sec = Store.get('sunnahLastSection', null);
+        const topic = sec ? sunnahTopicLabel(sec.topic) : '';
+        slEl.textContent = topic ? 'آخر باب: ' + topic + (sec.sub ? ' — ' + sunnahSubLabel(sec.topic, sec.sub) : '') : 'لم تفتح حديثًا بعد.';
+      }
+    }
+    const sCount = $('#profileSunnahCount');
+    if (sCount) sCount.textContent = sunnahFavs().length ? arNum(sunnahFavs().length) + ' حديثًا في المفضلة' : 'لا مفضلات بعد.';
+
+    const az = $('#profileAzkarToday');
+    if (az) {
+      const m = azkarCategoryProgress('morning');
+      const e = azkarCategoryProgress('evening');
+      const todayDone = state.azkarHistory[todayKey()] || [];
+      az.textContent = 'الصباح ' + arNum(m.done) + ' / ' + arNum(m.total) + ' • المساء ' + arNum(e.done) + ' / ' + arNum(e.total) + (todayDone.length ? ' • اكتملت ' + arNum(todayDone.length) + ' فئات اليوم' : '');
+    }
+    const w = $('#profileWird');
+    if (w) {
+      const plan = wirdPlan();
+      const stats = wirdStats(plan);
+      w.textContent = 'الورد: صفحة ' + arNum(plan.currentPage) + ' من 604 • اليوم ' + arNum(stats.today) + ' صفحة • ختمة ' + arNum(stats.pct) + '٪';
+    }
+
+    const qf = $('#profileQuranFavs');
+    if (qf) {
+      const items = [];
+      Array.from(quranFav.surahs).sort((a, b) => a - b).forEach((n) => {
+        items.push(
+          '<div class="cloud-fav-row"><button class="cloud-fav-item" type="button" data-qf-surah="' + n + '">' +
+          '<svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg><span>سورة ' + esc((SURAH_META[n - 1] || {}).name || '') + '</span></button>' +
+          '<button class="cloud-fav-x" type="button" data-qf-remove-surah="' + n + '" aria-label="إزالة سورة من المفضلة">×</button></div>'
+        );
+      });
+      Array.from(quranFav.ayat).forEach((ref) => {
+        const parts = ref.split(':');
+        const s = Number(parts[0]);
+        const a = Number(parts[1]);
+        const meta = SURAH_META[s - 1];
+        if (!meta) return;
+        items.push(
+          '<div class="cloud-fav-row"><button class="cloud-fav-item" type="button" data-qf-ayah="' + s + ':' + a + '">' +
+          '<svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg><span>سورة ' + esc(meta.name) + ' — الآية ' + arNum(a) + '</span></button>' +
+          '<button class="cloud-fav-x" type="button" data-qf-remove-ayah="' + s + ':' + a + '" aria-label="إزالة آية من المفضلة">×</button></div>'
+        );
+      });
+      qf.innerHTML = items.length ? items.join('') : '<p class="panel-hint">لا مفضلات قرآنية بعد — افتح المصحف واضغط قلب السورة، أو احفظ الآية من نافذة التفسير.</p>';
+    }
+
+    const sf = $('#profileSunnahFavs');
+    if (sf) {
+      const list = sunnahFavs().slice(0, 30);
+      sf.innerHTML = list.length
+        ? list.map((x) =>
+            '<div class="cloud-fav-row"><button class="cloud-fav-item" type="button" data-sf-ref="' + esc(x.ref) + '">' +
+            '<svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star"></use></svg><span>' + esc(x.bookName || x.book) + ' — الحديث ' + arNum(x.n) + '</span></button>' +
+            '<button class="cloud-fav-x" type="button" data-sf-remove="' + esc(x.ref) + '" aria-label="إزالة حديث من المفضلة">×</button></div>'
+          ).join('')
+        : '<p class="panel-hint">لا أحاديث مفضلة بعد — اضغط «مفضلة» على أي حديث في صفحة السنة.</p>';
+    }
+
+    const chip = $('#profileSyncState');
+    if (chip) {
+      const on = !!syncSession() && navigator.onLine;
+      chip.textContent = on ? 'متصل' : 'دون اتصال';
+      chip.classList.toggle('is-on', on);
+    }
+  }
+
+  function renderCloudSettings() {
+    const user = cloudUser();
+    const guest = $('#settingsGuest');
+    const body = $('#settingsBody');
+    if (guest) guest.hidden = !!user;
+    if (body) body.hidden = !user;
+    if (!user) return;
+
+    const emailNow = $('#settingsEmailNow');
+    if (emailNow) emailNow.value = user.email || '';
+    const p = state.cloudProfile;
+    const emailId = cloudIdentity('email');
+    const googleId = cloudIdentity('google');
+    const facebookId = cloudIdentity('facebook');
+
+    const emailState = $('#identityEmailState');
+    if (emailState) {
+      const on = !!emailId;
+      emailState.textContent = on ? 'مرتبط' : 'غير مرتبط';
+      emailState.classList.toggle('is-linked', on);
+    }
+    const emailText = $('#identityEmailText');
+    if (emailText) emailText.textContent = emailId ? (user.email || 'بريد مسجّل') : 'لم تعيّن كلمة مرور بعد';
+    const emailMethod = $('#identityEmail');
+    if (emailMethod) emailMethod.textContent = emailId ? 'بريد وكلمة مرور' : 'بريد فقط (بدون كلمة مرور)';
+
+    const setIdentityUi = (provider, identity, btn, state, text, label) => {
+      const configured = cloudProviderEnabled(provider);
+      if (state) {
+        state.textContent = identity ? 'مرتبط' : configured ? 'غير مرتبط' : 'غير مهيأ';
+        state.classList.toggle('is-linked', !!identity);
+      }
+      if (text) text.textContent = identity ? label + ' مرتبط بالحساب' : configured ? 'لم يُربط بعد' : 'يتطلب إعداد المزوّد في Supabase';
+      if (btn) {
+        btn.hidden = !configured;
+        btn.textContent = identity ? 'فصل' : 'ربط';
+      }
+    };
+    setIdentityUi('google', googleId, $('#identityGoogleBtn'), $('#identityGoogleState'), $('#identityGoogleText'), 'Google');
+    setIdentityUi('facebook', facebookId, $('#identityFacebookBtn'), $('#identityFacebookState'), $('#identityFacebookText'), 'Facebook');
+
+    const hint = $('#settingsPasswordHint');
+    if (hint) {
+      hint.textContent = emailId
+        ? 'يمكنك تغيير كلمة المرور في أي وقت. ستبقى وسائل الدخول الأخرى مرتبطة بالحساب نفسه.'
+        : 'لم تعيّن كلمة مرور بعد. عيّن واحدة الآن لتصبح قادرًا على الدخول بالبريد أيضًا مع بقاء Google/Facebook مربوطين.';
+    }
+  }
+
+  async function cloudUpdatePassword(password) {
+    const { error } = await cloudCall((c) => c.auth.updateUser({ password: password }));
+    if (error) throw error;
+    state.cloudRecovery = false;
+  }
+
+  async function cloudUpdateEmail(email) {
+    const { error } = await cloudCall((c) => c.auth.updateUser({ email: email }));
+    if (error) throw error;
+  }
+
+  function cloudSetError(sel, message) {
+    const el = $(sel);
+    if (el) el.textContent = message || '';
+  }
+
+  function cloudSwitchTab(tab) {
+    const login = tab !== 'signup';
+    const loginForm = $('#cloudLoginForm');
+    const signupForm = $('#cloudSignupForm');
+    if (loginForm) loginForm.hidden = !login;
+    if (signupForm) signupForm.hidden = login;
+    $('#cloudTabLogin') && $('#cloudTabLogin').classList.toggle('is-active', login);
+    $('#cloudTabSignup') && $('#cloudTabSignup').classList.toggle('is-active', !login);
+    const tl = $('#cloudTabLogin');
+    const ts = $('#cloudTabSignup');
+    if (tl) tl.setAttribute('aria-selected', login ? 'true' : 'false');
+    if (ts) ts.setAttribute('aria-selected', login ? 'false' : 'true');
+    cloudSetError('#syncError', '');
+  }
+
+  function initCloudUI() {
+    const cfg = syncConfig();
+    if (!cfg) return;
+    const tabs = document.querySelectorAll('[data-cloud-tab]');
+    tabs.forEach((b) => b.addEventListener('click', () => cloudSwitchTab(b.getAttribute('data-cloud-tab'))));
+
+    const g = cloudProviderEnabled('google');
+    const f = cloudProviderEnabled('facebook');
+    const oauthRow = $('#cloudOauthRow');
+    if (oauthRow) oauthRow.hidden = !(g || f);
+    const gBtn = $('#cloudGoogle');
+    if (gBtn) gBtn.hidden = !g;
+    const fBtn = $('#cloudFacebook');
+    if (fBtn) fBtn.hidden = !f;
+
+    const loginForm = $('#cloudLoginForm');
+    if (loginForm) loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      cloudSetError('#syncError', '');
+      const email = String(($('#cloudLoginEmail') || {}).value || '').trim();
+      const password = String(($('#cloudLoginPassword') || {}).value || '');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { cloudSetError('#syncError', 'أدخل بريدًا إلكترونيًا صحيحًا.'); return; }
+      if (password.length < 1) { cloudSetError('#syncError', 'أدخل كلمة المرور.'); return; }
+      const btn = $('#cloudLoginBtn');
+      if (btn) btn.disabled = true;
+      try {
+        await cloudSignIn(email, password);
+        loginForm.reset();
+        toast('تم تسجيل الدخول بنجاح');
+      } catch (err) {
+        cloudSetError('#syncError', cloudErrorText(err));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    const signupForm = $('#cloudSignupForm');
+    if (signupForm) signupForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      cloudSetError('#syncError', '');
+      const name = String(($('#cloudSignupName') || {}).value || '').trim();
+      const email = String(($('#cloudSignupEmail') || {}).value || '').trim();
+      const password = String(($('#cloudSignupPassword') || {}).value || '');
+      const confirm = String(($('#cloudSignupConfirm') || {}).value || '');
+      if (name.length < 2 || name.length > 60) { cloudSetError('#syncError', 'أدخل اسمًا من حرفين إلى 60 حرفًا.'); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { cloudSetError('#syncError', 'أدخل بريدًا إلكترونيًا صحيحًا.'); return; }
+      if (password.length < 8) { cloudSetError('#syncError', 'كلمة المرور يجب أن تكون 8 أحرف على الأقل.'); return; }
+      if (password !== confirm) { cloudSetError('#syncError', 'كلمتا المرور غير متطابقتين.'); return; }
+      const btn = $('#cloudSignupBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const data = await cloudSignUp(name, email, password);
+        if (data && data.session) {
+          signupForm.reset();
+          toast('تم إنشاء الحساب وتسجيل دخولك');
+        } else {
+          signupForm.reset();
+          const note = $('#cloudAuthNote');
+          if (note) note.textContent = 'أُنشئ الحساب. افتح رسالة التأكيد على ' + email + ' ثم سجّل الدخول.';
+          toast('أُنشئ الحساب — أكّد بريدك ثم سجّل الدخول');
+        }
+      } catch (err) {
+        cloudSetError('#syncError', cloudErrorText(err));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    const forgot = $('#cloudForgot');
+    if (forgot) forgot.addEventListener('click', async () => {
+      cloudSetError('#syncError', '');
+      const email = String(($('#cloudLoginEmail') || {}).value || ($('#syncEmail') || {}).value || '').trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        cloudSetError('#syncError', 'أدخل بريدك في خانة الدخول أولًا ثم اضغط «نسيت كلمة المرور».');
+        return;
+      }
+      forgot.disabled = true;
+      try {
+        await cloudForgot(email);
+        toast('أرسلنا رابط استعادة كلمة المرور إلى ' + email);
+      } catch (err) {
+        cloudSetError('#syncError', cloudErrorText(err));
+      } finally {
+        forgot.disabled = false;
+      }
+    });
+
+    ['google', 'facebook'].forEach((provider) => {
+      const btn = $(provider === 'google' ? '#cloudGoogle' : '#cloudFacebook');
+      if (!btn) return;
+      btn.addEventListener('click', async () => {
+        cloudSetError('#syncError', '');
+        btn.disabled = true;
+        try {
+          await cloudSignInOauth(provider);
+        } catch (err) {
+          cloudSetError('#syncError', err && err.message === 'provider-off' ? 'هذه الوسيلة غير مفعّلة بعد.' : cloudErrorText(err));
+          btn.disabled = false;
+        }
+      });
+    });
+
+    const nameForm = $('#profileNameForm');
+    if (nameForm) nameForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      cloudSetError('#profileNameMsg', '');
+      const name = String(($('#profileNameInput') || {}).value || '').trim();
+      if (name.length < 2 || name.length > 60) { cloudSetError('#profileNameMsg', 'الاسم من حرفين إلى 60 حرفًا.'); return; }
+      const btn = $('#profileNameSave');
+      if (btn) btn.disabled = true;
+      try {
+        await cloudUpdateProfile({ display_name: name });
+        await cloudCall((c) => c.auth.updateUser({ data: { display_name: name } })).catch(() => {});
+        syncRender();
+        toast('تم حفظ الاسم');
+      } catch (err) {
+        cloudSetError('#profileNameMsg', cloudErrorText(err));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    const avatarBtn = $('#profileAvatarBtn');
+    const avatarInput = $('#profileAvatarInput');
+    if (avatarBtn && avatarInput) {
+      avatarBtn.addEventListener('click', () => avatarInput.click());
+      avatarInput.addEventListener('change', async () => {
+        const file = avatarInput.files && avatarInput.files[0];
+        avatarInput.value = '';
+        if (!file) return;
+        cloudSetError('#profileAvatarMsg', '');
+        avatarBtn.disabled = true;
+        try {
+          await cloudUploadAvatar(file);
+          syncRender();
+          toast('تم تحديث صورتك');
+        } catch (err) {
+          cloudSetError('#profileAvatarMsg', err && err.message && /الصورة|ميجابايت|نوع/.test(err.message) ? err.message : cloudErrorText(err));
+        } finally {
+          avatarBtn.disabled = false;
+        }
+      });
+    }
+    const avatarRemove = $('#profileAvatarRemove');
+    if (avatarRemove) avatarRemove.addEventListener('click', async () => {
+      if (!window.confirm('إزالة الصورة الشخصية من حسابك؟')) return;
+      try {
+        await cloudRemoveAvatar();
+        syncRender();
+        toast('تمت إزالة الصورة');
+      } catch (err) {
+        cloudSetError('#profileAvatarMsg', cloudErrorText(err));
+      }
+    });
+
+    const emailForm = $('#settingsEmailForm');
+    if (emailForm) emailForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      cloudSetError('#settingsEmailMsg', '');
+      const email = String(($('#settingsEmailNew') || {}).value || '').trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { cloudSetError('#settingsEmailMsg', 'أدخل بريدًا صحيحًا.'); return; }
+      if (cloudUser() && email === cloudUser().email) { cloudSetError('#settingsEmailMsg', 'هذا هو بريدك الحالي.'); return; }
+      const btn = $('#settingsEmailBtn');
+      if (btn) btn.disabled = true;
+      try {
+        await cloudUpdateEmail(email);
+        cloudSetError('#settingsEmailMsg', 'أرسلنا رسالة تأكيد إلى البريد الجديد. لن يتغير البريد قبل الضغط على الرابط.');
+        toast('تحقق من بريدك الجديد لتأكيد التغيير');
+        emailForm.reset();
+        const now = $('#settingsEmailNow');
+        if (now) now.value = (cloudUser() && cloudUser().email) || '';
+        renderCloudSettings();
+      } catch (err) {
+        cloudSetError('#settingsEmailMsg', cloudErrorText(err));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    const passForm = $('#settingsPasswordForm');
+    if (passForm) passForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      cloudSetError('#settingsPasswordMsg', '');
+      const p1 = String(($('#settingsPasswordNew') || {}).value || '');
+      const p2 = String(($('#settingsPasswordConfirm') || {}).value || '');
+      if (p1.length < 8) { cloudSetError('#settingsPasswordMsg', 'كلمة المرور 8 أحرف على الأقل.'); return; }
+      if (p1 !== p2) { cloudSetError('#settingsPasswordMsg', 'كلمتا المرور غير متطابقتين.'); return; }
+      const btn = $('#settingsPasswordBtn');
+      if (btn) btn.disabled = true;
+      try {
+        await cloudUpdatePassword(p1);
+        passForm.reset();
+        toast('تم تعيين كلمة المرور');
+        await loadCloudIdentities();
+        renderCloudSettings();
+      } catch (err) {
+        cloudSetError('#settingsPasswordMsg', cloudErrorText(err));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    $('#identityGoogleBtn') && $('#identityGoogleBtn').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      cloudSetError('#identityMsg', '');
+      btn.disabled = true;
+      try {
+        if (cloudIdentity('google')) {
+          if (!window.confirm('فصل Google عن هذا الحساب؟')) return;
+          await cloudUnlink('google');
+          toast('تم فصل Google');
+        } else {
+          await cloudLink('google');
+        }
+      } catch (err) {
+        cloudSetError('#identityMsg', err && err.message === 'provider-off' ? 'هذه الوسيلة غير مفعّلة بعد.' : cloudErrorText(err));
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    $('#identityFacebookBtn') && $('#identityFacebookBtn').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      cloudSetError('#identityMsg', '');
+      btn.disabled = true;
+      try {
+        if (cloudIdentity('facebook')) {
+          if (!window.confirm('فصل Facebook عن هذا الحساب؟')) return;
+          await cloudUnlink('facebook');
+          toast('تم فصل Facebook');
+        } else {
+          await cloudLink('facebook');
+        }
+      } catch (err) {
+        cloudSetError('#identityMsg', err && err.message === 'provider-off' ? 'هذه الوسيلة غير مفعّلة بعد.' : cloudErrorText(err));
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    const settingsSync = $('#settingsSyncNow');
+    if (settingsSync) settingsSync.addEventListener('click', () => syncRun(true));
+    const settingsLogout = $('#settingsLogout');
+    if (settingsLogout) settingsLogout.addEventListener('click', async () => {
+      await cloudSignOut();
+      toast('تم تسجيل الخروج');
+      location.hash = '#account';
+    });
+
+    const delForm = $('#deleteAccountForm');
+    if (delForm) delForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      cloudSetError('#deleteAccountMsg', '');
+      const val = String(($('#deleteAccountConfirm') || {}).value || '').trim();
+      if (val !== 'حذف') { cloudSetError('#deleteAccountMsg', 'اكتب كلمة «حذف» للتأكيد.'); return; }
+      if (!window.confirm('سيُحذف حسابك وبياناتك من الخادم نهائيًا. هل أنت متأكد؟')) return;
+      const btn = $('#deleteAccountBtn');
+      if (btn) btn.disabled = true;
+      try {
+        await cloudDeleteAccount();
+        delForm.reset();
+        toast('تم حذف الحساب من الخادم — بيانات هذا الجهاز باقية');
+        location.hash = '#account';
+      } catch (err) {
+        cloudSetError('#deleteAccountMsg', /could not find|function/i.test(String(err && err.message || '')) ? 'دالة الحذف غير مثبّتة في القاعدة — نفّذ schema.sql أولًا.' : cloudErrorText(err));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    const pBody = $('#profile') || document;
+    pBody.addEventListener('click', (e) => {
+      const sBtn = e.target.closest('[data-qf-surah]');
+      if (sBtn) { location.hash = '#quran'; selectSurah(Number(sBtn.getAttribute('data-qf-surah')), { scroll: true }); return; }
+      const aBtn = e.target.closest('[data-qf-ayah]');
+      if (aBtn) {
+        const parts = aBtn.getAttribute('data-qf-ayah').split(':');
+        location.hash = '#quran';
+        jumpToAyah(Number(parts[0]), Number(parts[1]));
+        return;
+      }
+      const hBtn = e.target.closest('[data-sf-ref]');
+      if (hBtn) { location.hash = '#sunnah/' + hBtn.getAttribute('data-sf-ref'); return; }
+      const rs = e.target.closest('[data-qf-remove-surah]');
+      if (rs) {
+        quranFav.surahs.delete(Number(rs.getAttribute('data-qf-remove-surah')));
+        saveQuranFav(); renderSurahFavButton(); renderCloudProfile(); return;
+      }
+      const ra = e.target.closest('[data-qf-remove-ayah]');
+      if (ra) {
+        quranFav.ayat.delete(ra.getAttribute('data-qf-remove-ayah'));
+        saveQuranFav(); renderTafsirFavButton(); renderCloudProfile(); return;
+      }
+      const rh = e.target.closest('[data-sf-remove]');
+      if (rh) {
+        const ref = rh.getAttribute('data-sf-remove');
+        Store.set('sunnahFavs', sunnahFavs().filter((x) => x.ref !== ref));
+        renderCloudProfile();
+      }
     });
   }
 
@@ -10761,6 +11934,65 @@
   };
   const SUNNAH_CAT = () => window.SUNNAH_CATALOG || null;
 
+  function sunnahFavs() {
+    const raw = Store.get('sunnahFavs', []);
+    return Array.isArray(raw)
+      ? raw.filter((x) => x && typeof x.ref === 'string' && /^[a-z0-9]+:\d+$/.test(x.ref)).slice(0, 200)
+      : [];
+  }
+
+  function sunnahFavHas(ref) {
+    return sunnahFavs().some((x) => x.ref === ref);
+  }
+
+  function toggleSunnahFav(ref) {
+    const key = ref.split(':')[0];
+    const n = Number(ref.split(':')[1]);
+    const b = sunnahBook(key);
+    const list = sunnahFavs();
+    const i = list.findIndex((x) => x.ref === ref);
+    if (i > -1) list.splice(i, 1);
+    else list.unshift({ ref: ref, book: key, n: n, bookName: (b && b.name) || key, at: Date.now() });
+    Store.set('sunnahFavs', list.slice(0, 200));
+    renderCloudProfile();
+    toast(i > -1 ? 'أُزيل الحديث من المفضلة' : 'أُضيف الحديث إلى المفضلة');
+    return i === -1;
+  }
+
+  function sunnahLastRead() {
+    const raw = Store.get('sunnahLast', null);
+    return raw && typeof raw === 'object' && raw.ref ? raw : null;
+  }
+
+  function sunnahRecordSection(topic, sub) {
+    if (!topic && !sub) return;
+    const prev = Store.get('sunnahLastSection', null);
+    if (prev && prev.topic === topic && prev.sub === sub) return;
+    Store.set('sunnahLastSection', { topic: topic || null, sub: sub || null, at: Date.now() });
+    renderCloudProfile();
+  }
+
+  function sunnahRecordRead(ref) {
+    const key = ref.split(':')[0];
+    const n = Number(ref.split(':')[1]);
+    if (!key || !n) return;
+    const b = sunnahBook(key);
+    const topic = SUNNAH.state.topic || null;
+    const sub = SUNNAH.state.sub || null;
+    const prev = sunnahLastRead();
+    if (prev && prev.ref === ref && prev.topic === topic && prev.sub === sub) return;
+    Store.set('sunnahLast', {
+      ref: ref,
+      book: key,
+      n: n,
+      bookName: (b && b.name) || key,
+      topic: topic,
+      sub: sub,
+      at: Date.now()
+    });
+    renderCloudProfile();
+  }
+
   const sunnahEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sunnahNum = (n) => Number(n || 0).toLocaleString('ar-EG', { useGrouping: false });
 
@@ -10859,13 +12091,15 @@
     const name = (b && b.name) || (SUNNAH.books[entry.key] && SUNNAH.books[entry.key].name) || entry.key;
     const link = sunnahShaLink(entry.key, item.n);
     const ref = entry.key + ':' + item.n;
+    const fav = sunnahFavHas(ref);
     return '<article class="card sunnah-card">' +
       '<div class="sunnah-card-top"><span class="sunnah-card-book">' + sunnahEsc(name) + '</span>' +
       '<span class="sunnah-card-num">الحديث ' + sunnahNum(item.n) + '</span></div>' +
       '<p class="sunnah-card-text">' + sunnahEsc(item.t) + '</p>' +
       '<div class="sunnah-card-grade">' + sunnahGradeHTML(entry.key, item.g) + '</div>' +
       '<div class="sunnah-card-actions">' +
-      '<a class="sunnah-act" href="' + link + '" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg>فتح في المكتبة</a>' +
+      '<a class="sunnah-act" href="' + link + '" target="_blank" rel="noopener" data-sun-open="' + ref + '"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg>فتح في المكتبة</a>' +
+      '<button class="sunnah-act' + (fav ? ' is-fav' : '') + '" type="button" data-sun-act="fav" data-ref="' + ref + '" aria-pressed="' + (fav ? 'true' : 'false') + '"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg>' + (fav ? 'محفوظ' : 'مفضلة') + '</button>' +
       '<button class="sunnah-act" type="button" data-sun-act="copy" data-ref="' + ref + '"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-copy"></use></svg>نسخ الحديث</button>' +
       '<button class="sunnah-act" type="button" data-sun-act="link" data-ref="' + ref + '"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-check"></use></svg>نسخ الرابط</button>' +
       (navigator.share ? '<button class="sunnah-act" type="button" data-sun-act="share" data-ref="' + ref + '">مشاركة</button>' : '') +
@@ -11118,6 +12352,7 @@
         .concat(topic.subs.map((s) => '<button class="sunnah-sub' + (subId === s.id ? ' is-active' : '') + '" type="button" data-sun-sub="' + s.id + '">' + sunnahEsc(s.name) + '</button>'))
         .join('');
     }
+    sunnahRecordSection(topicId, subId);
     sunnahLoadTopicResults(topicId, subId);
   }
 
@@ -11278,6 +12513,11 @@
       );
     } else if (act === 'share') {
       if (navigator.share) navigator.share({ title: 'حديث من ' + name, text: item.t, url: local }).catch(() => {});
+    } else if (act === 'fav') {
+      const on = toggleSunnahFav(ref);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.innerHTML = '<svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg>' + (on ? 'محفوظ' : 'مفضلة');
+      btn.classList.toggle('is-on', on);
     }
   }
 
@@ -11417,6 +12657,7 @@
       const sub = b.getAttribute('data-sun-sub') || null;
       SUNNAH.state.sub = sub;
       subs.querySelectorAll('.sunnah-sub').forEach((x) => x.classList.toggle('is-active', x === b));
+      sunnahRecordSection(SUNNAH.state.topic, sub);
       sunnahLoadTopicResults(SUNNAH.state.topic, sub);
     });
     const back = $('#sunnahTopicsBack');
@@ -11432,6 +12673,8 @@
 
     const results = $('#sunnahResults');
     if (results) results.addEventListener('click', (e) => {
+      const open = e.target.closest('[data-sun-open]');
+      if (open) sunnahRecordRead(open.getAttribute('data-sun-open'));
       const b = e.target.closest('[data-sun-act]');
       if (b) sunnahHandleResultAction(b);
     });
@@ -11481,6 +12724,7 @@
     initDaily();
     initAccount();
     initSync();
+    initCloudUI();
     initLanguage();
     initInstall();
     initTrack();

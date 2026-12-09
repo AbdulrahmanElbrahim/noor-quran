@@ -14,6 +14,15 @@ window.NOOR_CONFIG = {
   supabaseUrl: '',
   supabaseAnonKey: '',
 
+  /* فعّل هذه الأعلام فقط بعد تفعيل المزوّد نفسه في Supabase
+     (Authentication → Providers) وإلا سيظهر زر لا يعمل.
+     Google وFacebook لا يحتاجان أي مفتاح سري في هذا الملف؛
+     المفاتيح السرية تُوضع في لوحة Supabase فقط. */
+  oauth: {
+    google: false,
+    facebook: false
+  },
+
   /* معرّف عميل OAuth من Google Cloud Console.
      الخطوات: console.cloud.google.com → APIs & Services → Credentials →
      Create credentials → OAuth client ID → Web application.
