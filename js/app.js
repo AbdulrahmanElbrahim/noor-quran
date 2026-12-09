@@ -302,6 +302,7 @@
     home: 'منصة نور الإسلام | القرآن الكريم وإذاعة القرآن الكريم والأذكار ومواقيت الصلاة',
     radio: 'إذاعات القرآن الكريم — نور الإسلام',
     quran: 'المصحف الشريف كاملًا — نور الإسلام',
+    sunnah: 'السنة النبوية | بحث في الأحاديث بالصحيحين والسنن — نور الإسلام',
     prayer: 'مواقيت الصلاة والقبلة — نور الإسلام',
     azkar: 'الأذكار والأدعية اليومية — نور الإسلام',
     ruqyah: 'الرقية الشرعية بالقرآن والأدعية الثابتة — نور الإسلام',
@@ -624,7 +625,7 @@
 
   /* ------------------------- التنقل ------------------------- */
 
-  const PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'more', 'account', 'admin', 'download'];
+  const PAGES = ['home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'more', 'account', 'admin', 'download'];
 
   function showPage(page) {
     if (PAGES.indexOf(page) === -1) page = 'home';
@@ -673,6 +674,12 @@
       if (!box || (cat && box.dataset.cat !== cat.id)) renderAzkar();
     }
     if (page === 'ruqyah') renderRuqyah();
+    if (page === 'sunnah') {
+      initSunnah();
+      sunnahHandleRoute();
+    } else {
+      SUNNAH.seq++;
+    }
     if (page === 'tasbih') renderTasbih();
     if (page === 'wird') renderWird();
     if (page === 'quiz') renderQuizPage();
@@ -715,7 +722,8 @@
         /* تجاهل */
       }
     }
-    showPage(PAGES.indexOf(hash) > -1 ? hash : 'home');
+    const base = hash.split('/')[0];
+    showPage(PAGES.indexOf(base) > -1 ? base : 'home');
   }
 
   function initRouter() {
@@ -10736,6 +10744,718 @@
     if (back) back.addEventListener('click', () => ruqyahRecNudge(-10));
     const fwd = $('#ruqyahRecFwd');
     if (fwd) fwd.addEventListener('click', () => ruqyahRecNudge(10));
+  }
+
+  /* ================= السنة النبوية ================= */
+
+  const SUNNAH = {
+    books: {},
+    pending: {},
+    topics: null,
+    topicsPromise: null,
+    booted: false,
+    lastRoute: '',
+    seq: 0,
+    pageSize: 10,
+    state: { q: '', topic: null, sub: null, book: 'all', grade: 'all', narrator: 'all', page: 1, results: [], scanned: 0, total: 0, done: false }
+  };
+  const SUNNAH_CAT = () => window.SUNNAH_CATALOG || null;
+
+  const sunnahEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sunnahNum = (n) => Number(n || 0).toLocaleString('ar-EG', { useGrouping: false });
+
+  function sunnahNorm(s) {
+    return String(s || '')
+      .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ة/g, 'ه')
+      .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function sunnahCores(token) {
+    const out = new Set();
+    const add = (w) => { if (w && w.length >= 2) out.add(w); };
+    const stripAl = (w) => (w.startsWith('ال') && w.length > 4) ? w.slice(2) : null;
+    add(token);
+    for (const base of [...out]) { const s = stripAl(base); if (s) add(s); }
+    for (const base of [...out]) {
+      if (/^والد/.test(base)) continue;
+      if (/^[وفبكل]/.test(base) && base.length > 3) {
+        const s = base.slice(1);
+        if (!/^والد/.test(s)) add(s);
+      }
+    }
+    for (const base of [...out]) { const s = stripAl(base); if (s) add(s); }
+    return [...out];
+  }
+
+  const SUNNAH_STOP = new Set(['ما', 'ماذا', 'هل', 'عن', 'في', 'من', 'علي', 'الي', 'التي', 'الذي', 'حدثنا', 'قال', 'النبي', 'الرسول', 'صلي', 'الله', 'عليه', 'وسلم', 'حديث', 'احاديث', 'السنه', 'ورد', 'يتحدث', 'تتحدث', 'الروايه', 'روايه', 'بين', 'عند', 'اي', 'كيف', 'لماذا', 'هذا', 'هذه', 'ذلك', 'الينا', 'عنه', 'عنها', 'عنهما', 'اكل', 'انا', 'نحن', 'قد', 'كان', 'لا', 'ثم', 'او']);
+  const SUNNAH_INTENT = new Set(['فوائد', 'فائده', 'فضل', 'فضائل', 'اهميه', 'منزله', 'مكانه', 'ثواب', 'اجر', 'حسنات']);
+
+  function sunnahBook(key) {
+    const cat = SUNNAH_CAT();
+    return cat ? cat.books.find((b) => b.key === key) : null;
+  }
+
+  function sunnahLoadBook(key) {
+    if (SUNNAH.books[key]) return Promise.resolve(SUNNAH.books[key]);
+    if (!SUNNAH.pending[key]) {
+      SUNNAH.pending[key] = fetch('./js/data/sunnah/' + key + '.json')
+        .then((res) => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+        .then((d) => {
+          const items = d.h.map((x) => ({ n: x[0], t: x[1], g: x[2] || 0, nt: sunnahNorm(x[1]) }));
+          SUNNAH.books[key] = { key: key, name: d.name, items: items };
+          return SUNNAH.books[key];
+        })
+        .catch((err) => { delete SUNNAH.pending[key]; throw err; });
+    }
+    return SUNNAH.pending[key];
+  }
+
+  function sunnahLoadTopics() {
+    if (SUNNAH.topics) return Promise.resolve(SUNNAH.topics);
+    if (!SUNNAH.topicsPromise) {
+      SUNNAH.topicsPromise = fetch('./js/data/sunnah/topics.json')
+        .then((res) => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+        .then((d) => { SUNNAH.topics = d; return d; })
+        .catch((err) => { SUNNAH.topicsPromise = null; throw err; });
+    }
+    return SUNNAH.topicsPromise;
+  }
+
+  function sunnahGradeCat(key, g) {
+    if (key === 'bukhari' || key === 'muslim') return 'sahih';
+    if (!g || !g.length) return 'na';
+    const labels = g.map((x) => x[1] || '');
+    if (labels.some((l) => /صحيح/.test(l))) return 'sahih';
+    if (labels.some((l) => /حسن/.test(l))) return 'hasan';
+    if (labels.some((l) => /ضعيف|منكر|موضوع|شاذ/.test(l))) return 'daif';
+    return 'na';
+  }
+
+  function sunnahGradeHTML(key, g) {
+    if (key === 'bukhari' || key === 'muslim') {
+      return '<span class="sunnah-grade">صحيح — من الصحيحين</span>';
+    }
+    if (!g || !g.length) return '<span class="sunnah-lib-note">درجة الصحة غير مذكورة في المصدر</span>';
+    return g.map((x) => {
+      const daif = /ضعيف|منكر|موضوع|شاذ/.test(x[1] || '');
+      return '<span class="sunnah-grade' + (daif ? ' is-daif' : '') + '">' + sunnahEsc(x[1]) + (x[0] ? ' — ' + sunnahEsc(x[0]) : '') + '</span>';
+    }).join('');
+  }
+
+  function sunnahShaLink(key, n) {
+    const b = sunnahBook(key);
+    return 'https://sunnah.com/' + ((b && b.slug) || key) + ':' + n;
+  }
+
+  function sunnahCardHTML(entry) {
+    const b = sunnahBook(entry.key);
+    const item = entry.item;
+    const name = (b && b.name) || (SUNNAH.books[entry.key] && SUNNAH.books[entry.key].name) || entry.key;
+    const link = sunnahShaLink(entry.key, item.n);
+    const ref = entry.key + ':' + item.n;
+    return '<article class="card sunnah-card">' +
+      '<div class="sunnah-card-top"><span class="sunnah-card-book">' + sunnahEsc(name) + '</span>' +
+      '<span class="sunnah-card-num">الحديث ' + sunnahNum(item.n) + '</span></div>' +
+      '<p class="sunnah-card-text">' + sunnahEsc(item.t) + '</p>' +
+      '<div class="sunnah-card-grade">' + sunnahGradeHTML(entry.key, item.g) + '</div>' +
+      '<div class="sunnah-card-actions">' +
+      '<a class="sunnah-act" href="' + link + '" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg>فتح في المكتبة</a>' +
+      '<button class="sunnah-act" type="button" data-sun-act="copy" data-ref="' + ref + '"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-copy"></use></svg>نسخ الحديث</button>' +
+      '<button class="sunnah-act" type="button" data-sun-act="link" data-ref="' + ref + '"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-check"></use></svg>نسخ الرابط</button>' +
+      (navigator.share ? '<button class="sunnah-act" type="button" data-sun-act="share" data-ref="' + ref + '">مشاركة</button>' : '') +
+      '</div></article>';
+  }
+
+  function sunnahFilterPass(entry) {
+    const st = SUNNAH.state;
+    const key = entry.key;
+    if (st.book !== 'all' && key !== st.book) return false;
+    if (st.grade !== 'all' && sunnahGradeCat(key, entry.item.g) !== st.grade) return false;
+    if (st.narrator !== 'all') {
+      const cat = SUNNAH_CAT();
+      const comp = cat && cat.companions.find((c) => c.name === st.narrator);
+      if (comp && !comp.alias.some((a) => entry.item.nt.includes(a))) return false;
+    }
+    return true;
+  }
+
+  function sunnahParse(raw) {
+    const nq = sunnahNorm(raw);
+    const words = nq.split(' ').filter(Boolean);
+    let intent = false;
+    const tokens = [];
+    for (const w of words) {
+      if (SUNNAH_INTENT.has(w)) { intent = true; continue; }
+      if (SUNNAH_STOP.has(w)) continue;
+      tokens.push(w);
+    }
+    let num = null;
+    const nm = nq.match(/(?:رقم\s*)?(\d{1,5})/);
+    if (nm && (nq.replace(/[^\d]/g, '').length <= 5)) {
+      if (/^(\d{1,5})$/.test(nq.trim()) || /رقم/.test(nq)) num = Number(nm[1]);
+    }
+    const cat = SUNNAH_CAT();
+    let book = SUNNAH.state.book;
+    let narrator = SUNNAH.state.narrator;
+    let topicId = null, subId = null;
+    if (cat) {
+      for (const b of cat.books) {
+        if (nq.includes(sunnahNorm(b.name)) || nq.includes(sunnahNorm(b.short))) { book = b.key; break; }
+      }
+      for (const c of cat.companions) {
+        if (c.alias.some((a) => nq.includes(a))) { narrator = c.name; break; }
+      }
+      let bestScore = 0;
+      for (const t of cat.topics) {
+        let sc = 0;
+        if (nq.includes(sunnahNorm(t.name))) sc += 3;
+        for (const k of t.kw) if (k && nq.includes(k)) sc += 1;
+        for (const s of t.subs) {
+          if (nq.includes(sunnahNorm(s.name))) { subId = s.id; sc += 4; }
+        }
+        if (sc > bestScore) { bestScore = sc; topicId = t.id; }
+      }
+    }
+    return { nq: nq, tokens: tokens, cores: tokens.map(sunnahCores), intent: intent, num: num, book: book, narrator: narrator, topic: topicId, sub: subId };
+  }
+
+  function sunnahStatus(text) {
+    const el = $('#sunnahStatus');
+    if (el) el.textContent = text || '';
+  }
+
+  function sunnahRenderPager(total) {
+    const pager = $('#sunnahPager');
+    if (!pager) return;
+    const pages = Math.ceil(total / SUNNAH.pageSize);
+    if (pages <= 1) { pager.hidden = true; pager.innerHTML = ''; return; }
+    const cur = SUNNAH.state.page;
+    const out = ['<button class="sunnah-page-btn" type="button" data-sun-page="' + (cur - 1) + '"' + (cur <= 1 ? ' disabled' : '') + '>السابق</button>'];
+    const from = Math.max(1, cur - 2), to = Math.min(pages, from + 4);
+    for (let p = from; p <= to; p++) out.push('<button class="sunnah-page-btn' + (p === cur ? ' is-active' : '') + '" type="button" data-sun-page="' + p + '">' + sunnahNum(p) + '</button>');
+    out.push('<button class="sunnah-page-btn" type="button" data-sun-page="' + (cur + 1) + '"' + (cur >= pages ? ' disabled' : '') + '>التالي</button>');
+    pager.innerHTML = out.join('');
+    pager.hidden = false;
+  }
+
+  function sunnahRenderResults() {
+    const box = $('#sunnahResults');
+    if (!box) return;
+    const results = SUNNAH.state.results;
+    const total = results.length;
+    const pages = Math.max(1, Math.ceil(total / SUNNAH.pageSize));
+    if (SUNNAH.state.page > pages) SUNNAH.state.page = pages;
+    const start = (SUNNAH.state.page - 1) * SUNNAH.pageSize;
+    const slice = results.slice(start, start + SUNNAH.pageSize);
+    box.innerHTML = slice.length
+      ? slice.map(sunnahCardHTML).join('')
+      : '<div class="card sunnah-empty"><strong>لا توجد نتائج مطابقة</strong>جرّب كلمة أخرى، أو أزل بعض الفلاتر، أو اختر موضوعًا من التصنيفات.</div>';
+    sunnahRenderPager(total);
+  }
+
+  function sunnahRenderStatus(final) {
+    const st = SUNNAH.state;
+    const n = sunnahNum(st.results.length);
+    if (!st.q && !st.topic) {
+      sunnahStatus('اكتب كلمة أو جملة أو سؤالًا، أو اختر موضوعًا من التصنيفات أدناه.');
+      return;
+    }
+    if (!st.done) {
+      sunnahStatus('جارٍ البحث… ' + n + ' نتيجة حتى الآن — تم فحص ' + sunnahNum(st.scanned) + ' كتابًا.');
+    } else {
+      sunnahStatus(n + ' نتيجة' + (st.topic ? ' في هذا الموضوع' : '') + ' — من ' + sunnahNum(st.scanned) + ' كتب.');
+    }
+  }
+
+  function sunnahScanBook(bookData, parsed, topicSets) {
+    const st = SUNNAH.state;
+    const cat = SUNNAH_CAT();
+    const comp = parsed.narrator !== 'all' && cat ? cat.companions.find((c) => c.name === parsed.narrator) : null;
+    const cores = parsed.cores;
+    const items = bookData.items;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (parsed.book !== 'all' && bookData.key !== parsed.book) continue;
+      if (st.grade !== 'all' && sunnahGradeCat(bookData.key, item.g) !== st.grade) continue;
+      if (comp && !comp.alias.some((a) => item.nt.includes(a))) continue;
+      let score = 0, ok = true;
+      if (parsed.num != null) {
+        if (item.n !== parsed.num) continue;
+        score += 60;
+      } else {
+        for (const vs of cores) {
+          let best = 0;
+          for (const v of vs) {
+            let c = 0, at = item.nt.indexOf(v);
+            while (at !== -1 && c < 4) { c++; at = item.nt.indexOf(v, at + v.length); }
+            if (c > best) best = c;
+          }
+          if (!best) { ok = false; break; }
+          score += Math.min(best, 3) * 2;
+        }
+        if (!ok) continue;
+      }
+      if (parsed.intent) {
+        if (/فضل|اجر|ثواب|حسنات|خير/.test(item.nt)) score += 5;
+      }
+      if (parsed.num != null && item.n === parsed.num) score += 60;
+      if (topicSets && topicSets.topic && topicSets.topic.has(i)) score += 4;
+      if (topicSets && topicSets.sub && topicSets.sub.has(i)) score += 6;
+      st.results.push({ key: bookData.key, item: item, score: score });
+    }
+  }
+
+  async function sunnahRunSearch() {
+    const cat = SUNNAH_CAT();
+    if (!cat) { sunnahStatus('بيانات السنة غير متاحة.'); return; }
+    const input = $('#sunnahQuery');
+    const raw = input ? input.value.trim() : '';
+    const seq = ++SUNNAH.seq;
+    const parsed = sunnahParse(raw);
+    if (parsed.book !== SUNNAH.state.book) {
+      SUNNAH.state.book = parsed.book;
+      const sel = $('#sunnahBook');
+      if (sel) sel.value = parsed.book;
+    }
+    if (parsed.narrator !== SUNNAH.state.narrator) {
+      SUNNAH.state.narrator = parsed.narrator;
+      const ns = $('#sunnahNarrator');
+      if (ns) ns.value = parsed.narrator;
+    }
+    Object.assign(SUNNAH.state, { q: raw, topic: null, sub: null, page: 1, results: [], scanned: 0, done: false, num: parsed.num });
+    sunnahCloseTopicUI();
+    sunnahShowTopics(!raw);
+    if (!raw) { sunnahRenderResults(); sunnahRenderStatus(); return; }
+    sunnahAddRecent(raw);
+    sunnahRenderStatus();
+    const resultsBox = $('#sunnahResults');
+    if (resultsBox) resultsBox.innerHTML = '<div class="card sunnah-empty"><strong>جارٍ تحميل كتب السنة…</strong>أول بحث قد يستغرق لحظات، ثم يُحفظ للزيارات القادمة.</div>';
+
+    const keys = cat.books.map((b) => b.key).filter((k) => SUNNAH.state.book === 'all' || k === SUNNAH.state.book);
+
+    let topicSets = null;
+    if (parsed.topic) {
+      try {
+        const topics = await sunnahLoadTopics();
+        if (seq !== SUNNAH.seq) return;
+        const t = topics[parsed.topic];
+        if (t) {
+          topicSets = { topic: new Set(), sub: new Set() };
+          for (const k of keys) {
+            for (const i of (t.b[k] || [])) topicSets.topic.add(k + ':' + i);
+            if (parsed.sub && t.s[parsed.sub] && t.s[parsed.sub].b[k]) for (const i of t.s[parsed.sub].b[k]) topicSets.sub.add(k + ':' + i);
+          }
+        }
+      } catch (e) { /* الفهرسة الموضوعية اختيارية */ }
+    }
+
+    if (parsed.num == null && !parsed.cores.length) {
+      SUNNAH.state.done = true;
+      sunnahStatus('اكتب كلمة أوضح للبحث (مثل: الصلاة، الصدقة، بر الوالدين).');
+      sunnahRenderResults();
+      return;
+    }
+
+    let failed = false;
+    for (const key of keys) {
+      try {
+        const data = await sunnahLoadBook(key);
+        if (seq !== SUNNAH.seq) return;
+        const sets = topicSets ? {
+          topic: new Set([...topicSets.topic].filter((x) => x.startsWith(key + ':')).map((x) => Number(x.slice(key.length + 1)))),
+          sub: new Set([...topicSets.sub].filter((x) => x.startsWith(key + ':')).map((x) => Number(x.slice(key.length + 1))))
+        } : null;
+        sunnahScanBook(data, parsed, sets);
+        SUNNAH.state.scanned++;
+        SUNNAH.state.results.sort((a, b) => b.score - a.score || a.key.localeCompare(b.key) || a.item.n - b.item.n);
+        sunnahRenderResults();
+        sunnahRenderStatus();
+      } catch (e) {
+        failed = true;
+        sunnahStatus('تعذّر تحميل كتاب (' + key + '). تحقق من الاتصال ثم أعد المحاولة.');
+      }
+    }
+    if (seq !== SUNNAH.seq) return;
+    SUNNAH.state.done = true;
+    if (parsed.num != null && !SUNNAH.state.results.length) {
+      sunnahStatus('لم يُعثر على حديث بالرقم ' + sunnahNum(parsed.num) + ' في النطاق المحدد.');
+    } else {
+      sunnahRenderStatus(true);
+    }
+    sunnahRenderResults();
+    if (failed) sunnahStatus('اكتمل البحث جزئيًا؛ تعذّر تحميل بعض الكتب.');
+  }
+
+  function sunnahOpenTopic(topicId, subId) {
+    const cat = SUNNAH_CAT();
+    if (!cat) return;
+    const topic = cat.topics.find((t) => t.id === topicId);
+    if (!topic) return;
+    SUNNAH.state.topic = topicId;
+    SUNNAH.state.sub = subId || null;
+    SUNNAH.state.q = '';
+    SUNNAH.state.page = 1;
+    SUNNAH.state.results = [];
+    SUNNAH.state.done = false;
+    SUNNAH.state.scanned = 0;
+    const grid = $('#sunnahTopics');
+    if (grid) grid.hidden = true;
+    const view = $('#sunnahTopicView');
+    if (view) view.hidden = false;
+    const title = $('#sunnahTopicTitle');
+    if (title) title.textContent = topic.name;
+    const intro = $('#sunnahTopicIntro');
+    if (intro) intro.textContent = topic.intro;
+    const subs = $('#sunnahSubs');
+    if (subs) {
+      subs.innerHTML = ['<button class="sunnah-sub' + (!subId ? ' is-active' : '') + '" type="button" data-sun-sub="">كل الأحاديث</button>']
+        .concat(topic.subs.map((s) => '<button class="sunnah-sub' + (subId === s.id ? ' is-active' : '') + '" type="button" data-sun-sub="' + s.id + '">' + sunnahEsc(s.name) + '</button>'))
+        .join('');
+    }
+    sunnahLoadTopicResults(topicId, subId);
+  }
+
+  async function sunnahLoadTopicResults(topicId, subId) {
+    const seq = ++SUNNAH.seq;
+    const cat = SUNNAH_CAT();
+    const bookSel = $('#sunnahBook');
+    SUNNAH.state.book = bookSel ? bookSel.value : 'all';
+    const gradeSel = $('#sunnahGrade');
+    SUNNAH.state.grade = gradeSel ? gradeSel.value : 'all';
+    const narrSel = $('#sunnahNarrator');
+    SUNNAH.state.narrator = narrSel ? narrSel.value : 'all';
+    sunnahStatus('جارٍ تحميل أحاديث الموضوع…');
+    let topics;
+    try { topics = await sunnahLoadTopics(); } catch (e) { sunnahStatus('تعذّر تحميل فهرس الموضوعات. تحقق من الاتصال.'); return; }
+    if (seq !== SUNNAH.seq) return;
+    const t = topics[topicId];
+    if (!t) { sunnahStatus('لا توجد أحاديث لهذا الموضوع.'); return; }
+    const keys = Object.keys(t.b).filter((k) => SUNNAH.state.book === 'all' || k === SUNNAH.state.book);
+    const ordered = cat.books.map((b) => b.key).filter((k) => keys.indexOf(k) > -1);
+    for (const key of ordered) {
+      let data;
+      try { data = await sunnahLoadBook(key); } catch (e) { continue; }
+      if (seq !== SUNNAH.seq) return;
+      const ids = t.b[key] || [];
+      const subIds = subId && t.s[subId] && t.s[subId].b[key] ? new Set(t.s[subId].b[key]) : null;
+      for (const i of ids) {
+        if (subIds && !subIds.has(i)) continue;
+        const item = data.items[i];
+        if (!item) continue;
+        const entry = { key: key, item: item, score: 0 };
+        if (!sunnahFilterPass(entry)) continue;
+        SUNNAH.state.results.push(entry);
+      }
+      SUNNAH.state.scanned++;
+      sunnahRenderResults();
+      sunnahStatus('جارٍ التحميل… ' + sunnahNum(SUNNAH.state.results.length) + ' حديثًا.');
+    }
+    if (seq !== SUNNAH.seq) return;
+    SUNNAH.state.done = true;
+    SUNNAH.state.results.sort((a, b) => a.key.localeCompare(b.key) || a.item.n - b.item.n);
+    sunnahRenderResults();
+    sunnahRenderStatus(true);
+  }
+
+  function sunnahCloseTopicUI() {
+    const grid = $('#sunnahTopics');
+    if (grid) grid.hidden = false;
+    const view = $('#sunnahTopicView');
+    if (view) view.hidden = true;
+  }
+
+  function sunnahShowTopics(on) {
+    const grid = $('#sunnahTopics');
+    if (grid) grid.hidden = !on;
+  }
+
+  function sunnahRecentList() {
+    const list = Store.get('sunnahRecent', []);
+    return Array.isArray(list) ? list.filter((x) => typeof x === 'string').slice(0, 8) : [];
+  }
+
+  function sunnahAddRecent(q) {
+    if (!q || q.length < 2) return;
+    const list = [q].concat(sunnahRecentList().filter((x) => x !== q)).slice(0, 8);
+    Store.set('sunnahRecent', list);
+    sunnahRenderRecent();
+  }
+
+  function sunnahRenderRecent() {
+    const box = $('#sunnahRecent');
+    if (!box) return;
+    const list = sunnahRecentList();
+    if (!list.length) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = '<span>آخر البحث:</span>' + list.map((q) => '<button class="sunnah-sub" type="button" data-sun-recent="' + sunnahEsc(q) + '">' + sunnahEsc(q) + '</button>').join('') +
+      '<button class="sunnah-sub" type="button" data-sun-recent-clear="1">مسح</button>';
+  }
+
+  function sunnahSuggestionPool() {
+    const cat = SUNNAH_CAT();
+    const pool = [];
+    if (!cat) return pool;
+    ['فوائد الصلاة', 'فضل صلاة الفجر', 'بر الوالدين', 'فضل الصدقة', 'حسن الخلق', 'فضل الصيام', 'أحاديث عن التوبة', 'فضل صلة الرحم'].forEach((q) => pool.push([q, 'اقتراح']));
+    cat.topics.forEach((t) => {
+      pool.push([t.name, 'موضوع']);
+      t.subs.forEach((s) => pool.push([s.name, 'موضوع فرعي']));
+    });
+    cat.books.forEach((b) => pool.push([b.name, 'كتاب']));
+    cat.companions.forEach((c) => pool.push([c.name, 'راوٍ']));
+    return pool;
+  }
+
+  function sunnahShowSuggest() {
+    const box = $('#sunnahSuggest');
+    const input = $('#sunnahQuery');
+    if (!box || !input) return;
+    const nq = sunnahNorm(input.value);
+    if (nq.length < 2) { box.hidden = true; box.innerHTML = ''; return; }
+    const seen = new Set();
+    const items = sunnahSuggestionPool().filter(([label]) => {
+      const n = sunnahNorm(label);
+      if (seen.has(n) || !n.includes(nq)) return false;
+      seen.add(n);
+      return true;
+    }).slice(0, 8);
+    if (!items.length) { box.hidden = true; box.innerHTML = ''; return; }
+    box.innerHTML = items.map(([label, kind]) => '<button type="button" data-sun-sug="' + sunnahEsc(label) + '">' + sunnahEsc(label) + '<small>' + sunnahEsc(kind) + '</small></button>').join('');
+    box.hidden = false;
+  }
+
+  function sunnahSyncSelects() {
+    const cat = SUNNAH_CAT();
+    if (!cat) return;
+    const bookSel = $('#sunnahBook');
+    if (bookSel && !bookSel.options.length) {
+      bookSel.innerHTML = '<option value="all">كل الكتب</option>' + cat.books.map((b) => '<option value="' + b.key + '">' + sunnahEsc(b.name) + '</option>').join('');
+    }
+    const narrSel = $('#sunnahNarrator');
+    if (narrSel && !narrSel.options.length) {
+      narrSel.innerHTML = '<option value="all">كل الرواة</option>' + cat.companions.map((c) => '<option value="' + sunnahEsc(c.name) + '">' + sunnahEsc(c.name) + '</option>').join('');
+    }
+  }
+
+  function sunnahRenderTopics() {
+    const box = $('#sunnahTopics');
+    const cat = SUNNAH_CAT();
+    if (!box || !cat) return;
+    const topics = SUNNAH.topics;
+    box.innerHTML = cat.topics.map((t) => {
+      const count = topics && topics[t.id] ? topics[t.id].c : null;
+      return '<button class="sunnah-topic" type="button" data-sun-topic="' + t.id + '"><strong>' + sunnahEsc(t.name) + '</strong><small>' + (count == null ? 'تحميل العدد…' : sunnahNum(count) + ' حديثًا') + '</small></button>';
+    }).join('');
+  }
+
+  function sunnahHandleResultAction(btn) {
+    const act = btn.getAttribute('data-sun-act');
+    const ref = btn.getAttribute('data-ref') || '';
+    const key = ref.split(':')[0];
+    const n = Number(ref.split(':')[1]);
+    const data = SUNNAH.books[key];
+    const item = data && data.items.find((x) => x.n === n);
+    if (!item) return;
+    const b = sunnahBook(key);
+    const name = (b && b.name) || key;
+    const link = sunnahShaLink(key, n);
+    const local = location.origin + location.pathname + '#sunnah/' + key + '/' + n;
+    const text = item.t + '\n\n' + name + ' — الحديث ' + n + '\n' + link;
+    if (act === 'copy') {
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(
+        () => toast('تم نسخ الحديث مع مصدره'),
+        () => toast('تعذّر النسخ على هذا المتصفح')
+      );
+    } else if (act === 'link') {
+      (navigator.clipboard ? navigator.clipboard.writeText(local) : Promise.reject()).then(
+        () => toast('تم نسخ رابط الحديث'),
+        () => toast('تعذّر النسخ على هذا المتصفح')
+      );
+    } else if (act === 'share') {
+      if (navigator.share) navigator.share({ title: 'حديث من ' + name, text: item.t, url: local }).catch(() => {});
+    }
+  }
+
+  function sunnahHandleRoute() {
+    const raw = decodeURIComponent((location.hash || '').replace(/^#/, ''));
+    if (raw === SUNNAH.lastRoute) return;
+    SUNNAH.lastRoute = raw;
+    const parts = raw.split('/');
+    if (parts[0] !== 'sunnah') return;
+    if (!parts[1] || !parts[2]) {
+      sunnahShowTopics(true);
+      const view = $('#sunnahTopicView');
+      if (view) view.hidden = true;
+      return;
+    }
+    const cat = SUNNAH_CAT();
+    if (!cat || !cat.books.some((b) => b.key === parts[1])) return;
+    const n = Number(parts[2]);
+    if (!n) return;
+    const bookSel = $('#sunnahBook');
+    if (bookSel) { bookSel.value = parts[1]; }
+    const gradeSel = $('#sunnahGrade'); if (gradeSel) gradeSel.value = 'all';
+    const narrSel = $('#sunnahNarrator'); if (narrSel) narrSel.value = 'all';
+    SUNNAH.state.book = parts[1];
+    SUNNAH.state.grade = 'all';
+    SUNNAH.state.narrator = 'all';
+    const input = $('#sunnahQuery');
+    if (input) input.value = String(n);
+    sunnahRunSearch();
+  }
+
+  function initSunnah() {
+    if (SUNNAH.booted) return;
+    const cat = SUNNAH_CAT();
+    const page = $('#sunnah');
+    if (!cat || !page) return;
+    SUNNAH.booted = true;
+    sunnahSyncSelects();
+    const total = cat.books.reduce((a, b) => a + (b.count || 0), 0);
+    const headCount = $('#sunnahHeadCount');
+    if (headCount) headCount.textContent = sunnahNum(total);
+    const headBooks = $('#sunnahHeadBooks');
+    if (headBooks) headBooks.textContent = sunnahNum(cat.books.length);
+    sunnahRenderRecent();
+    sunnahRenderTopics();
+    sunnahLoadTopics().then(() => { sunnahRenderTopics(); }).catch(() => {});
+
+    const input = $('#sunnahQuery');
+    const suggest = $('#sunnahSuggest');
+    const clearBtn = $('#sunnahClear');
+    if (input) {
+      input.addEventListener('input', () => {
+        if (clearBtn) clearBtn.hidden = !input.value;
+        sunnahShowSuggest();
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (suggest) suggest.hidden = true;
+          sunnahRunSearch();
+        } else if (e.key === 'Escape') {
+          if (suggest) suggest.hidden = true;
+        }
+      });
+      input.addEventListener('blur', () => setTimeout(() => { if (suggest) suggest.hidden = true; }, 150));
+    }
+    if (clearBtn) clearBtn.addEventListener('click', () => {
+      if (input) { input.value = ''; input.focus(); }
+      clearBtn.hidden = true;
+      if (suggest) suggest.hidden = true;
+      SUNNAH.seq++;
+      SUNNAH.state.q = '';
+      SUNNAH.state.topic = null;
+      SUNNAH.state.sub = null;
+      SUNNAH.state.results = [];
+      SUNNAH.state.done = false;
+      sunnahCloseTopicUI();
+      sunnahRenderRecent();
+      sunnahStatus('اكتب كلمة أو جملة أو سؤالًا، أو اختر موضوعًا من التصنيفات أدناه.');
+      const box = $('#sunnahResults'); if (box) box.innerHTML = '';
+      const pager = $('#sunnahPager'); if (pager) pager.hidden = true;
+    });
+    const searchBtn = $('#sunnahSearchBtn');
+    if (searchBtn) searchBtn.addEventListener('click', () => { if (suggest) suggest.hidden = true; sunnahRunSearch(); });
+
+    if (suggest) suggest.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sun-sug]');
+      if (!b || !input) return;
+      input.value = b.getAttribute('data-sun-sug');
+      suggest.hidden = true;
+      if (clearBtn) clearBtn.hidden = false;
+      sunnahRunSearch();
+    });
+
+    const bookSel = $('#sunnahBook');
+    if (bookSel) bookSel.addEventListener('change', () => {
+      SUNNAH.state.book = bookSel.value;
+      if (SUNNAH.state.topic) sunnahLoadTopicResults(SUNNAH.state.topic, SUNNAH.state.sub);
+      else if (SUNNAH.state.q) sunnahRunSearch();
+    });
+    const gradeSel = $('#sunnahGrade');
+    if (gradeSel) gradeSel.addEventListener('change', () => {
+      SUNNAH.state.grade = gradeSel.value;
+      SUNNAH.state.page = 1;
+      if (SUNNAH.state.topic) sunnahLoadTopicResults(SUNNAH.state.topic, SUNNAH.state.sub);
+      else if (SUNNAH.state.q) sunnahRunSearch();
+    });
+    const narrSel = $('#sunnahNarrator');
+    if (narrSel) narrSel.addEventListener('change', () => {
+      SUNNAH.state.narrator = narrSel.value;
+      SUNNAH.state.page = 1;
+      if (SUNNAH.state.topic) sunnahLoadTopicResults(SUNNAH.state.topic, SUNNAH.state.sub);
+      else if (SUNNAH.state.q) sunnahRunSearch();
+    });
+    const reset = $('#sunnahReset');
+    if (reset) reset.addEventListener('click', () => {
+      if (bookSel) bookSel.value = 'all';
+      if (gradeSel) gradeSel.value = 'all';
+      if (narrSel) narrSel.value = 'all';
+      SUNNAH.state.book = 'all';
+      SUNNAH.state.grade = 'all';
+      SUNNAH.state.narrator = 'all';
+      SUNNAH.state.page = 1;
+      if (SUNNAH.state.topic) sunnahLoadTopicResults(SUNNAH.state.topic, SUNNAH.state.sub);
+      else if (SUNNAH.state.q) sunnahRunSearch();
+    });
+
+    const topics = $('#sunnahTopics');
+    if (topics) topics.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sun-topic]');
+      if (b) sunnahOpenTopic(b.getAttribute('data-sun-topic'), null);
+    });
+    const subs = $('#sunnahSubs');
+    if (subs) subs.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sun-sub]');
+      if (!b || !SUNNAH.state.topic) return;
+      const sub = b.getAttribute('data-sun-sub') || null;
+      SUNNAH.state.sub = sub;
+      subs.querySelectorAll('.sunnah-sub').forEach((x) => x.classList.toggle('is-active', x === b));
+      sunnahLoadTopicResults(SUNNAH.state.topic, sub);
+    });
+    const back = $('#sunnahTopicsBack');
+    if (back) back.addEventListener('click', () => {
+      SUNNAH.seq++;
+      SUNNAH.state.topic = null;
+      SUNNAH.state.sub = null;
+      sunnahCloseTopicUI();
+      const box = $('#sunnahResults'); if (box) box.innerHTML = '';
+      const pager = $('#sunnahPager'); if (pager) pager.hidden = true;
+      sunnahStatus('اختر موضوعًا من التصنيفات، أو اكتب بحثًا جديدًا.');
+    });
+
+    const results = $('#sunnahResults');
+    if (results) results.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sun-act]');
+      if (b) sunnahHandleResultAction(b);
+    });
+    const recent = $('#sunnahRecent');
+    if (recent) recent.addEventListener('click', (e) => {
+      const clear = e.target.closest('[data-sun-recent-clear]');
+      if (clear) { Store.set('sunnahRecent', []); sunnahRenderRecent(); return; }
+      const b = e.target.closest('[data-sun-recent]');
+      if (!b || !input) return;
+      input.value = b.getAttribute('data-sun-recent');
+      if (clearBtn) clearBtn.hidden = false;
+      sunnahRunSearch();
+    });
+    const pager = $('#sunnahPager');
+    if (pager) pager.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sun-page]');
+      if (!b || b.disabled) return;
+      const p = Number(b.getAttribute('data-sun-page'));
+      if (!p || p === SUNNAH.state.page) return;
+      SUNNAH.state.page = p;
+      sunnahRenderResults();
+      const r = $('#sunnahResults');
+      if (r) r.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   }
 
   function init() {

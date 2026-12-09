@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=66" />
+  <link rel="stylesheet" href="css/style.css?v=67" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -133,6 +133,7 @@
       <nav class="main-nav" id="mainNav" aria-label="التنقل الرئيسي">
         <a href="#home" data-nav="home" class="active">يومي</a>
         <a href="#quran" data-nav="quran">المصحف</a>
+        <a href="#sunnah" data-nav="sunnah">السنة</a>
         <a href="#radio" data-nav="radio">الإذاعات</a>
         <a href="#prayer" data-nav="prayer">الصلاة</a>
         <a href="#azkar" data-nav="azkar">الأذكار</a>
@@ -632,6 +633,84 @@
               </button>
             </div>
           </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= السنة النبوية ================= -->
+    <section class="page" id="sunnah" data-page="sunnah" hidden>
+      <div class="container">
+        <div class="page-head reveal">
+          <div>
+            <span class="overline">من كتب السنة المعتمدة</span>
+            <h1>السنة النبوية</h1>
+            <p>ابحث في الصحيحين والسنن والموطأ بالكلمة أو الجملة أو السؤال، واقرأ نص الحديث كاملًا مع رقمه وكتابه ودرجة صحته ورابط مصدره.</p>
+          </div>
+          <div class="sunnah-head-stat" aria-hidden="true">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span>
+            <span><strong id="sunnahHeadCount">—</strong><small>حديثًا في <span id="sunnahHeadBooks">١٠</span> كتب</small></span>
+          </div>
+        </div>
+
+        <div class="card sunnah-search reveal">
+          <label class="search-box sunnah-search-box" for="sunnahQuery">
+            <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
+            <input id="sunnahQuery" type="search" placeholder="مثال: فوائد الصلاة، فضل صلاة الفجر، بر الوالدين، فضل الصدقة…" aria-label="البحث في السنة النبوية" autocomplete="off" spellcheck="false" />
+            <button class="sunnah-clear" id="sunnahClear" type="button" aria-label="مسح البحث" hidden>×</button>
+          </label>
+          <div class="sunnah-suggest" id="sunnahSuggest" hidden></div>
+          <div class="sunnah-search-actions">
+            <button class="btn btn-gold" id="sunnahSearchBtn" type="button">
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
+              ابحث
+            </button>
+            <span class="sunnah-hint">بحث نصي وفهرسة موضوعية في كتب الحديث — يعمل دون إنترنت بعد التحميل.</span>
+          </div>
+          <div class="sunnah-recent" id="sunnahRecent" hidden></div>
+        </div>
+
+        <div class="card sunnah-filters reveal">
+          <label class="select-box">
+            <span>الكتاب</span>
+            <select id="sunnahBook" aria-label="تصفية حسب كتاب الحديث"></select>
+          </label>
+          <label class="select-box">
+            <span>درجة الصحة</span>
+            <select id="sunnahGrade" aria-label="تصفية حسب درجة الصحة">
+              <option value="all">كل الدرجات</option>
+              <option value="sahih">صحيح</option>
+              <option value="hasan">حسن</option>
+              <option value="daif">ضعيف</option>
+              <option value="na">غير مذكورة</option>
+            </select>
+          </label>
+          <label class="select-box">
+            <span>الراوي (في السند)</span>
+            <select id="sunnahNarrator" aria-label="تصفية حسب الراوي في السند"></select>
+          </label>
+          <button class="btn btn-ghost sunnah-reset" id="sunnahReset" type="button">إعادة ضبط</button>
+        </div>
+
+        <div class="sunnah-topics" id="sunnahTopics" aria-label="التصنيفات الموضوعية"></div>
+
+        <div class="sunnah-topic-view" id="sunnahTopicView" hidden>
+          <div class="sunnah-topic-head card">
+            <button class="btn btn-ghost" id="sunnahTopicsBack" type="button">كل الموضوعات</button>
+            <div>
+              <h2 id="sunnahTopicTitle"></h2>
+              <p id="sunnahTopicIntro"></p>
+            </div>
+          </div>
+          <div class="sunnah-subs" id="sunnahSubs"></div>
+        </div>
+
+        <div class="sunnah-status" id="sunnahStatus" aria-live="polite"></div>
+        <div class="sunnah-results" id="sunnahResults"></div>
+        <nav class="sunnah-pager" id="sunnahPager" aria-label="صفحات نتائج البحث" hidden></nav>
+
+        <div class="card sunnah-note">
+          <strong>منهج العرض والتحقق</strong>
+          <p>نصوص الأحاديث تُعرض كاملة كما وردت في نسخة موثقة مستندة إلى sunnah.com، مع رقم الحديث وكتابه ورابط موضعه في المكتبة. درجة الصحة منقولة عن أهل العلم المذكورين في المصدر، ولا نصدر حكمًا من عندنا. شرح الحديث غير متوفر حاليًا في قاعدة البيانات وسيُضاف عند التحقق من مصدره. اسم الصحابي غير متوفر كحقل مستقل؛ السند كامل داخل النص، وفلتر «الراوي» يبحث بالاسم في السند.</p>
         </div>
       </div>
     </section>
@@ -1662,6 +1741,7 @@
         <div class="more-grid">
           <a class="more-card card reveal" href="#home"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-clock"></use></svg></span><strong>يومي</strong><small>لوحة الصلاة والورد والأذكار</small></a>
           <a class="more-card card reveal" href="#quran"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span><strong>المصحف</strong><small>الرسم العثماني والتفسير والاستماع</small></a>
+          <a class="more-card card reveal" href="#sunnah"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span><strong>السنة النبوية</strong><small>بحث في الصحيحين والسنن بتخريج وروابط</small></a>
           <a class="more-card card reveal" href="#wird"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-timer"></use></svg></span><strong>الورد والختمة</strong><small>خطة يومية وتتبع تقدمك</small></a>
           <a class="more-card card reveal" href="#prayer"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-compass"></use></svg></span><strong>الصلاة والقبلة</strong><small>مواقيت وأذان واتجاه القبلة</small></a>
           <a class="more-card card reveal" href="#azkar"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-beads"></use></svg></span><strong>الأذكار والأدعية</strong><small>الصباح والمساء والنوم</small></a>
@@ -1684,7 +1764,7 @@
           <h2>قادم في تحديثات نور الإسلام</h2>
           <p>نُضيف المحتوى العلمي بمصادره الموثوقة تدريجيًا، مع الحفاظ على عمل التطبيق دون إنترنت.</p>
           <ul class="roadmap-list">
-            <li><span>الحديث الشريف</span><span class="soon-tag">قريبًا</span></li>
+            <li><span>الحديث الشريف</span><span class="soon-tag">متاح الآن</span></li>
             <li><span>الفقه وأحكام العبادات</span><span class="soon-tag">قريبًا</span></li>
             <li><span>الحج والعمرة</span><span class="soon-tag">قريبًا</span></li>
             <li><span>أسماء الله الحسنى</span><span class="soon-tag">قريبًا</span></li>
@@ -2111,8 +2191,9 @@
   <script src="js/data/quran-pages.js" defer></script>
   <script src="js/data/tafsirs.js" defer></script>
   <script src="js/data/languages.js" defer></script>
+  <script src="js/data/sunnah/catalog.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=66" defer></script>
+  <script src="js/app.js?v=67" defer></script>
 </body>
 </html>
