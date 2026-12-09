@@ -312,6 +312,7 @@
     quiz: 'اختبار القرآن الكريم — نور الإسلام',
     zakat: 'حاسبة الزكاة والصدقات — نور الإسلام',
     ramadan: 'رمضان والصيام — نور الإسلام',
+    challenges: 'التحديات الإسلامية — نور الإسلام',
     more: 'كل الأقسام — نور الإسلام',
     account: 'حسابي وتقدم القراءة — نور الإسلام',
     profile: 'ملفي الشخصي — نور الإسلام',
@@ -692,7 +693,7 @@
 
   /* ------------------------- التنقل ------------------------- */
 
-  const PAGES = ['home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'more', 'account', 'profile', 'settings', 'admin', 'download'];
+  const PAGES = ['home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'challenges', 'more', 'account', 'profile', 'settings', 'admin', 'download'];
 
   function showPage(page) {
     if (PAGES.indexOf(page) === -1) page = 'home';
@@ -759,6 +760,7 @@
       renderAccount();
       mountGoogleButton();
     }
+    if (page === 'challenges') renderChallenges();
     if (page === 'profile') renderCloudProfile();
     if (page === 'settings') renderCloudSettings();
     if (page === 'download') refreshInstallHint();
@@ -8197,6 +8199,7 @@
       syncRender();
       renderCloudProfile();
       renderCloudSettings();
+      renderChallenges();
     });
     const legacy = syncSession();
     cloudReady = cloudClient.auth.getSession()
@@ -8631,7 +8634,8 @@
     });
     return {
       app: 'noor-islam',
-      schema: 2,
+      schema: 3,
+      challenges: challengeCollect(),
       settings: settings,
       favs: Array.from(favorites).slice(0, 500),
       lastRead: state.lastRead || null,
@@ -8786,7 +8790,8 @@
     });
     return {
       app: 'noor-islam',
-      schema: 2,
+      schema: 3,
+      challenges: mergeChallengeState(local.challenges, remote.challenges),
       settings: settings,
       favs: favs.slice(0, 500),
       lastRead: syncPickNewer(local.lastRead, remote.lastRead, 'at'),
@@ -8922,6 +8927,15 @@
     if (data.friday) {
       if (JSON.stringify(Store.get('fridaySalawat', null)) !== JSON.stringify(data.friday)) {
         Store.set('fridaySalawat', data.friday);
+        result.changed = true;
+      }
+    }
+    if (data.challenges && typeof data.challenges === 'object') {
+      const next = normalizeChallengeState(data.challenges);
+      if (JSON.stringify(next) !== JSON.stringify(challengeState())) {
+        state.challenges = next;
+        saveChallengeState();
+        if (state.page === 'challenges') renderChallenges();
         result.changed = true;
       }
     }
@@ -12701,6 +12715,389 @@
     });
   }
 
+  /* ------------------------- التحديات الإسلامية ------------------------- */
+
+  const CHALLENGE_CATALOG = [
+    { id: 'quran-daily', title: 'قراءة القرآن يوميًا', desc: 'صفحات ثابتة كل يوم خير من كثير منقطع. سجّل قراءتك اليومية حتى تمام ثلاثين يومًا.', icon: 'i-book', days: 30, target: 30, unit: 'يوم', step: 1, daily: true },
+    { id: 'quran-khatma', title: 'ختم القرآن الكريم', desc: 'أكمل المصحف كاملًا (604 صفحات) خلال ثلاثين يومًا، وسجّل صفحاتك على دفعات تناسبك.', icon: 'i-book', days: 30, target: 604, unit: 'صفحة', step: 4, quick: [20, 50] },
+    { id: 'surah-memorize', title: 'حفظ سورة كاملة', desc: 'اختر سورة لا تحفظها وتابع حفظك مقطعًا بمقطع حتى تتمها في شهر.', icon: 'i-star', days: 30, target: 30, unit: 'مقطع', step: 1 },
+    { id: 'hadith-daily', title: 'قراءة حديث يوميًا', desc: 'حديث موثق واحد كل يوم من كتب السنة المتاحة في الموقع، مع رابط مصدره.', icon: 'i-mosque', days: 30, target: 30, unit: 'يوم', step: 1, daily: true },
+    { id: 'nawawi-forty', title: 'حفظ الأربعين النووية', desc: 'حديث واحد كل يوم حتى تتم حفظ الأربعين النووية كاملة.', icon: 'i-check', days: 40, target: 40, unit: 'حديث', step: 1, daily: true },
+    { id: 'azkar-morning-evening', title: 'أذكار الصباح والمساء', desc: 'وردان يوميًا: أذكار الصباح وأذكار المساء لمدة شهر كامل.', icon: 'i-beads', days: 30, target: 60, unit: 'ورد', step: 1 },
+    { id: 'istighfar', title: 'تحدي الاستغفار', desc: 'ألف استغفار خلال أسبوع، سجّلها على دفعات تُناسب وقتك.', icon: 'i-beads', days: 7, target: 1000, unit: 'مرة', step: 100, quick: [100, 500] },
+    { id: 'sunnah-books', title: 'قراءة كتب السنة', desc: 'اقرأ كتابًا واحدًا من كتب الحديث المتاحة كل بضعة أيام حتى تتم تسعة كتب.', icon: 'i-mosque', days: 30, target: 9, unit: 'كتاب', step: 1 },
+    { id: 'wird-daily', title: 'المحافظة على الورد اليومي', desc: 'وردك اليومي من القرآن دون انقطاع لمدة شهر، مع خطة الورد في الموقع.', icon: 'i-refresh', days: 30, target: 30, unit: 'يوم', step: 1, daily: true }
+  ];
+  const CHALLENGE_MAP = {};
+  CHALLENGE_CATALOG.forEach((c) => { CHALLENGE_MAP[c.id] = c; });
+  const CHALLENGE_STORE = 'challenges';
+
+  state.challenges = null;
+
+  function chIso(d) {
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function chParse(key) {
+    const p = String(key || '').split('-').map(Number);
+    return new Date(p[0] || 2000, (p[1] || 1) - 1, p[2] || 1);
+  }
+  function chAddDays(key, n) {
+    const d = chParse(key);
+    d.setDate(d.getDate() + n);
+    return chIso(d);
+  }
+  function chDayDiff(a, b) {
+    return Math.round((chParse(b) - chParse(a)) / 86400000);
+  }
+  function chDateLabel(key) {
+    try {
+      return chParse(key).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' });
+    } catch (e) {
+      return String(key || '—');
+    }
+  }
+
+  function normalizeChallengeState(raw) {
+    const out = { schema: 1, items: {} };
+    if (!raw || typeof raw !== 'object' || !raw.items || typeof raw.items !== 'object') return out;
+    Object.keys(raw.items).forEach((id) => {
+      const meta = CHALLENGE_MAP[id];
+      const it = raw.items[id];
+      if (!meta || !it || typeof it !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(String(it.startedAt || ''))) return;
+      const logs = {};
+      if (it.logs && typeof it.logs === 'object') {
+        Object.keys(it.logs).forEach((day) => {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+            const n = Math.max(0, Math.floor(Number(it.logs[day]) || 0));
+            if (n > 0) logs[day] = n;
+          }
+        });
+      }
+      out.items[id] = {
+        runId: Number(it.runId) > 0 ? Number(it.runId) : Math.max(1, Date.parse(String(it.startedAt).slice(0, 10) + 'T00:00:00')),
+        startedAt: String(it.startedAt).slice(0, 10),
+        progress: Math.min(meta.target, Math.max(0, Math.floor(Number(it.progress) || 0))),
+        logs: logs,
+        completedAt: it.completedAt ? String(it.completedAt) : null,
+        reminder: it.reminder && it.reminder.enabled
+          ? { enabled: true, time: /^\d{2}:\d{2}$/.test(String(it.reminder.time || '')) ? it.reminder.time : '06:30' }
+          : null,
+        updatedAt: it.updatedAt || new Date().toISOString()
+      };
+    });
+    return out;
+  }
+
+  function challengeState() {
+    if (!state.challenges) state.challenges = normalizeChallengeState(Store.get(CHALLENGE_STORE, null));
+    return state.challenges;
+  }
+  function saveChallengeState() {
+    Store.set(CHALLENGE_STORE, state.challenges);
+  }
+  function challengeDeadline(it, meta) {
+    return chAddDays(it.startedAt, meta.days - 1);
+  }
+  function challengeDayNo(it, meta) {
+    return Math.min(meta.days, Math.max(1, chDayDiff(it.startedAt, todayKey()) + 1));
+  }
+  function challengeCollect() {
+    return { schema: 1, items: challengeState().items };
+  }
+
+  function mergeChallengeState(localState, remoteState) {
+    const a = normalizeChallengeState(localState);
+    const b = normalizeChallengeState(remoteState);
+    const out = { schema: 1, items: {} };
+    Object.keys(CHALLENGE_MAP).forEach((id) => {
+      const x = a.items[id];
+      const y = b.items[id];
+      if (!x && !y) return;
+      if (!x) { out.items[id] = y; return; }
+      if (!y) { out.items[id] = x; return; }
+      if (Number(x.runId) !== Number(y.runId)) {
+        out.items[id] = Number(x.runId) > Number(y.runId) ? x : y;
+        return;
+      }
+      const logs = {};
+      Object.keys(x.logs || {}).concat(Object.keys(y.logs || {})).forEach((day) => {
+        logs[day] = Math.max(Number(x.logs && x.logs[day]) || 0, Number(y.logs && y.logs[day]) || 0);
+      });
+      out.items[id] = {
+        runId: x.runId,
+        startedAt: x.startedAt,
+        progress: Math.min(CHALLENGE_MAP[id].target, Math.max(x.progress, y.progress)),
+        logs: logs,
+        completedAt: x.completedAt && y.completedAt
+          ? (x.completedAt < y.completedAt ? x.completedAt : y.completedAt)
+          : (x.completedAt || y.completedAt || null),
+        reminder: x.reminder && y.reminder
+          ? ((x.updatedAt || '') >= (y.updatedAt || '') ? x.reminder : y.reminder)
+          : (x.reminder || y.reminder || null),
+        updatedAt: new Date().toISOString()
+      };
+    });
+    return out;
+  }
+
+  function challengeJoin(id) {
+    const meta = CHALLENGE_MAP[id];
+    if (!meta) return;
+    const st = challengeState();
+    if (st.items[id]) { toast('هذا التحدي مفعّل بالفعل'); return; }
+    st.items[id] = {
+      runId: Date.now(),
+      startedAt: todayKey(),
+      progress: 0,
+      logs: {},
+      completedAt: null,
+      reminder: null,
+      updatedAt: new Date().toISOString()
+    };
+    saveChallengeState();
+    renderChallenges();
+    toast('بدأ التحدي — كتب الله أجرك');
+    const card = document.querySelector('[data-ch="' + id + '"]');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function challengeLog(id, amount) {
+    const meta = CHALLENGE_MAP[id];
+    const it = challengeState().items[id];
+    if (!meta || !it) return;
+    if (it.completedAt) { toast('هذا التحدي مكتمل — يمكنك إعادته من سجل الإنجازات'); return; }
+    if (todayKey() > challengeDeadline(it, meta)) { toast('انتهت مدة التحدي — ابدأه من جديد'); return; }
+    let add = Math.floor(Number(amount) || 0);
+    const day = todayKey();
+    if (meta.daily) {
+      if (it.logs[day]) { toast('سجّلت تقدّم اليوم بالفعل'); return; }
+      add = 1;
+      it.logs[day] = 1;
+    } else {
+      if (!add) add = meta.step;
+      add = Math.max(1, Math.min(add, meta.target - it.progress));
+      it.logs[day] = (Number(it.logs[day]) || 0) + add;
+    }
+    it.progress = Math.min(meta.target, it.progress + add);
+    it.updatedAt = new Date().toISOString();
+    saveChallengeState();
+    renderChallenges();
+    if (it.progress >= meta.target) {
+      toast('بلغت الهدف — اضغط «أعلن الإتمام» لتُفتح شارتك');
+    } else {
+      toast(meta.daily ? 'سُجّل ورد اليوم' : 'تم تسجيل ' + add + ' ' + meta.unit);
+    }
+  }
+
+  function challengeComplete(id) {
+    const meta = CHALLENGE_MAP[id];
+    const it = challengeState().items[id];
+    if (!meta || !it || it.completedAt) return;
+    if (it.progress < meta.target) { toast('لم تبلغ هدف التحدي بعد'); return; }
+    it.completedAt = new Date().toISOString();
+    it.updatedAt = new Date().toISOString();
+    saveChallengeState();
+    renderChallenges();
+    toast('ما شاء الله — فُتحت شارة «' + meta.title + '»');
+  }
+
+  function challengeReset(id) {
+    const meta = CHALLENGE_MAP[id];
+    const st = challengeState();
+    const it = st.items[id];
+    if (!meta || !it) return;
+    st.items[id] = {
+      runId: Date.now(),
+      startedAt: todayKey(),
+      progress: 0,
+      logs: {},
+      completedAt: null,
+      reminder: it.reminder || null,
+      updatedAt: new Date().toISOString()
+    };
+    saveChallengeState();
+    renderChallenges();
+    toast('أُعيد بدء التحدي من اليوم');
+  }
+
+  function challengeLeave(id) {
+    const st = challengeState();
+    if (!st.items[id]) return;
+    delete st.items[id];
+    saveChallengeState();
+    renderChallenges();
+    toast('أُلغي الاشتراك في التحدي');
+  }
+
+  function challengeCardHTML(id, it) {
+    const meta = CHALLENGE_MAP[id];
+    const pct = Math.min(100, Math.round((it.progress / meta.target) * 100));
+    const end = challengeDeadline(it, meta);
+    const day = todayKey();
+    const expired = day > end;
+    const doneToday = !!it.logs[day];
+    const ready = it.progress >= meta.target;
+    const dayNo = challengeDayNo(it, meta);
+    const left = Math.max(0, chDayDiff(day, end));
+    const unitText = meta.unit === 'يوم' ? 'يوم' : meta.unit;
+    const logLabel = meta.daily
+      ? (doneToday ? 'سجّلت اليوم ✓' : 'سجّل اليوم')
+      : ('أضف ' + meta.step + ' ' + unitText);
+    const quick = (meta.quick || []).map((n) => (
+      '<button class="challenge-quick" type="button" data-act="quick" data-add="' + n + '" data-ch="' + id + '"' + ((expired || ready) ? ' disabled' : '') + '>+' + n + '</button>'
+    )).join('');
+    return '' +
+      '<article class="challenge-card card' + (ready ? ' is-ready' : '') + '" data-ch="' + id + '">' +
+        '<div class="challenge-head">' +
+          '<span class="challenge-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#' + meta.icon + '"></use></svg></span>' +
+          '<div class="challenge-title"><h3>' + meta.title + '</h3><p>' + meta.desc + '</p></div>' +
+          '<span class="challenge-chip ' + (expired ? 'is-expired' : 'is-live') + '">' + (expired ? 'انتهت المدة' : (left === 0 ? 'آخر يوم' : 'باقٍ ' + left + ' يوم')) + '</span>' +
+        '</div>' +
+        '<div class="challenge-meta">' +
+          '<span>البداية: ' + chDateLabel(it.startedAt) + '</span>' +
+          '<span>النهاية: ' + chDateLabel(end) + '</span>' +
+          '<span>اليوم ' + dayNo + ' من ' + meta.days + '</span>' +
+        '</div>' +
+        '<div class="challenge-progress">' +
+          '<div class="progress-head"><span>التقدم</span><strong>' + it.progress + ' / ' + meta.target + ' ' + unitText + '</strong></div>' +
+          '<div class="progress-track"><span style="width:' + pct + '%"></span></div>' +
+          '<small class="challenge-pct">' + pct + '%</small>' +
+        '</div>' +
+        '<div class="challenge-actions">' +
+          '<button class="btn btn-gold btn-sm" type="button" data-act="log" data-ch="' + id + '"' + ((expired || doneToday || ready) ? ' disabled' : '') + '>' + logLabel + '</button>' +
+          (meta.daily ? '' : quick) +
+          (meta.daily || expired || ready ? '' : '<span class="challenge-custom"><input type="number" min="1" max="' + meta.target + '" inputmode="numeric" aria-label="عدد ' + unitText + '" placeholder="عدد"><button class="btn btn-ghost btn-sm" type="button" data-act="custom" data-ch="' + id + '">إضافة</button></span>') +
+          (ready ? '<button class="btn btn-gold btn-sm" type="button" data-act="complete" data-ch="' + id + '">أعلن الإتمام</button>' : '') +
+          (expired ? '<button class="btn btn-ghost btn-sm" type="button" data-act="reset" data-ch="' + id + '">ابدأ من جديد</button>' : '') +
+        '</div>' +
+        '<details class="challenge-reminder-box">' +
+          '<summary>تذكير التحدي</summary>' +
+          '<label class="challenge-reminder-row">' +
+            '<input type="checkbox" data-act="remind-toggle" data-ch="' + id + '"' + (it.reminder ? ' checked' : '') + '>' +
+            '<span>تذكير يومي بهذا التحدي</span>' +
+            '<input type="time" data-act="remind-time" data-ch="' + id + '" value="' + (it.reminder ? it.reminder.time : '06:30') + '"' + (it.reminder ? '' : ' disabled') + '>' +
+          '</label>' +
+          '<p class="field-hint">يُحفظ اختيارك الآن، ويصلك التذكير بعد تفعيل إشعارات الموقع والبريد من صفحة الإعدادات.</p>' +
+        '</details>' +
+        '<button class="text-btn challenge-leave" type="button" data-act="leave" data-ch="' + id + '">إلغاء الاشتراك في التحدي</button>' +
+      '</article>';
+  }
+
+  function renderChallenges() {
+    const activeBox = $('#challengeActive');
+    if (!activeBox) return;
+    const st = challengeState();
+    const guest = $('#challengeGuestNote');
+    if (guest) guest.hidden = !!cloudUser();
+    const items = st.items;
+    const active = CHALLENGE_CATALOG.filter((c) => items[c.id] && !items[c.id].completedAt);
+    const completed = CHALLENGE_CATALOG.filter((c) => items[c.id] && items[c.id].completedAt);
+    activeBox.innerHTML = active.map((c) => challengeCardHTML(c.id, items[c.id])).join('');
+    const empty = $('#challengeActiveEmpty');
+    if (empty) empty.hidden = active.length > 0;
+    const count = $('#challengeActiveCount');
+    if (count) count.textContent = String(active.length);
+
+    const catalog = $('#challengeCatalog');
+    if (catalog) {
+      const open = CHALLENGE_CATALOG.filter((c) => !items[c.id]);
+      catalog.innerHTML = open.length
+        ? open.map((c) => '' +
+          '<article class="challenge-cat card" data-ch="' + c.id + '">' +
+            '<span class="challenge-cat-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#' + c.icon + '"></use></svg></span>' +
+            '<div class="challenge-cat-copy">' +
+              '<h3>' + c.title + '</h3>' +
+              '<p>' + c.desc + '</p>' +
+              '<div class="challenge-cat-meta"><span>' + c.days + ' يومًا</span><span>الهدف: ' + c.target + ' ' + (c.unit === 'يوم' ? 'يوم' : c.unit) + '</span></div>' +
+            '</div>' +
+            '<button class="btn btn-gold btn-sm" type="button" data-act="join" data-ch="' + c.id + '">ابدأ التحدي</button>' +
+          '</article>').join('')
+        : '<p class="panel-hint">بدأت كل التحديات — يمكنك إعادة أي تحدٍّ مكتمل من سجل الإنجازات بالأسفل.</p>';
+    }
+
+    const badges = $('#challengeBadges');
+    if (badges) {
+      badges.innerHTML = CHALLENGE_CATALOG.map((c) => {
+        const it = items[c.id];
+        const done = !!(it && it.completedAt);
+        return '' +
+          '<div class="challenge-badge' + (done ? ' is-on' : '') + '">' +
+            '<span class="challenge-badge-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#' + c.icon + '"></use></svg></span>' +
+            '<strong>' + c.title + '</strong>' +
+            '<small>' + (done ? 'مفتوحة ' + chDateLabel(it.completedAt.slice(0, 10)) : 'تُفتح بعد الإتمام') + '</small>' +
+          '</div>';
+      }).join('');
+    }
+    const badgeCount = $('#challengeBadgeCount');
+    if (badgeCount) badgeCount.textContent = completed.length + ' / ' + CHALLENGE_CATALOG.length;
+
+    const history = $('#challengeHistory');
+    if (history) {
+      const rows = completed.slice().sort((a, b) => String(items[b.id].completedAt) > String(items[a.id].completedAt) ? 1 : -1);
+      history.innerHTML = rows.length
+        ? '<h3 class="challenge-history-title">سجل الإنجازات</h3>' + rows.map((c) => {
+          const it = items[c.id];
+          return '' +
+            '<div class="challenge-history-row">' +
+              '<span class="challenge-badge-icon is-on"><svg aria-hidden="true" focusable="false" class="icon"><use href="#' + c.icon + '"></use></svg></span>' +
+              '<div><strong>' + c.title + '</strong><small>أكملته في ' + chDateLabel(String(it.completedAt).slice(0, 10)) + ' — ' + it.progress + ' / ' + c.target + '</small></div>' +
+              '<button class="btn btn-ghost btn-sm" type="button" data-act="reset" data-ch="' + c.id + '">أعد التحدي</button>' +
+            '</div>';
+        }).join('')
+        : '<p class="panel-hint challenge-history-empty">لا إنجازات بعد — أول شارة تنتظر أول إتمام.</p>';
+    }
+  }
+
+  function initChallenges() {
+    const page = $('#challenges');
+    if (!page) return;
+    page.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-act]');
+      if (!btn) return;
+      const act = btn.getAttribute('data-act');
+      const id = btn.getAttribute('data-ch');
+      if (act === 'join') challengeJoin(id);
+      else if (act === 'log') challengeLog(id, 0);
+      else if (act === 'quick') challengeLog(id, Number(btn.getAttribute('data-add')) || 0);
+      else if (act === 'custom') {
+        const wrap = btn.closest('.challenge-custom');
+        const input = wrap && wrap.querySelector('input');
+        challengeLog(id, Number(input && input.value) || 0);
+      } else if (act === 'complete') challengeComplete(id);
+      else if (act === 'reset') challengeReset(id);
+      else if (act === 'leave') {
+        if (btn.dataset.confirm === '1') challengeLeave(id);
+        else {
+          btn.dataset.confirm = '1';
+          btn.textContent = 'اضغط مرة أخرى للتأكيد';
+          setTimeout(() => {
+            if (!btn.isConnected) return;
+            btn.dataset.confirm = '';
+            btn.textContent = 'إلغاء الاشتراك في التحدي';
+          }, 3500);
+        }
+      }
+    });
+    page.addEventListener('change', (e) => {
+      const input = e.target.closest('[data-act="remind-toggle"], [data-act="remind-time"]');
+      if (!input) return;
+      const id = input.getAttribute('data-ch');
+      const it = challengeState().items[id];
+      if (!it) return;
+      if (input.getAttribute('data-act') === 'remind-toggle') {
+        it.reminder = input.checked ? { enabled: true, time: (it.reminder && it.reminder.time) || '06:30' } : null;
+        const time = page.querySelector('[data-act="remind-time"][data-ch="' + id + '"]');
+        if (time) time.disabled = !input.checked;
+        toast(input.checked ? 'حُفظ التذكير اليومي' : 'أُوقف تذكير هذا التحدي');
+      } else if (it.reminder) {
+        it.reminder.time = /^\d{2}:\d{2}$/.test(input.value) ? input.value : '06:30';
+        toast('حُفظ وقت التذكير');
+      }
+      it.updatedAt = new Date().toISOString();
+      saveChallengeState();
+    });
+  }
+
   function init() {
     consumeSyncAuthHash();
     initTheme();
@@ -12714,6 +13111,7 @@
     initPrayer();
     initSound();
     initAzkar();
+    initChallenges();
     initRuqyah();
     initRuqyahRec();
     initQuiz();

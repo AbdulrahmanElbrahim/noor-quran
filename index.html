@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=70" />
+  <link rel="stylesheet" href="css/style.css?v=71" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -2016,6 +2016,66 @@
       </div>
     </section>
 
+    <!-- ================= التحديات الإسلامية ================= -->
+    <section class="page" id="challenges" data-page="challenges" hidden>
+      <div class="container">
+        <div class="page-head reveal">
+          <div>
+            <span class="overline">التزام هادئ بلا منافسة</span>
+            <h1>التحديات الإسلامية</h1>
+            <p>تحديات اختيارية تنظّم قراءتك وذكرك وحفظك. سجّل تقدمك خطوة بخطوة، ولا يُحتسب التحدي مكتملًا إلا بعد بلوغ الهدف ثم إعلان الإتمام بنفسك.</p>
+          </div>
+          <div class="page-head-actions">
+            <a class="btn btn-ghost" href="#profile">ملفي وتقدمي</a>
+            <a class="btn btn-ghost" href="#settings">إعدادات الإشعارات</a>
+          </div>
+        </div>
+
+        <div class="card cloud-guest-card reveal" id="challengeGuestNote" hidden>
+          <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-user"></use></svg></span>
+          <div>
+            <h2>تقدمك محفوظ على هذا الجهاز</h2>
+            <p>تستطيع البدء الآن دون حساب. وعند تسجيل الدخول تُزامَن تحدياتك وشاراتك تلقائيًا بين هاتفك وكمبيوترك وبقية أجهزتك.</p>
+            <a class="btn btn-gold" href="#account">تسجيل الدخول أو إنشاء حساب</a>
+          </div>
+        </div>
+
+        <section class="challenge-section reveal" aria-labelledby="challengeActiveTitle">
+          <div class="challenge-section-head">
+            <h2 id="challengeActiveTitle">تحدياتك النشطة</h2>
+            <span class="count-chip" id="challengeActiveCount">0</span>
+          </div>
+          <div class="challenge-list" id="challengeActive"></div>
+          <div class="challenge-empty card" id="challengeActiveEmpty">
+            <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star"></use></svg></span>
+            <div>
+              <h3>لم تبدأ أي تحدي بعد</h3>
+              <p>اختر تحديًا من الأسفل، وسيظهر هنا مع شريط تقدمك والمدة المتبقية.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="challenge-section reveal" aria-labelledby="challengeCatalogTitle">
+          <div class="challenge-section-head">
+            <h2 id="challengeCatalogTitle">ابدأ تحديًا جديدًا</h2>
+            <span class="challenge-note">المدد والأهداف مقترحة، وتظهر لك تواريخ البداية والنهاية عند الانضمام.</span>
+          </div>
+          <div class="challenge-catalog" id="challengeCatalog"></div>
+        </section>
+
+        <section class="challenge-section reveal" aria-labelledby="challengeBadgesTitle">
+          <div class="challenge-section-head">
+            <h2 id="challengeBadgesTitle">الشارات والإنجازات</h2>
+            <span class="count-chip" id="challengeBadgeCount">0 / 9</span>
+          </div>
+          <div class="challenge-badges" id="challengeBadges"></div>
+          <div class="challenge-history" id="challengeHistory"></div>
+        </section>
+
+        <p class="source-note">التحديات وسيلة لتنظيم الالتزام لا للحكم على الأشخاص أو المفاضلة بينهم، وكل الأعداد هنا لما سجّلته أنت. حفظ الشارات والمدد ليس فتوى ولا شهادة إتمام عبادة.</p>
+      </div>
+    </section>
+
     <!-- ================= المزيد ================= -->
     <section class="page" id="more" data-page="more" hidden>
       <div class="container">
@@ -2045,6 +2105,7 @@
           <a class="more-card card reveal" href="#radio"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-radio"></use></svg></span><strong>الإذاعات</strong><small>149 إذاعة قرآنية مباشرة</small></a>
           <a class="more-card card reveal" href="#zakat"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg></span><strong>الزكاة</strong><small>حساب النصاب والزكاة</small></a>
           <a class="more-card card reveal" href="#ramadan"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-mosque"></use></svg></span><strong>رمضان والصيام</strong><small>سحور وإفطار ومتابعة</small></a>
+          <a class="more-card card reveal" href="#challenges"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star"></use></svg></span><strong>التحديات الإسلامية</strong><small>حفظ وقراءة وذكر بشارات إنجاز</small></a>
           <a class="more-card card reveal" href="#account"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-pin"></use></svg></span><strong>حسابي</strong><small>ملف محلي وتقدم القراءة</small></a>
           <a class="more-card more-download card reveal" href="#download"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-download"></use></svg></span><span class="more-admin-copy"><strong>تثبيت التطبيق</strong><small>ويندوز وأندرويد وآيفون وماك</small></span><svg aria-hidden="true" focusable="false" class="icon more-admin-arrow"><use href="#i-arrow"></use></svg></a>
         </div>
@@ -2489,6 +2550,6 @@
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=70" defer></script>
+  <script src="js/app.js?v=71" defer></script>
 </body>
 </html>
