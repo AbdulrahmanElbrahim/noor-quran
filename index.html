@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=74" />
+  <link rel="stylesheet" href="css/style.css?v=75" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -1465,9 +1465,9 @@
       <div class="container">
         <div class="page-head reveal">
           <div>
-            <span class="overline">إدارة الموقع</span>
+            <span class="overline">إحصاءات الزيارات</span>
             <h1>لوحة الزيارات والإحصاءات</h1>
-            <p>هذه الصفحة محمية باسم مستخدم وكلمة سر، وتُفتح على هذا الجهاز لمدة ٣٠ يومًا حتى تسجّل الخروج. للوصول إليها لاحقًا أضف <span class="ltr">#admin</span> إلى رابط الموقع، أو افتحها من صفحة الحساب ← «دخول لوحة الإدارة».</p>
+            <p>هذه الصفحة لعرض إحصاءات الزيارات على هذا الجهاز. التحقق الحالي من كلمة السر يتم داخل المتصفح، وليس على الخادم، لذلك لا يُعد حماية إدارية كاملة ولا يصلح لإدارة المستخدمين أو المحتوى. لوحة الإدارة الكاملة بالأدوار والصلاحيات وسجل العمليات ستُفعّل بعد ربط قاعدة بيانات Supabase. للوصول إلى هذه الصفحة لاحقًا أضف <span class="ltr">#admin</span> إلى رابط الموقع، أو افتحها من صفحة الحساب ← «دخول لوحة الإدارة».</p>
           </div>
           <div class="page-head-actions">
             <a class="btn btn-ghost" href="#account">رجوع للحساب</a>
@@ -1491,7 +1491,7 @@
             <p class="form-error" id="adminLoginError" role="alert"></p>
             <button class="btn btn-gold" type="submit">دخول اللوحة</button>
           </form>
-          <p class="panel-hint">تُفتح اللوحة على هذا الجهاز لمدة ٣٠ يومًا، ويقفلها زر «خروج» في أي وقت.</p>
+          <p class="panel-hint">تُفتح الصفحة على هذا الجهاز لمدة ٣٠ يومًا، ويقفلها زر «خروج» في أي وقت. تنبيه: هذه البوابة محلية على المتصفح فقط، ولا تحمي البيانات على مستوى الخادم؛ الحماية الفعلية للوحة الإدارة ستكون عبر صلاحيات قاعدة البيانات بعد ربط Supabase.</p>
         </section>
 
         <div class="admin-grid" id="adminContent" hidden>
@@ -2576,6 +2576,6 @@
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=74" defer></script>
+  <script src="js/app.js?v=75" defer></script>
 </body>
 </html>
