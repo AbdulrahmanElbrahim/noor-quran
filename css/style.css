@@ -5549,6 +5549,23 @@ html.font-hafs .ayah-num:focus-visible {
   font-size: 11.5px;
   color: var(--muted);
 }
+.more-card.more-download {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 18px;
+}
+.more-card.more-download .feature-icon {
+  margin: 0;
+  flex: 0 0 auto;
+}
+.more-card.more-download .more-admin-copy {
+  gap: 2px;
+}
+.more-card.more-download .more-admin-arrow {
+  margin-inline-start: auto;
+}
 .more-admin {
   display: flex;
   align-items: center;
@@ -5599,22 +5616,31 @@ html.font-hafs .ayah-num:focus-visible {
   font-size: 13px;
 }
 .roadmap-list {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   list-style: none;
   padding: 0;
   margin: 14px 0;
 }
 .roadmap-list li {
-  display: flex;
-  justify-content: space-between;
+  display: inline-flex;
+  justify-content: flex-start;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px;
-  border-radius: 10px;
+  padding: 9px 13px;
+  border-radius: 999px;
   background: var(--surface-2);
   font-size: 13px;
+}
+.roadmap-list .soon-tag {
+  position: static;
+  top: auto;
+  inset-inline-end: auto;
+  flex: none;
+  padding: 2px 9px;
+  font-size: 10px;
+  line-height: 1.7;
 }
 #notifyStatus {
   margin: 4px 0 0;
@@ -5683,9 +5709,6 @@ html.font-hafs .ayah-num:focus-visible {
     grid-template-columns: repeat(4, 1fr);
   }
   .iftar-grid {
-    grid-template-columns: 1fr;
-  }
-  .roadmap-list {
     grid-template-columns: 1fr;
   }
   .friday-actions {
