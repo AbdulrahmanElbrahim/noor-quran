@@ -8982,9 +8982,15 @@
     chip.textContent = text;
   }
 
+  function syncToggleConfigNote() {
+    const note = $('#cloudConfigNote');
+    if (note) note.hidden = !!syncConfig();
+  }
+
   function syncRender() {
     const card = $('#syncCard');
     if (!card) return;
+    syncToggleConfigNote();
     if (!syncConfig()) { card.hidden = true; return; }
     card.hidden = false;
     const session = syncSession();
@@ -9099,6 +9105,7 @@
   function initSync() {
     const card = $('#syncCard');
     if (!card) return;
+    syncToggleConfigNote();
     if (!syncConfig()) { card.hidden = true; return; }
     card.hidden = false;
     syncRender();
