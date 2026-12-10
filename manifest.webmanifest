@@ -5,7 +5,7 @@
   "description": "مصحف كامل، إذاعات القرآن، مواقيت الصلاة والقبلة، الأذكار، الورد وخطة الختمة، الزكاة، رمضان وكل ما يحتاجه المسلم في يومه.",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

@@ -776,6 +776,16 @@
     if (page !== 'quiz' && quizSession.mode) quizReset();
   }
 
+  function cleanHomeUrl() {
+    const path = location.pathname.replace(/\/index\.html$/i, '/');
+    if (!location.hash && location.pathname === path) return;
+    try {
+      history.replaceState(null, '', path + location.search);
+    } catch (e) {
+      /* تجاهل */
+    }
+  }
+
   function router() {
     const raw = location.hash || '';
     const hash = decodeURIComponent(raw.replace(/^#/, ''));
@@ -787,15 +797,10 @@
       }
       return;
     }
-    if (!raw) {
-      try {
-        history.replaceState(null, '', '#home');
-      } catch (e) {
-        /* تجاهل */
-      }
-    }
     const base = hash.split('/')[0];
-    showPage(PAGES.indexOf(base) > -1 ? base : 'home');
+    const page = PAGES.indexOf(base) > -1 ? base : 'home';
+    if (!raw || page === 'home') cleanHomeUrl();
+    showPage(page);
   }
 
   function initRouter() {
