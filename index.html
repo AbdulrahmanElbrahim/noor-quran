@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=77" />
+  <link rel="stylesheet" href="css/style.css?v=78" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -1016,9 +1016,9 @@
       <div class="container">
         <div class="page-head reveal">
           <div>
-            <span class="overline">حسابك المحلي ومزامنته</span>
+            <span class="overline">حسابك وتقدمك</span>
             <h1>حسابي وتقدمي في القراءة</h1>
-            <p>سجّل حسابًا على جهازك ليحفظ موضعك في المصحف ومفضلتك وإعدادات المظهر. ويمكنك تفعيل المزامنة السحابية الاختيارية لتصل تقدمك من أي جهاز.</p>
+            <p>يعمل الموقع كاملًا بدون حساب. ويمكنك إنشاء حساب محلي على الجهاز، أو تسجيل دخول سحابي اختياري ليصل تقدمك نفسه إلى هاتفك وكمبيوترك الآخر، مع دمج تقدم هذا الجهاز في الحساب عند الربط دون فقدانه.</p>
           </div>
         </div>
 
@@ -1040,6 +1040,7 @@
             </div>
             <span class="sync-state" id="syncState">محلي فقط</span>
           </div>
+          <p class="sync-alert" id="syncAlert" role="status" hidden></p>
           <div class="sync-signedout" id="syncSignedOut">
             <div class="cloud-tabs" role="tablist" aria-label="الدخول أو إنشاء حساب">
               <button class="cloud-tab is-active" id="cloudTabLogin" type="button" role="tab" aria-selected="true" data-cloud-tab="login">تسجيل الدخول</button>
@@ -1141,6 +1142,15 @@
               </button>
               <button class="btn btn-ghost" id="syncSignOut" type="button">تسجيل الخروج</button>
             </div>
+          </div>
+          <div class="sync-owner-decision" id="syncOwnerDecision" hidden>
+            <h3>هذا الجهاز مرتبط بحساب سحابي آخر</h3>
+            <p>يوجد على هذا الجهاز تقدم محفوظ كان مرتبطًا بحساب سحابي مختلف. لن ندمج أو نرفع أي بيانات قبل اختيارك، حتى لا تنتقل بيانات حساب إلى حساب آخر.</p>
+            <div class="sync-decision-actions">
+              <button class="btn btn-gold" id="syncMergeDevice" type="button">دمج بيانات هذا الجهاز مع الحساب الحالي</button>
+              <button class="btn btn-ghost" id="syncUseAccount" type="button">فتح بيانات الحساب فقط</button>
+            </div>
+            <p class="field-hint">الدمج يرفع مفضلاتك وتقدمك الحالي إلى الحساب. «فتح بيانات الحساب فقط» يحفظ نسخة احتياطية من بيانات الجهاز محليًا ثم يعرض بيانات الحساب السحابي.</p>
           </div>
           <p class="sync-note" id="syncNote">نُزامن تلقائيًا: آخر موضع في المصحف وآخر صفحة وجزء ووقت القراءة، سور القرآن وآياته المفضلة، آخر حديث وبابه والأحاديث المفضلة، تقدم أذكار الصباح والمساء والأذكار المكتملة والورد اليومي، مع خطة الختمة والصلوات والصيام والزكاة وإعدادات المصحف. لا نزامن سجل الزيارات ولا عناوين IP.</p>
         </div>
@@ -1441,6 +1451,7 @@
                 تسجيل الخروج
               </button>
             </div>
+            <p class="form-error sync-settings-msg" id="settingsSyncMsg" role="status" hidden></p>
             <details class="danger-zone">
               <summary>حذف الحساب نهائيًا</summary>
               <p>اكتب كلمة «حذف» لتأكيد الحذف. سيبقى تقدمك المحلي على هذا الجهاز إن أردت تصديره أولًا من صفحة الحساب.</p>
@@ -1466,11 +1477,12 @@
       <div class="container">
         <div class="page-head reveal">
           <div>
-            <span class="overline">إحصاءات الزيارات</span>
-            <h1>لوحة الزيارات والإحصاءات</h1>
-            <p>هذه الصفحة لعرض إحصاءات الزيارات على هذا الجهاز. التحقق الحالي من كلمة السر يتم داخل المتصفح، وليس على الخادم، لذلك لا يُعد حماية إدارية كاملة ولا يصلح لإدارة المستخدمين أو المحتوى. لوحة الإدارة الكاملة بالأدوار والصلاحيات وسجل العمليات ستُفعّل بعد ربط قاعدة بيانات Supabase. للوصول إلى هذه الصفحة لاحقًا أضف <span class="ltr">#admin</span> إلى رابط الموقع، أو افتحها من صفحة الحساب ← «دخول لوحة الإدارة».</p>
+            <span class="overline">الإدارة والإحصاءات</span>
+            <h1>لوحة التحكم والإحصاءات</h1>
+            <p>الدخول بحساب مسجّل في Supabase وممنوح دور <span class="ltr">owner</span> أو <span class="ltr">admin</span> أو <span class="ltr">editor</span>؛ الصلاحيات تتحقق على الخادم عبر دوال قاعدة البيانات وسياسات الصفوف، وليست كلمة مرور داخل المتصفح. كل عملية إدارية مهمة تُسجَّل في سجل العمليات. تُعرض هنا إحصاءات مجمّعة فقط، بلا بيانات شخصية.</p>
           </div>
           <div class="page-head-actions">
+            <span class="count-chip admin-role-chip" id="adminRoleChip" hidden>—</span>
             <a class="btn btn-ghost" href="#account">رجوع للحساب</a>
             <button class="btn btn-ghost" id="adminLogout" type="button" hidden>خروج</button>
           </div>
@@ -1479,25 +1491,71 @@
         <section class="admin-login card reveal" id="adminLogin" aria-label="دخول لوحة الإدارة" hidden>
           <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-lock"></use></svg></span>
           <h2>دخول لوحة الإدارة</h2>
-          <p>الصفحة مخصصة لمالك الموقع. أدخل اسم المستخدم وكلمة السر للمتابعة.</p>
-          <form class="admin-login-form" id="adminLoginForm" novalidate>
-            <label class="field" for="adminUser">
-              <span>اسم المستخدم</span>
-              <input id="adminUser" name="username" type="text" autocomplete="username" spellcheck="false" required>
+          <p>سجّل الدخول بحساب الإدارة نفسه. تُتحقق صلاحيتك من قاعدة البيانات في كل طلب، ولا تُحفظ أي كلمة مرور إدارية داخل ملفات الموقع.</p>
+          <p class="admin-setup-note" id="adminSetupNote" hidden>لوحة الإدارة تحتاج ربط مشروع Supabase: أضف رابط المشروع والمفتاح العام <span class="ltr">anon</span> في <span class="ltr">js/config.js</span>، ثم نفّذ <span class="ltr">supabase/schema.sql</span> ومنح أول حساب دور <span class="ltr">owner</span> بالخطوة الموضحة في الملف. لا تُضف مفتاح <span class="ltr">service_role</span> إلى الموقع.</p>
+          <form class="admin-login-form" id="adminLoginForm" novalidate hidden>
+            <label class="field" for="adminEmail">
+              <span>البريد الإلكتروني</span>
+              <input id="adminEmail" name="email" type="email" inputmode="email" autocomplete="username" spellcheck="false" required>
             </label>
             <label class="field" for="adminPass">
-              <span>كلمة السر</span>
+              <span>كلمة المرور</span>
               <input id="adminPass" name="password" type="password" autocomplete="current-password" required>
             </label>
             <p class="form-error" id="adminLoginError" role="alert"></p>
             <button class="btn btn-gold" type="submit">دخول اللوحة</button>
+            <button class="btn btn-ghost" id="adminUseSession" type="button">لدي جلسة إدارة على هذا المتصفح — تحقق</button>
           </form>
-          <p class="panel-hint">تُفتح الصفحة على هذا الجهاز لمدة ٣٠ يومًا، ويقفلها زر «خروج» في أي وقت. تنبيه: هذه البوابة محلية على المتصفح فقط، ولا تحمي البيانات على مستوى الخادم؛ الحماية الفعلية للوحة الإدارة ستكون عبر صلاحيات قاعدة البيانات بعد ربط Supabase.</p>
+          <p class="panel-hint">جلسة اللوحة منفصلة عن جلسة المزامنة العادية. إغلاق اللوحة لا يسجّل خروجك من حساب الموقع، والعكس صحيح.</p>
         </section>
 
         <div class="admin-grid" id="adminContent" hidden>
+          <section class="admin-card card reveal admin-server" aria-label="إحصاءات قاعدة البيانات">
+            <div class="panel-title"><h2>إحصاءات قاعدة البيانات</h2><div class="admin-head-actions"><span class="count-chip" id="adminServerDataAt">—</span><button class="admin-refresh" id="adminRefresh" type="button" aria-label="تحديث الإحصاءات">تحديث</button></div></div>
+            <p class="admin-account-line">الحساب الإداري الحالي: <strong id="adminAccountEmail">—</strong></p>
+            <p class="panel-hint" id="adminAccountRoleNote"></p>
+            <div class="admin-stats admin-server-stats">
+              <div class="admin-stat"><span>حسابات مسجّلة</span><strong id="adminStatAccounts">—</strong></div>
+              <div class="admin-stat"><span>حسابات آخر ٧ أيام</span><strong id="adminStatAccounts7d">—</strong></div>
+              <div class="admin-stat"><span>ملفات شخصية</span><strong id="adminStatProfiles">—</strong></div>
+              <div class="admin-stat"><span>سجلات تقدم</span><strong id="adminStatProgress">—</strong></div>
+              <div class="admin-stat"><span>طاقم الإدارة</span><strong id="adminStatStaff">—</strong></div>
+              <div class="admin-stat"><span>عدد المالكين</span><strong id="adminStatOwners">—</strong></div>
+              <div class="admin-stat"><span>عمليات مسجّلة</span><strong id="adminStatAudit">—</strong></div>
+            </div>
+            <p class="form-error" id="adminStatsError" role="alert"></p>
+            <p class="panel-hint">أعداد مجمّعة تقرؤها دوال محمية بالصلاحيات؛ لا تُعاد بيانات الحسابات أو تقدمها إلى اللوحة.</p>
+          </section>
+
+          <section class="admin-card card reveal" id="adminStaffCard" aria-label="إدارة الأدوار" hidden>
+            <div class="panel-title"><h2>طاقم الإدارة والأدوار</h2><span class="count-chip">للمالك فقط</span></div>
+            <p>امنح حسابًا مسجّلًا دور <span class="ltr">admin</span> أو <span class="ltr">editor</span> بالبريد. لا يمكن إزالة آخر مالك للموقع.</p>
+            <form class="admin-staff-form" id="adminStaffForm" novalidate>
+              <label class="field">
+                <span>بريد الحساب المسجّل</span>
+                <input id="adminStaffEmail" type="email" inputmode="email" autocomplete="off" placeholder="name@example.com" required>
+              </label>
+              <label class="field">
+                <span>الدور</span>
+                <select id="adminStaffRole">
+                  <option value="editor">محرر</option>
+                  <option value="admin">مدير</option>
+                  <option value="owner">مالك الموقع</option>
+                </select>
+              </label>
+              <button class="btn btn-gold" type="submit">حفظ الدور</button>
+            </form>
+            <div class="admin-staff-list" id="adminStaffList"></div>
+            <p class="form-error" id="adminStaffMsg" role="alert"></p>
+          </section>
+
+          <section class="admin-card card reveal" id="adminAuditCard" aria-label="سجل العمليات" hidden>
+            <div class="panel-title"><h2>سجل العمليات الإدارية</h2><button class="admin-refresh" id="adminAuditRefresh" type="button">تحديث</button></div>
+            <div class="admin-audit-list" id="adminAuditList"></div>
+            <p class="form-error" id="adminAuditMsg" role="alert"></p>
+          </section>
           <section class="admin-card card reveal" aria-label="ملخص الزيارات">
-            <div class="panel-title"><h2>ملخص الزيارات</h2><div class="admin-head-actions"><span class="count-chip" id="adminUpdated">—</span><button class="admin-refresh" id="adminRefresh" type="button" aria-label="تحديث الإحصاءات">تحديث</button></div></div>
+            <div class="panel-title"><h2>ملخص الزيارات</h2><div class="admin-head-actions"><span class="count-chip" id="adminUpdated">—</span></div></div>
             <div class="admin-stats" id="adminStats">
               <div class="admin-stat"><span>إجمالي الزيارات</span><strong id="statTotal">—</strong></div>
               <div class="admin-stat"><span>اليوم</span><strong id="statToday">—</strong></div>
@@ -2577,6 +2635,6 @@
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=77" defer></script>
+  <script src="js/app.js?v=78" defer></script>
 </body>
 </html>

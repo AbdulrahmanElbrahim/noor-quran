@@ -7366,56 +7366,292 @@
     }).join('');
   }
 
-  const ADMIN_AUTH = {
-    user: 'habiba',
-    hash: '0001e04e86dc13270b01050e7b2bba9d4bea5b1c2dc3c4da056b2363261be374'
+  let adminClient = null;
+  let adminReady = null;
+  let adminRole = null;
+  let adminEmail = '';
+  let adminSeq = 0;
+  let adminBusy = false;
+
+  const ADMIN_ROLE_LABEL = {
+    owner: 'مالك الموقع',
+    admin: 'مدير',
+    editor: 'محرر'
   };
-  const ADMIN_UNLOCK_KEY = 'noor.adminUnlock';
-  const ADMIN_UNLOCK_MS = 30 * 86400000;
 
-  function adminRememberGet() {
+  const ADMIN_AUDIT_LABEL = {
+    admin_login: 'دخول لوحة الإدارة',
+    role_changed: 'تغيير دور',
+    role_revoked: 'إزالة دور'
+  };
+
+  function adminConfig() {
+    return syncConfig();
+  }
+
+  function adminRpcError(err) {
+    const code = String((err && (err.code || err.error_code)) || '');
+    const msg = String((err && (err.message || err.details || err.hint)) || '');
+    if (code === '42501' || /owner_only|forbidden|permission denied/i.test(msg)) return 'هذا الحساب لا يملك الصلاحية المطلوبة لهذه العملية.';
+    if (/last_owner|P0001/i.test(msg)) return 'لا يمكن إزالة آخر مالك للموقع. أضف مالكًا آخر أولًا.';
+    if (/user_not_found|P0002/i.test(msg)) return 'لا يوجد حساب مسجّل بهذا البريد. أنشئ الحساب أولًا ثم امنحه الدور.';
+    if (/email_required|invalid_role|22023/i.test(msg)) return 'تحقق من البريد والدور المختار.';
+    if (/Could not find the function|schema cache|does not exist/i.test(msg)) return 'دوال الإدارة غير مثبّتة في القاعدة — نفّذ نسخة schema.sql v78 أو أحدث.';
+    if (/JWT|session|401/i.test(msg)) return 'انتهت جلسة الإدارة — سجّل الدخول من جديد.';
+    return 'تعذّر إكمال عملية الإدارة الآن. حاول مرة أخرى.';
+  }
+
+  function initAdminClient() {
+    if (adminReady) return adminReady;
+    const cfg = adminConfig();
+    if (!cfg || !hasCloudSdk()) return Promise.resolve(null);
     try {
-      const until = Number(localStorage.getItem(ADMIN_UNLOCK_KEY)) || 0;
-      if (until > Date.now()) return true;
-      if (until) localStorage.removeItem(ADMIN_UNLOCK_KEY);
-      return false;
-    } catch (e) { return false; }
+      adminClient = window.supabase.createClient(cfg.url, cfg.key, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: false,
+          flowType: 'pkce',
+          storageKey: 'noor.admin.auth'
+        }
+      });
+    } catch (e) {
+      adminClient = null;
+      return Promise.resolve(null);
+    }
+    adminReady = adminClient.auth.getSession()
+      .then(() => adminClient)
+      .catch(() => adminClient);
+    return adminReady;
   }
 
-  function adminRememberSet(on) {
-    try {
-      if (on) localStorage.setItem(ADMIN_UNLOCK_KEY, String(Date.now() + ADMIN_UNLOCK_MS));
-      else localStorage.removeItem(ADMIN_UNLOCK_KEY);
-    } catch (e) { /* تجاهل */ }
+  async function adminRpc(name, args) {
+    await initAdminClient();
+    if (!adminClient) throw new Error('admin-off');
+    const { data, error } = await adminClient.rpc(name, args || {});
+    if (error) throw error;
+    return data;
   }
 
-  function adminHash(text) {
-    if (!(window.crypto && window.crypto.subtle && window.TextEncoder)) return Promise.resolve('');
-    return window.crypto.subtle
-      .digest('SHA-256', new TextEncoder().encode(text))
-      .then((buf) => Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join(''))
-      .catch(() => '');
-  }
-
-  function setAdminChrome(unlocked) {
+  function adminSetChrome(role) {
+    const configured = !!adminConfig();
     const login = $('#adminLogin');
     const content = $('#adminContent');
     const logout = $('#adminLogout');
-    if (login) login.hidden = unlocked;
-    if (content) content.hidden = !unlocked;
-    if (logout) logout.hidden = !unlocked;
+    const setupNote = $('#adminSetupNote');
+    const loginForm = $('#adminLoginForm');
+    if (setupNote) setupNote.hidden = configured;
+    if (login) login.hidden = !!role;
+    if (loginForm) loginForm.hidden = !configured;
+    if (content) content.hidden = !role;
+    if (logout) logout.hidden = !role;
+    const chip = $('#adminRoleChip');
+    if (chip) {
+      chip.hidden = !role;
+      chip.textContent = role ? (ADMIN_ROLE_LABEL[role] || role) : '';
+    }
+    const account = $('#adminAccountEmail');
+    if (account) account.textContent = role ? (adminEmail || '—') : '—';
+    const note = $('#adminAccountRoleNote');
+    if (note) {
+      note.textContent = !role ? '' : role === 'owner'
+        ? 'صلاحيات كاملة: إحصاءات، سجل العمليات، ومنح/تعديل/إزالة أدوار admin وeditor.'
+        : role === 'admin'
+          ? 'صلاحيات إشراف: عرض الإحصاءات وسجل العمليات، بلا تعديل أدوار.'
+          : 'صلاحية محرر: عرض الإحصاءات العامة فقط، بلا سجل عمليات أو تعديل أدوار.';
+    }
+    const staff = $('#adminStaffCard');
+    if (staff) staff.hidden = role !== 'owner';
+    const audit = $('#adminAuditCard');
+    if (audit) audit.hidden = !(role === 'owner' || role === 'admin');
+  }
+
+  function adminSetState(role, email) {
+    adminRole = role || null;
+    adminEmail = email || '';
+    adminSetChrome(adminRole);
+  }
+
+  function adminSetMsg(sel, text) {
+    const el = $(sel);
+    if (el) el.textContent = text || '';
+  }
+
+  function adminFormatDate(value) {
+    if (!value) return '—';
+    try {
+      return new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+    } catch (e) {
+      return '—';
+    }
+  }
+
+  function renderAdminStats(stats) {
+    const data = stats && typeof stats === 'object' ? stats : {};
+    const set = (sel, value) => {
+      const el = $(sel);
+      if (el) el.textContent = Number.isFinite(Number(value)) ? arNum(Number(value)) : '—';
+    };
+    set('#adminStatAccounts', data.accounts);
+    set('#adminStatAccounts7d', data.accounts_7d);
+    set('#adminStatProfiles', data.profiles);
+    set('#adminStatProgress', data.progress_rows);
+    set('#adminStatStaff', data.staff);
+    set('#adminStatOwners', data.owners);
+    set('#adminStatAudit', data.audit_events);
+    const at = $('#adminServerDataAt');
+    if (at) at.textContent = 'آخر قراءة من القاعدة: ' + new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function renderAdminStaff(rows) {
+    const box = $('#adminStaffList');
+    if (!box) return;
+    const list = Array.isArray(rows) ? rows : [];
+    if (!list.length) {
+      box.innerHTML = '<p class="panel-hint">لا يوجد طاقم إدارة بعد. امنح أول دور admin أو editor بالبريد.</p>';
+      return;
+    }
+    box.innerHTML = list.map((row) => {
+      const role = String(row.role || '');
+      const since = adminFormatDate(row.created_at);
+      return '<div class="admin-staff-row">' +
+        '<div class="admin-staff-main"><strong>' + esc(row.email || '—') + '</strong>' +
+        '<small>' + esc(ADMIN_ROLE_LABEL[role] || role) + ' • منذ ' + esc(since) + '</small></div>' +
+        '<button class="admin-refresh" type="button" data-admin-remove="' + esc(row.user_id || '') + '" data-admin-email="' + esc(row.email || '') + '">إزالة الدور</button>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderAdminAudit(rows) {
+    const box = $('#adminAuditList');
+    if (!box) return;
+    const list = Array.isArray(rows) ? rows : [];
+    if (!list.length) {
+      box.innerHTML = '<p class="panel-hint">لا توجد عمليات إدارية مسجّلة بعد.</p>';
+      return;
+    }
+    box.innerHTML = list.map((row) => {
+      const action = ADMIN_AUDIT_LABEL[row.action] || row.action || 'عملية';
+      let detail = '';
+      if (row.details && typeof row.details === 'object') {
+        if (row.action === 'role_changed') {
+          detail = (row.details.email || '') + ' — من ' + (ADMIN_ROLE_LABEL[row.details.from] || row.details.from || 'بدون دور') + ' إلى ' + (ADMIN_ROLE_LABEL[row.details.to] || row.details.to || '—');
+        } else if (row.action === 'role_revoked') {
+          detail = (row.details.email || '') + ' — كان ' + (ADMIN_ROLE_LABEL[row.details.from] || row.details.from || '—');
+        }
+      }
+      return '<div class="admin-audit-row">' +
+        '<span class="admin-audit-dot" aria-hidden="true"></span>' +
+        '<div><strong>' + esc(action) + '</strong>' +
+        '<small>' + esc(row.actor_email || 'حساب محذوف') + ' • ' + esc(adminFormatDate(row.created_at)) + '</small>' +
+        (detail ? '<p>' + esc(detail) + '</p>' : '') + '</div></div>';
+    }).join('');
+  }
+
+  async function adminLoadStats() {
+    if (!adminRole) return;
+    adminSetMsg('#adminStatsError', '');
+    try {
+      const stats = await adminRpc('admin_stats');
+      renderAdminStats(stats);
+    } catch (err) {
+      adminSetMsg('#adminStatsError', adminRpcError(err));
+    }
+  }
+
+  async function adminLoadStaff() {
+    if (adminRole !== 'owner') return;
+    adminSetMsg('#adminStaffMsg', '');
+    try {
+      const rows = await adminRpc('admin_list_staff');
+      renderAdminStaff(rows);
+    } catch (err) {
+      adminSetMsg('#adminStaffMsg', adminRpcError(err));
+    }
+  }
+
+  async function adminLoadAudit() {
+    if (!(adminRole === 'owner' || adminRole === 'admin')) return;
+    adminSetMsg('#adminAuditMsg', '');
+    try {
+      const rows = await adminRpc('admin_list_audit', { p_limit: 50 });
+      renderAdminAudit(rows);
+    } catch (err) {
+      adminSetMsg('#adminAuditMsg', adminRpcError(err));
+    }
+  }
+
+  async function adminLogLogin(emailValue) {
+    try {
+      const key = 'noor.adminLoginLogged.' + String(emailValue || '').toLowerCase();
+      if (sessionStorage.getItem(key) === '1') return;
+      await adminRpc('admin_log_login');
+      sessionStorage.setItem(key, '1');
+    } catch (e) { /* لا نمنع الدخول بسبب تعذر التسجيل */ }
+  }
+
+  async function adminRenderContent(forceGeo) {
+    if (!adminRole) return;
+    adminSetChrome(adminRole);
+    const updated = $('#adminUpdated');
+    if (updated) updated.textContent = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    adminLoadStats();
+    adminLoadStaff();
+    adminLoadAudit();
+    renderAdminVisitorStats(forceGeo);
+  }
+
+  async function adminResume(seq) {
+    const client = await initAdminClient();
+    if (!client || seq !== adminSeq) return;
+    const { data } = await client.auth.getSession();
+    const session = data && data.session;
+    if (!session) {
+      adminSetState(null, '');
+      const err = $('#adminLoginError');
+      if (err) err.textContent = '';
+      const email = $('#adminEmail');
+      if (email && state.page === 'admin') setTimeout(() => email.focus(), 80);
+      return;
+    }
+    try {
+      const role = await adminRpc('my_admin_role');
+      if (seq !== adminSeq) return;
+      if (!role) {
+        await client.auth.signOut().catch(() => {});
+        adminSetState(null, '');
+        adminSetMsg('#adminLoginError', 'هذا الحساب مسجّل لكنه ليس ضمن طاقم الإدارة. اطلب من المالك منحه دور admin أو editor.');
+        return;
+      }
+      adminSetState(role, session.user.email || '');
+      await adminLogLogin(session.user.email);
+      await adminRenderContent(false);
+    } catch (err) {
+      adminSetState(null, '');
+      adminSetMsg('#adminLoginError', adminRpcError(err));
+    }
   }
 
   function renderAdmin(forceGeo) {
-    const unlocked = adminRememberGet();
-    setAdminChrome(unlocked);
-    if (!unlocked) {
-      const err = $('#adminLoginError');
-      if (err) err.textContent = '';
-      const user = $('#adminUser');
-      if (user && state.page === 'admin') setTimeout(() => user.focus(), 80);
+    const seq = ++adminSeq;
+    if (!adminConfig()) {
+      adminSetState(null, '');
+      adminSetMsg('#adminLoginError', '');
       return;
     }
+    if (adminRole) {
+      adminRenderContent(forceGeo);
+      return;
+    }
+    adminSetChrome(null);
+    adminSetMsg('#adminLoginError', '');
+    adminResume(seq).catch((err) => {
+      adminSetState(null, '');
+      adminSetMsg('#adminLoginError', adminRpcError(err));
+    });
+  }
+
+  function renderAdminVisitorStats(forceGeo) {
     const cfg = counterConfig();
     const updated = $('#adminUpdated');
     if (updated) updated.textContent = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
@@ -7461,56 +7697,143 @@
     });
     const form = $('#adminLoginForm');
     if (form) {
-      form.addEventListener('submit', (e) => {
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const err = $('#adminLoginError');
-        const userEl = $('#adminUser');
+        if (adminBusy) return;
+        adminSetMsg('#adminLoginError', '');
+        const emailEl = $('#adminEmail');
         const passEl = $('#adminPass');
-        const user = (userEl && userEl.value ? userEl.value : '').trim().toLowerCase();
-        const pass = passEl && passEl.value ? passEl.value : '';
-        if (err) err.textContent = '';
-        if (!user || !pass) {
-          if (err) err.textContent = 'أدخل اسم المستخدم وكلمة السر أولًا.';
+        const email = String((emailEl && emailEl.value) || '').trim();
+        const pass = String((passEl && passEl.value) || '');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          adminSetMsg('#adminLoginError', 'أدخل بريد حساب الإدارة.');
+          if (emailEl) emailEl.focus();
           return;
         }
-        adminHash('noor-admin|' + user + '|' + pass).then((hash) => {
-          if (user === ADMIN_AUTH.user && hash === ADMIN_AUTH.hash) {
-            adminRememberSet(true);
-            if (passEl) passEl.value = '';
-            setAdminChrome(true);
-            renderAdmin(false);
-            toast('مرحبًا بك في لوحة الإدارة');
-            return;
+        if (!pass) {
+          adminSetMsg('#adminLoginError', 'أدخل كلمة المرور.');
+          if (passEl) passEl.focus();
+          return;
+        }
+        const submit = form.querySelector('button[type="submit"]');
+        adminBusy = true;
+        if (submit) submit.disabled = true;
+        try {
+          const client = await initAdminClient();
+          if (!client) throw new Error('admin-off');
+          const { data, error } = await client.auth.signInWithPassword({ email: email, password: pass });
+          if (error) throw error;
+          const role = await adminRpc('my_admin_role');
+          if (!role) {
+            await client.auth.signOut().catch(() => {});
+            throw new Error('forbidden');
           }
           if (passEl) passEl.value = '';
-          if (userEl) userEl.focus();
-          if (err) {
-            err.textContent = hash
-              ? 'اسم المستخدم أو كلمة السر غير صحيحة.'
-              : 'تعذّر التحقق الآن — افتح الموقع عبر https وأعد المحاولة.';
-          }
-        });
+          adminSetState(role, (data && data.user && data.user.email) || email);
+          await adminLogLogin(email);
+          await adminRenderContent(false);
+          toast('مرحبًا بك في لوحة الإدارة');
+        } catch (err) {
+          if (passEl) passEl.value = '';
+          adminSetMsg('#adminLoginError', adminRpcError(err));
+        } finally {
+          adminBusy = false;
+          if (submit) submit.disabled = false;
+        }
       });
     }
+
+    const useSession = $('#adminUseSession');
+    if (useSession) useSession.addEventListener('click', () => renderAdmin(false));
+
     const out = $('#adminLogout');
     if (out) {
-      out.addEventListener('click', () => {
-        adminRememberSet(false);
-        closeAdminCities();
-        const userEl = $('#adminUser');
-        const passEl = $('#adminPass');
-        if (userEl) userEl.value = '';
-        if (passEl) passEl.value = '';
-        renderAdmin();
-        toast('تم قفل لوحة الإدارة');
+      out.addEventListener('click', async () => {
+        adminBusy = true;
+        try {
+          if (adminClient) await adminClient.auth.signOut().catch(() => {});
+        } finally {
+          adminBusy = false;
+          closeAdminCities();
+          adminSetState(null, '');
+          const formEl = $('#adminLoginForm');
+          const passEl = $('#adminPass');
+          if (formEl) formEl.reset();
+          if (passEl) passEl.value = '';
+          renderAdmin();
+          toast('تم قفل لوحة الإدارة');
+        }
       });
     }
+
+    const staffForm = $('#adminStaffForm');
+    if (staffForm) {
+      staffForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (adminRole !== 'owner' || adminBusy) return;
+        adminSetMsg('#adminStaffMsg', '');
+        const email = String(($('#adminStaffEmail') || {}).value || '').trim();
+        const role = String(($('#adminStaffRole') || {}).value || 'editor');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          adminSetMsg('#adminStaffMsg', 'أدخل بريد الحساب المسجّل.');
+          return;
+        }
+        const submit = staffForm.querySelector('button[type="submit"]');
+        adminBusy = true;
+        if (submit) submit.disabled = true;
+        try {
+          await adminRpc('admin_set_role', { p_email: email, p_role: role });
+          staffForm.reset();
+          toast('تم حفظ الدور');
+          await adminLoadStaff();
+          await adminLoadAudit();
+          await adminLoadStats();
+        } catch (err) {
+          adminSetMsg('#adminStaffMsg', adminRpcError(err));
+        } finally {
+          adminBusy = false;
+          if (submit) submit.disabled = false;
+        }
+      });
+    }
+
+    const staffList = $('#adminStaffList');
+    if (staffList) {
+      staffList.addEventListener('click', async (e) => {
+        const remove = e.target.closest('[data-admin-remove]');
+        if (!remove || adminRole !== 'owner' || adminBusy) return;
+        const id = remove.getAttribute('data-admin-remove');
+        const email = remove.getAttribute('data-admin-email') || '';
+        if (!id || !window.confirm('إزالة دور «' + email + '»؟ سيفقد الوصول إلى لوحة الإدارة فورًا.')) return;
+        adminBusy = true;
+        remove.disabled = true;
+        try {
+          await adminRpc('admin_remove_role', { p_user_id: id });
+          toast('تم إزالة الدور');
+          await adminLoadStaff();
+          await adminLoadAudit();
+          await adminLoadStats();
+        } catch (err) {
+          adminSetMsg('#adminStaffMsg', adminRpcError(err));
+        } finally {
+          adminBusy = false;
+          remove.disabled = false;
+        }
+      });
+    }
+
+    const auditRefresh = $('#adminAuditRefresh');
+    if (auditRefresh) auditRefresh.addEventListener('click', () => {
+      adminLoadAudit();
+      toast('جارٍ تحديث سجل العمليات');
+    });
+
     const countryBars = $('#adminCountryBars');
     if (countryBars) {
       countryBars.addEventListener('click', (e) => {
-        const btn = e.target.closest('.admin-bar-btn');
-        if (!btn || !btn.dataset.cc) return;
-        openAdminCities(btn.dataset.cc, btn.dataset.name || adminCountryName(btn.dataset.cc));
+        const btn2 = e.target.closest('.admin-bar-btn');
+        if (!btn2 || !btn2.dataset.cc) return;
+        openAdminCities(btn2.dataset.cc, btn2.dataset.name || adminCountryName(btn2.dataset.cc));
       });
     }
     const cityClose = $('#adminCityClose');
@@ -8423,11 +8746,17 @@
   /* ------------------------- المزامنة السحابية (Supabase) ------------------------- */
 
   const SYNC_SETTING_KEYS = [
+    'theme', 'accent', 'darkTheme', 'lightTheme',
     'quranFont', 'quranFontFamily', 'quranMode', 'tapMode', 'tafsir',
-    'reciterServer', 'ayahReciterServer', 'adhanVoice', 'salawatVoice', 'radioSyncTransLang'
+    'reciterServer', 'ayahReciterServer', 'adhanVoice', 'salawatVoice',
+    'radioSyncTransLang', 'radioSyncTransSize', 'radioSyncTafsirSize'
   ];
   let syncBusy = false;
   let syncSyncedHash = '';
+  let syncNeedsOwnerDecision = false;
+  let syncOwnerMergeApproved = '';
+  let syncAlertKind = '';
+  let syncAlertText = '';
   let syncTimer = null;
   let cloudClient = null;
   let cloudReady = null;
@@ -8622,6 +8951,9 @@
     Store.set('syncLastAt', 0);
     Store.set('syncLocalStamp', 0);
     syncSyncedHash = '';
+    syncNeedsOwnerDecision = false;
+    syncOwnerMergeApproved = '';
+    syncSetAlert('', '');
     state.cloudProfile = null;
     state.cloudIdentities = [];
     syncRender();
@@ -8632,7 +8964,7 @@
   function afterCloudSignIn(showToast) {
     const user = cloudUser();
     if (!user) return;
-    if (showToast) toast('تم تسجيل الدخول — جارٍ مزامنة تقدمك');
+    if (showToast) toast('تم تسجيل الدخول — جارٍ دمج تقدم هذا الجهاز مع حسابك');
     setTimeout(() => syncRun(true), 500);
     setTimeout(() => {
       renderCloudProfile();
@@ -8779,6 +9111,46 @@
     return url && key ? { url: url, key: key } : null;
   }
 
+  function syncOwnerId() {
+    const owner = Store.get('syncOwnerId', null);
+    return typeof owner === 'string' && owner ? owner : '';
+  }
+
+  function syncSettingIsExplicit(key) {
+    const p = activeProfile();
+    if (p && p.settings && Object.prototype.hasOwnProperty.call(p.settings, key)) return true;
+    try {
+      return localStorage.getItem('noor.' + key) !== null;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function mergeSyncSettings(local, remote, remoteNewer) {
+    const base = Store.get('syncLastSettings', null);
+    const hasBase = base && typeof base === 'object';
+    const settings = {};
+    SYNC_SETTING_KEYS.forEach((key) => {
+      const lv = local.settings ? local.settings[key] : undefined;
+      const rv = remote.settings ? remote.settings[key] : undefined;
+      let chosen;
+      if (!hasBase) {
+        // أول مزامنة: ننقل ما اختاره الزائر صراحة من هذا الجهاز ونكمل من السحابة.
+        chosen = syncSettingIsExplicit(key) && lv !== undefined ? lv : (rv !== undefined ? rv : lv);
+      } else {
+        const last = base[key];
+        const localChanged = String(lv) !== String(last);
+        const remoteChanged = String(rv) !== String(last);
+        if (localChanged && !remoteChanged) chosen = lv;
+        else if (remoteChanged && !localChanged) chosen = rv;
+        else if (localChanged && remoteChanged) chosen = remoteNewer ? rv : lv;
+        else chosen = remoteNewer ? (rv !== undefined ? rv : lv) : (lv !== undefined ? lv : rv);
+      }
+      if (chosen !== undefined) settings[key] = chosen;
+    });
+    return settings;
+  }
+
   function syncSession() {
     const s = Store.get('syncSession', null);
     return s && s.access_token && s.user && s.user.id ? s : null;
@@ -8905,10 +9277,14 @@
   function syncErrorText(err) {
     if (!navigator.onLine) return 'لا يوجد اتصال بالإنترنت الآن — سنحاول تلقائيًا عند عودته.';
     const status = err && err.status;
-    if (status === 429) return 'تم إرسال رابط حديثًا. انتظر دقيقة ثم أعد المحاولة.';
-    if (status === 400) return 'تحقق من صحة البريد الإلكتروني.';
-    if (status === 401) return 'انتهت الجلسة — أرسل رابط دخول جديدًا.';
-    return 'تعذّر الاتصال بالمزامنة الآن. تأكد من إعداد المشروع ثم أعد المحاولة.';
+    const msg = String((err && err.message) || '');
+    if (status === 429) return 'طلبات كثيرة إلى خدمة المزامنة. انتظر دقيقة ثم أعد المحاولة.';
+    if (status === 400) return 'بيانات المزامنة غير صالحة — أعد المحاولة، وإن تكرر الخطأ راجع إعداد المشروع.';
+    if (status === 401) return 'انتهت الجلسة — سجّل الدخول من جديد.';
+    if (status === 403 || /row-level security|permission denied/i.test(msg)) return 'تعذّر الوصول إلى بيانات حسابك: تحقق من سياسات RLS وصلاحيات الجداول في Supabase.';
+    if (status === 404 || /relation .*does not exist|schema cache/i.test(msg)) return 'جدول المزامنة غير مثبّت — نفّذ ملف supabase/schema.sql أولًا.';
+    if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return 'تعذّر الوصول إلى خادم المزامنة. تحقق من الاتصال بصفحة المشروع ثم أعد المحاولة.';
+    return 'تعذّرت المزامنة الآن. بياناتك محفوظة على هذا الجهاز، وسيُعاد المحاولة تلقائيًا.';
   }
 
   async function syncSendLink(email) {
@@ -9082,13 +9458,7 @@
 
   function mergeSyncData(local, remote) {
     const remoteNewer = syncTs(remote.updatedAt) > syncTs(Store.get('syncLocalStamp', 0));
-    const settings = {};
-    SYNC_SETTING_KEYS.forEach((key) => {
-      const lv = local.settings ? local.settings[key] : undefined;
-      const rv = remote.settings ? remote.settings[key] : undefined;
-      const chosen = remoteNewer ? (rv !== undefined ? rv : lv) : (lv !== undefined ? lv : rv);
-      if (chosen !== undefined) settings[key] = chosen;
-    });
+    const settings = mergeSyncSettings(local, remote, remoteNewer);
     const favs = [];
     const seen = {};
     (local.favs || []).concat(remote.favs || []).forEach((url) => {
@@ -9288,6 +9658,29 @@
     chip.textContent = text;
   }
 
+  function syncSetAlert(kind, text) {
+    syncAlertKind = kind || '';
+    syncAlertText = text || '';
+    syncRenderAlert();
+  }
+
+  function syncRenderAlert() {
+    const alert = $('#syncAlert');
+    if (alert) {
+      alert.hidden = !syncAlertText;
+      alert.textContent = syncAlertText;
+      alert.classList.toggle('is-error', syncAlertKind === 'error');
+      alert.classList.toggle('is-ok', syncAlertKind === 'ok');
+      alert.classList.toggle('is-warn', syncAlertKind === 'warn');
+    }
+    const settingsMsg = $('#settingsSyncMsg');
+    if (settingsMsg) {
+      settingsMsg.hidden = !syncAlertText;
+      settingsMsg.textContent = syncAlertText;
+      settingsMsg.classList.toggle('is-ok', syncAlertKind === 'ok');
+    }
+  }
+
   function syncToggleConfigNote() {
     const note = $('#cloudConfigNote');
     if (note) note.hidden = !!syncConfig();
@@ -9327,9 +9720,17 @@
           ? 'آخر مزامنة: ' + new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(stamp))
           : 'لم تُزامن بعد على هذا الجهاز';
       }
-      syncSetStatus(navigator.onLine ? 'on' : 'off', navigator.onLine ? 'متصل' : 'دون اتصال');
+      syncSetStatus(
+        syncNeedsOwnerDecision ? 'error' : (navigator.onLine ? 'on' : 'off'),
+        syncNeedsOwnerDecision ? 'مراجعة مطلوبة' : (navigator.onLine ? 'متصل' : 'دون اتصال')
+      );
+      const decision = $('#syncOwnerDecision');
+      if (decision) decision.hidden = !syncNeedsOwnerDecision;
     } else {
+      syncNeedsOwnerDecision = false;
       syncSetStatus('off', 'محلي فقط');
+      const decision = $('#syncOwnerDecision');
+      if (decision) decision.hidden = true;
       try {
         const hashError = sessionStorage.getItem('noor.syncHashError');
         if (hashError) {
@@ -9339,13 +9740,118 @@
         }
       } catch (e) {}
     }
+    syncRenderAlert();
+  }
+
+  async function syncFetchRemote(userId) {
+    try {
+      const rows = await sbFetch('/rest/v1/progress?select=data,updated_at&user_id=eq.' + encodeURIComponent(userId));
+      return Array.isArray(rows) && rows[0] ? rows[0].data : null;
+    } catch (err) {
+      if (err.status === 404) return null;
+      throw err;
+    }
+  }
+
+  function syncResetManagedData() {
+    favorites.clear();
+    if (activeProfileId()) updateActiveProfile((p) => { p.favs = []; p.lastRead = null; });
+    Store.set('favs', []);
+    state.lastRead = null;
+    Store.set('lastRead', null);
+    quranFav.surahs.clear();
+    quranFav.ayat.clear();
+    saveQuranFav();
+    Store.set('sunnahFavs', []);
+    Store.set('sunnahLast', null);
+    Store.set('sunnahLastSection', null);
+    Store.set('azkar', null);
+    state.azkarCounts = {};
+    state.azkarCompleted = {};
+    state.azkarHistory = {};
+    Store.set('wirdPlan', null);
+    Store.set('prayerLog', null);
+    Store.set('fastingLog', null);
+    Store.set('zakatData', null);
+    Store.set('fridaySalawat', null);
+    state.challenges = normalizeChallengeState(null);
+    saveChallengeState();
+    renderSurahFavButton();
+    renderTafsirFavButton();
+    renderRadioTabs();
+    renderRadio();
+    renderHomeFeatured();
+  }
+
+  async function syncApproveDeviceMerge() {
+    const session = syncSession();
+    if (!session) return;
+    if (!window.confirm('سيتم دمج بيانات هذا الجهاز مع الحساب الحالي ورفعها إلى حسابك السحابي. هل تريد المتابعة؟')) return;
+    syncOwnerMergeApproved = session.user.id;
+    syncNeedsOwnerDecision = false;
+    syncSetAlert('warn', 'جارٍ دمج بيانات الجهاز مع الحساب…');
+    syncRender();
+    syncRun(true);
+  }
+
+  async function syncUseAccountOnly() {
+    const session = syncSession();
+    if (!session) return;
+    if (!window.confirm('ستُحفظ نسخة من بيانات هذا الجهاز محليًا، ثم تُعرض بيانات الحساب السحابي فقط. هل تريد المتابعة؟')) return;
+    syncBusy = true;
+    syncSetStatus('off', 'جارٍ فتح بيانات الحساب…');
+    syncSetAlert('warn', 'نحفظ نسخة من بيانات الجهاز ثم نطبّق بيانات الحساب…');
+    try {
+      if (!(await syncRefresh())) throw Object.assign(new Error('expired'), { status: 401 });
+      const current = syncSession();
+      const remote = await syncFetchRemote(current.user.id);
+      Store.set('syncDeviceBackup', { createdAt: new Date().toISOString(), data: syncCollect() });
+      syncResetManagedData();
+      const applied = remote ? syncApply(remote) : { changed: false, settings: false };
+      const fallback = syncCollect();
+      Store.set('syncOwnerId', current.user.id);
+      Store.set('syncLastSettings', (remote && remote.settings) || fallback.settings || {});
+      Store.set('syncLocalStamp', (remote && remote.updatedAt) || new Date().toISOString());
+      Store.set('syncLastAt', Date.now());
+      Store.set('syncPending', false);
+      syncOwnerMergeApproved = '';
+      syncNeedsOwnerDecision = false;
+      syncSyncedHash = JSON.stringify(Object.assign({}, fallback, { updatedAt: '' }));
+      Store.set('syncLastHash', syncSyncedHash);
+      syncRenderUI();
+      syncSetStatus('on', 'متصل');
+      syncSetAlert('ok', remote ? 'تم فتح بيانات الحساب. نُسخ بيانات الجهاز السابقة محفوظة محليًا.' : 'هذا الحساب لا يحتوي بيانات بعد، وبيانات الجهاز السابقة محفوظة محليًا.');
+      toast('تم فتح بيانات الحساب');
+      syncMaybeReload(applied.settings);
+    } catch (err) {
+      if (err && err.status === 401) {
+        Store.set('syncSession', null);
+        syncSetStatus('error', 'انتهت الجلسة');
+        syncSetAlert('error', 'انتهت الجلسة — سجّل الدخول من جديد.');
+      } else {
+        syncSetStatus('error', 'تعذّرت العملية');
+        syncSetAlert('error', syncErrorText(err));
+      }
+      syncRender();
+    } finally {
+      syncBusy = false;
+    }
   }
 
   async function syncRun(manual) {
     const session = syncSession();
     if (!session || syncBusy) return;
+    const owner = syncOwnerId();
+    if (owner && owner !== session.user.id && syncOwnerMergeApproved !== session.user.id) {
+      syncNeedsOwnerDecision = true;
+      syncSetStatus('error', 'مراجعة مطلوبة');
+      syncSetAlert('warn', 'هذا الجهاز يحتوي بيانات مرتبطة بحساب سحابي آخر. اختر دمج بيانات الجهاز مع هذا الحساب، أو فتح بيانات الحساب فقط.');
+      syncRender();
+      return;
+    }
     if (!navigator.onLine) {
       syncSetStatus('off', 'دون اتصال');
+      syncSetAlert('warn', 'لا يوجد اتصال — التغييرات محفوظة على الجهاز وستتم المزامنة تلقائيًا عند عودة الإنترنت.');
       if (manual) toast('لا يوجد اتصال — ستتم المزامنة تلقائيًا عند عودته');
       Store.set('syncPending', true);
       return;
@@ -9355,13 +9861,7 @@
     try {
       if (!(await syncRefresh())) throw Object.assign(new Error('expired'), { status: 401 });
       const current = syncSession();
-      let remote = null;
-      try {
-        const rows = await sbFetch('/rest/v1/progress?select=data,updated_at&user_id=eq.' + encodeURIComponent(current.user.id));
-        remote = Array.isArray(rows) && rows[0] ? rows[0].data : null;
-      } catch (err) {
-        if (err.status !== 404) throw err;
-      }
+      const remote = await syncFetchRemote(current.user.id);
       const local = syncCollect();
       const merged = remote ? mergeSyncData(local, remote) : local;
       merged.updatedAt = new Date().toISOString();
@@ -9371,23 +9871,32 @@
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
         body: JSON.stringify([{ user_id: current.user.id, data: merged, updated_at: merged.updatedAt }])
       });
+      Store.set('syncOwnerId', current.user.id);
+      Store.set('syncLastSettings', merged.settings || {});
       Store.set('syncLocalStamp', merged.updatedAt);
       Store.set('syncLastAt', Date.now());
       Store.set('syncPending', false);
+      syncOwnerMergeApproved = '';
+      syncNeedsOwnerDecision = false;
       syncSyncedHash = JSON.stringify(Object.assign({}, merged, { updatedAt: '' }));
+      Store.set('syncLastHash', syncSyncedHash);
       syncRenderUI();
       syncSetStatus('on', 'متصل');
+      syncSetAlert(manual ? 'ok' : '', manual ? (applied.changed ? 'تمت المزامنة وتحديث بياناتك على كل الأجهزة.' : 'كل شيء محدَّث بالفعل.') : '');
       if (manual) toast(applied.changed ? 'تمت المزامنة وتحديث بياناتك' : 'كل شيء محدَّث بالفعل');
       syncMaybeReload(applied.settings);
     } catch (err) {
       if (err && err.status === 401) {
         Store.set('syncSession', null);
         syncSetStatus('error', 'انتهت الجلسة');
+        syncSetAlert('error', 'انتهت الجلسة — سجّل الدخول من جديد ثم أعد المحاولة.');
         renderSyncCardSafe();
         if (manual) toast('انتهت الجلسة — أرسل رابط دخول جديدًا');
       } else {
         Store.set('syncPending', true);
+        syncRender();
         syncSetStatus('error', navigator.onLine ? 'تعذّرت المزامنة' : 'دون اتصال');
+        syncSetAlert('error', syncErrorText(err));
         if (manual) toast(syncErrorText(err));
       }
     } finally {
@@ -9401,7 +9910,7 @@
 
   function syncTick() {
     const session = syncSession();
-    if (!session || syncBusy || !navigator.onLine) return;
+    if (!session || syncBusy || syncNeedsOwnerDecision || !navigator.onLine) return;
     const snapshot = syncCollect();
     const hash = JSON.stringify(Object.assign({}, snapshot, { updatedAt: '' }));
     if (hash === syncSyncedHash) return;
@@ -9411,10 +9920,18 @@
   function initSync() {
     const card = $('#syncCard');
     if (!card) return;
+    syncSyncedHash = Store.get('syncLastHash', '') || '';
     syncToggleConfigNote();
     if (!syncConfig()) { card.hidden = true; return; }
     card.hidden = false;
     syncRender();
+    if (Store.get('syncPending', false) && syncSession() && navigator.onLine) {
+      syncSetAlert('warn', 'لم تكتمل آخر مزامنة. سنعيد المحاولة تلقائيًا.');
+    }
+    const mergeDeviceBtn = $('#syncMergeDevice');
+    if (mergeDeviceBtn) mergeDeviceBtn.addEventListener('click', syncApproveDeviceMerge);
+    const accountOnlyBtn = $('#syncUseAccount');
+    if (accountOnlyBtn) accountOnlyBtn.addEventListener('click', syncUseAccountOnly);
     if (hasCloudSdk()) {
       initCloud().then(() => {
         syncRender();
@@ -9500,6 +10017,9 @@
     window.addEventListener('pagehide', () => {
       const session = syncSession();
       if (!session || !navigator.onLine) return;
+      if (syncNeedsOwnerDecision) return;
+      const owner = syncOwnerId();
+      if (owner && owner !== session.user.id && syncOwnerMergeApproved !== session.user.id) return;
       const snapshot = syncCollect();
       const hash = JSON.stringify(Object.assign({}, snapshot, { updatedAt: '' }));
       if (hash === syncSyncedHash) return;
