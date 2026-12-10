@@ -1,7 +1,7 @@
 /* عامل الخدمة — يخزّن ملفات الموقع للعمل دون إنترنت.
    البث المباشر ومواقيت الصلاة تحتاج إنترنت دائمًا. */
 
-const CACHE = 'noor-quran-v78';
+const CACHE = 'noor-quran-v79';
 const CORE = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const CORE = [
   './js/vendor/supabase.js',
   './js/config.js',
   './js/app.js',
+  './js/data/quran.js',
   './js/data/stations.js',
   './js/data/surahs.js',
   './js/data/reciters.js',
@@ -104,8 +105,8 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() =>
-          caches.match(req).then((res) =>
-            res || (isStationData ? caches.match('./js/data/stations.js') : caches.match(url.pathname))
+          caches.match(req, { ignoreSearch: true }).then((res) =>
+            res || (isStationData ? caches.match('./js/data/stations.js') : caches.match(url.pathname, { ignoreSearch: true }))
           )
         )
     );

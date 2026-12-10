@@ -158,9 +158,88 @@
     const d = new Date();
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
   };
-  const todayDMY = () => {
-    const d = new Date();
-    return pad2(d.getDate()) + '-' + pad2(d.getMonth() + 1) + '-' + d.getFullYear();
+  const TZ_FALLBACK = 'Africa/Cairo';
+
+  // أجزاء التاريخ والوقت في منطقة زمنية محددة (لأن مواقيت المدينة ليست بتوقيت الجهاز).
+  function tzPartsOf(date, tz) {
+    const zone = tz || TZ_FALLBACK;
+    try {
+      const fmt = new Intl.DateTimeFormat('en-US', {
+        timeZone: zone,
+        hourCycle: 'h23',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+      const out = {};
+      fmt.formatToParts(date).forEach((p) => {
+        if (p.type !== 'literal') out[p.type] = p.value;
+      });
+      const parts = {
+        year: Number(out.year),
+        month: Number(out.month),
+        day: Number(out.day),
+        hour: Number(out.hour) % 24,
+        minute: Number(out.minute),
+        second: Number(out.second)
+      };
+      if (isFinite(parts.year) && isFinite(parts.month) && isFinite(parts.day)) return parts;
+    } catch (e) {
+      /* منطقة غير معروفة */
+    }
+    return {
+      year: date.getFullYear(),
+      month: date.getMonth() + 1,
+      day: date.getDate(),
+      hour: date.getHours(),
+      minute: date.getMinutes(),
+      second: date.getSeconds()
+    };
+  }
+
+  function tzOffsetMs(date, tz) {
+    const p = tzPartsOf(date, tz);
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) -
+      Math.floor(date.getTime() / 1000) * 1000;
+  }
+
+  // يحوّل وقتًا جداريًا (ساعة:دقيقة) في منطقة زمنية إلى لحظة فعلية.
+  function wallTimeInZone(tz, y, m, d, h, mi) {
+    const zone = tz || TZ_FALLBACK;
+    const guess = Date.UTC(y, m - 1, d, h || 0, mi || 0, 0);
+    let ts = guess - tzOffsetMs(new Date(guess), zone);
+    const offset = tzOffsetMs(new Date(ts), zone);
+    if (offset !== tzOffsetMs(new Date(guess), zone)) ts = guess - offset;
+    return new Date(ts);
+  }
+
+  function validTimeZone(tz) {
+    if (!tz || typeof tz !== 'string') return false;
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: tz });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function tzWeekday(date, tz) {
+    try {
+      const wd = new Intl.DateTimeFormat('en-US', { timeZone: tz || TZ_FALLBACK, weekday: 'short' }).format(date);
+      const found = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(wd);
+      return found > -1 ? found : date.getDay();
+    } catch (e) {
+      return date.getDay();
+    }
+  }
+
+  const todayDMY = (tz) => {
+    const zone = tz || (state && state.prayerTz) || TZ_FALLBACK;
+    const p = tzPartsOf(new Date(), zone);
+    return pad2(p.day) + '-' + pad2(p.month) + '-' + p.year;
   };
 
   /* ------------------------- الحسابات المحلية ------------------------- */
@@ -366,6 +445,7 @@
     prayerKey: '',
     prayerFetchedAt: 0,
     prayerDate: '',
+    prayerTz: Store.get('prayerTz', TZ_FALLBACK) || TZ_FALLBACK,
     prayerDayCheck: 0,
     fetchingPrayer: false,
     next: null,
@@ -626,7 +706,8 @@
       const fmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
         day: 'numeric',
         month: 'numeric',
-        year: 'numeric'
+        year: 'numeric',
+        timeZone: (state && state.prayerTz) || TZ_FALLBACK
       });
       const parts = fmt.formatToParts(new Date());
       const pick = (type) => {
@@ -756,7 +837,7 @@
     if (page === 'tasbih') renderTasbih();
     if (page === 'wird') renderWird();
     if (page === 'quiz') renderQuizPage();
-    if (page === 'zakat') renderZakat();
+    if (page === 'zakat') renderZakat(true);
     if (page === 'ramadan') {
       renderRamadan();
       ensurePrayer(false).then(renderRamadan).catch(() => {});
@@ -4175,7 +4256,7 @@
   ];
 
   function prayerName(key) {
-    if (key === 'Dhuhr' && new Date().getDay() === 5) return 'الجمعة';
+    if (key === 'Dhuhr' && tzWeekday(new Date(), state.prayerTz) === 5) return 'الجمعة';
     const row = PRAYER_ORDER.find((p) => p[0] === key);
     return row ? row[1] : '';
   }
@@ -4193,10 +4274,23 @@
 
   function prayerDateObj(hhmm, addDays) {
     const parts = String(hhmm).split(':');
-    const d = new Date();
-    if (addDays) d.setDate(d.getDate() + addDays);
-    d.setHours(Number(parts[0]) || 0, Number(parts[1]) || 0, 0, 0);
-    return d;
+    const tz = state.prayerTz || TZ_FALLBACK;
+    const now = tzPartsOf(new Date(), tz);
+    return wallTimeInZone(tz, now.year, now.month, now.day + (addDays || 0), Number(parts[0]) || 0, Number(parts[1]) || 0);
+  }
+
+  function browserTimeZone() {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || TZ_FALLBACK;
+    } catch (e) {
+      return TZ_FALLBACK;
+    }
+  }
+
+  // تاريخ "اليوم" في توقيت المدينة المستخدم للمواقيت (لا بتوقيت جهاز الزائر).
+  function prayerToday() {
+    const tz = state.geo ? (state.prayerTz || browserTimeZone()) : TZ_FALLBACK;
+    return todayDMY(tz);
   }
 
   function currentCity() {
@@ -4205,9 +4299,9 @@
 
   function cacheKeyForPrayer() {
     if (state.geo) {
-      return 'geo-' + state.geo.lat.toFixed(2) + '-' + state.geo.lng.toFixed(2) + '-' + todayDMY();
+      return 'geo-' + state.geo.lat.toFixed(2) + '-' + state.geo.lng.toFixed(2) + '-' + prayerToday();
     }
-    return 'city-' + state.cityIndex + '-' + todayDMY();
+    return 'city-' + state.cityIndex + '-' + prayerToday();
   }
 
   function populateCities() {
@@ -4219,6 +4313,8 @@
     select.addEventListener('change', () => {
       state.geo = null;
       Store.set('geo', null);
+      state.prayerTz = TZ_FALLBACK;
+      Store.set('prayerTz', TZ_FALLBACK);
       state.cityIndex = Number(select.value);
       Store.set('city', state.cityIndex);
       const c = currentCity();
@@ -4229,16 +4325,27 @@
     if (c0) updateQibla(c0[2], c0[3], c0[0]);
   }
 
-  async function fetchPrayer(force) {
-    if (state.fetchingPrayer) return;
+  function fetchPrayer(force) {
+    // إن كان هناك جلب جارٍ نعيد وعده نفسه، حتى تنتظر الصفحات (مثل رمضان) وصول المواقيت بدل العرض قبلها.
+    if (!force && state.fetchingPrayer && state.prayerPending) return state.prayerPending;
+    const pending = fetchPrayerRun(force);
+    state.prayerPending = pending;
+    return pending;
+  }
+
+  async function fetchPrayerRun(force) {
     const key = cacheKeyForPrayer();
+    if (!force && state.fetchingPrayer) return;
     if (!force && state.prayerKey === key && state.prayerFetchedAt && Date.now() - state.prayerFetchedAt < 5 * 60 * 1000) return;
+    // رقم طلب يميّز أحدث طلب: أي استجابة قديمة تُتجاهل بدل أن تطمس المدينة/الموقع الجديد.
+    const token = (state.prayerSeq = (state.prayerSeq || 0) + 1);
+    const isCurrent = () => state.prayerSeq === token;
     state.fetchingPrayer = true;
     state.prayerKey = key;
 
     const city = currentCity();
     const label = $('#prayerCityLabel');
-    const date = todayDMY();
+    const date = prayerToday();
     let url;
     if (state.geo) {
       url =
@@ -4264,6 +4371,7 @@
       const json = await res.json();
       if (!json || !json.data || !json.data.timings) throw new Error('bad data');
       if (timeout) clearTimeout(timeout);
+      if (!isCurrent()) return;
 
       const t = json.data.timings;
       const times = {};
@@ -4280,6 +4388,12 @@
         hijriText = day + ' ' + month + ' ' + year + ' هـ';
         hijriShort = day + ' ' + month;
       }
+      const meta = json.data.meta || {};
+      const zone = validTimeZone(meta.timezone)
+        ? meta.timezone
+        : (state.geo ? (state.prayerTz || browserTimeZone()) : TZ_FALLBACK);
+      state.prayerTz = zone;
+      Store.set('prayerTz', zone);
       state.times = times;
       state.hijriText = hijriText;
       state.hijriShort = hijriShort;
@@ -4290,20 +4404,28 @@
         at: Date.now(),
         times: times,
         hijriText: hijriText,
-        hijriShort: hijriShort
+        hijriShort: hijriShort,
+        tz: zone
       });
       renderPrayerTimes();
       recalcNext();
       renderHijri();
       state.fetchingPrayer = false;
+      // إن اختلف تاريخ المدينة عن التاريخ المطلوب بسبب المنطقة الزمنية نعيد الجلب ليومها الصحيح.
+      if (prayerToday() !== date) return fetchPrayer(true);
     } catch (err) {
       if (timeout) clearTimeout(timeout);
+      if (!isCurrent()) return;
       state.fetchingPrayer = false;
       const cached = Store.get('prayerCache:' + key, null);
       if (cached && cached.times) {
         state.times = cached.times;
         state.hijriText = cached.hijriText || '';
         state.hijriShort = cached.hijriShort || '';
+        if (validTimeZone(cached.tz)) {
+          state.prayerTz = cached.tz;
+          Store.set('prayerTz', cached.tz);
+        }
         state.prayerDate = date;
         state.prayerFetchedAt = Date.now();
         renderPrayerTimes();
@@ -4319,7 +4441,7 @@
 
   function ensurePrayer(force) {
     if (force) return fetchPrayer(true);
-    if (!state.prayerKey || state.prayerDate !== todayDMY()) return fetchPrayer(false);
+    if (!state.prayerKey || state.prayerDate !== prayerToday()) return fetchPrayer(false);
     if (Date.now() - state.prayerFetchedAt > 30 * 60 * 1000) return fetchPrayer(false);
     return Promise.resolve();
   }
@@ -4345,7 +4467,8 @@
           weekday: 'long',
           day: 'numeric',
           month: 'long',
-          year: 'numeric'
+          year: 'numeric',
+          timeZone: state.prayerTz || TZ_FALLBACK
         }).format(new Date());
       } catch (e) {
         greg.textContent = new Date().toLocaleDateString('ar-EG');
@@ -4400,6 +4523,7 @@
   function updateTimers() {
     updateRamadanCountdown();
     checkPrayerNotify();
+    checkChallengeReminders();
     if (!state.next) {
       ['#homeCountdown', '#prayerCountdown', '#dashCountdown'].forEach((sel) => {
         const el = $(sel);
@@ -4418,7 +4542,7 @@
       const el = $(sel);
       if (el) el.textContent = txt;
     });
-    if (state.prayerDate && state.prayerDate !== todayDMY() && !state.fetchingPrayer &&
+    if (state.prayerDate && state.prayerDate !== prayerToday() && !state.fetchingPrayer &&
         Date.now() - state.prayerDayCheck > 5 * 60 * 1000) {
       state.prayerDayCheck = Date.now();
       fetchPrayer(true);
@@ -4471,6 +4595,11 @@
     }
     if (mode === 'insecure') {
       el.textContent = 'البوصلة تحتاج اتصالًا آمنًا (https) للوصول إلى حساسات الجهاز.';
+      el.classList.add('is-warn');
+      return;
+    }
+    if (mode === 'denied') {
+      el.textContent = 'لم تسمح للموقع بالوصول إلى البوصلة. اضغط «تشغيل البوصلة الحية» ثم اختر «السماح» من رسالة المتصفح.';
       el.classList.add('is-warn');
       return;
     }
@@ -4598,7 +4727,7 @@
             if (permission === 'granted') attachCompass();
             else {
               toast('لم يتم السماح بالوصول إلى البوصلة');
-              updateCompassStatus('insecure');
+              updateCompassStatus('denied');
             }
           })
           .catch(() => toast('تعذر تشغيل البوصلة على هذا المتصفح'));
@@ -4640,6 +4769,8 @@
             geo.disabled = false;
             state.geo = { lat: pos.coords.latitude, lng: pos.coords.longitude };
             Store.set('geo', state.geo);
+            state.prayerTz = browserTimeZone();
+            Store.set('prayerTz', state.prayerTz);
             updateQibla(state.geo.lat, state.geo.lng, 'موقعك الحالي');
             fetchPrayer(true);
             toast('تم تحديد موقعك — يتم جلب المواقيت');
@@ -4838,7 +4969,7 @@
   }
 
   function checkAdhan() {
-    if (!state.sound.adhan || !state.times || state.prayerDate !== todayDMY()) return;
+    if (!state.sound.adhan || !state.times || state.prayerDate !== prayerToday()) return;
     const audio = $('#adhanAudio');
     if (audio && !audio.paused && !audio.muted) return;
     const now = Date.now();
@@ -8084,8 +8215,8 @@
   function wirdStats(plan) {
     const total = Math.max(1, QURAN_PAGES_TOTAL - plan.startPage + 1);
     const read = clamp(plan.currentPage - plan.startPage, 0, total);
-    const pct = plan.currentPage >= QURAN_PAGES_TOTAL ? 100 : Math.round((read / total) * 100);
-    const remaining = Math.max(0, QURAN_PAGES_TOTAL - plan.currentPage + 1);
+    const pct = plan.currentPage >= QURAN_PAGES_TOTAL ? 100 : Math.min(99, Math.round((read / total) * 100));
+    const remaining = plan.currentPage >= QURAN_PAGES_TOTAL ? 0 : Math.max(1, QURAN_PAGES_TOTAL - plan.currentPage + 1);
     const daysLeft = Math.ceil(remaining / plan.daily);
     const finish = new Date();
     finish.setDate(finish.getDate() + daysLeft);
@@ -8429,7 +8560,7 @@
   function renderFriday() {
     const banner = $('#fridayBanner');
     if (!banner) return;
-    const isFriday = new Date().getDay() === 5;
+    const isFriday = tzWeekday(new Date(), state.prayerTz) === 5;
     banner.hidden = !isFriday;
     if (!isFriday) return;
     const data = Store.get('fridaySalawat', { date: '', count: 0 });
@@ -8607,6 +8738,51 @@
       }
     });
     if (changed) Store.set(NOTIFY_LOG, saved);
+  }
+
+  // تذكيرات التحديات: تعمل أثناء فتح الموقع أو التطبيق، وتصبح إشعار نظام إن سُمح به.
+  function checkChallengeReminders() {
+    const stamp = Date.now();
+    if (stamp - (state.challengeReminderTick || 0) < 20000) return;
+    state.challengeReminderTick = stamp;
+    const raw = state.challenges || Store.get(CHALLENGE_STORE, null);
+    if (!raw || !raw.items) return;
+    const items = challengeState().items;
+    const ids = Object.keys(items);
+    if (!ids.length) return;
+    const now = new Date();
+    const nowHM = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+    const day = todayKey();
+    const log = Store.get('challengeReminderLog', {});
+    const sent = log && typeof log === 'object' ? log : {};
+    let changed = false;
+    ids.forEach((id) => {
+      const it = items[id];
+      const meta = CHALLENGE_MAP[id];
+      if (!meta || !it || it.completedAt || !it.reminder || !it.reminder.enabled) return;
+      if (sent[id] === day) return;
+      if (nowHM < it.reminder.time) return;
+      if (day > challengeDeadline(it, meta)) return;
+      if (meta.daily && it.logs && it.logs[day]) return;
+      sent[id] = day;
+      changed = true;
+      const body = 'تذكير بورد اليوم من تحدي «' + meta.title + '»';
+      if (notifySupported() && Notification.permission === 'granted') {
+        try {
+          new Notification('نور الإسلام — تذكير التحدي', {
+            body: body,
+            icon: 'assets/icons/icon-192.png',
+            tag: 'noor-challenge-' + id + '-' + day,
+            lang: 'ar',
+            dir: 'rtl'
+          });
+        } catch (e) {
+          /* تجاهل */
+        }
+      }
+      toast(body, 7000);
+    });
+    if (changed) Store.set('challengeReminderLog', sent);
   }
 
   /* ----- ربط عناصر يومي والأدوات ----- */
@@ -13810,7 +13986,7 @@
             '<span>تذكير يومي بهذا التحدي</span>' +
             '<input type="time" data-act="remind-time" data-ch="' + id + '" value="' + (it.reminder ? it.reminder.time : '06:30') + '"' + (it.reminder ? '' : ' disabled') + '>' +
           '</label>' +
-          '<p class="field-hint">يُحفظ اختيارك الآن، ويصلك التذكير بعد تفعيل إشعارات الموقع والبريد من صفحة الإعدادات.</p>' +
+          '<p class="field-hint">يُحفظ اختيارك الآن. يصلك تنبيه داخل الموقع في الوقت المحدد ما دام مفتوحًا، وإشعار من المتصفح إن كانت إشعارات الصلاة مفعّلة من صفحة الصلاة.</p>' +
         '</details>' +
         '<button class="text-btn challenge-leave" type="button" data-act="leave" data-ch="' + id + '">إلغاء الاشتراك في التحدي</button>' +
       '</article>';
