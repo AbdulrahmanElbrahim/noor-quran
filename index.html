@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=76" />
+  <link rel="stylesheet" href="css/style.css?v=77" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -346,7 +346,7 @@
             <h1>إذاعات القرآن الكريم</h1>
             <p>إذاعة القرآن الكريم من القاهرة، قرّاء مصر والوطن العربي، روايات القرآن، وإذاعات إسلامية متنوعة — كلها بضغطة واحدة.</p>
           </div>
-          <div class="radio-count"><strong id="radioCount">0</strong><span>إذاعة متاحة</span></div>
+          <div class="radio-count"><strong id="radioCount">0</strong><span>إذاعة قرآنية</span></div>
         </div>
 
         <div class="toolbar card reveal">
@@ -437,13 +437,14 @@
 
         <h2 class="sr-only">قائمة الإذاعات</h2>
         <div class="grid-note" id="radioNote"></div>
+        <div class="grid-note radio-status" id="radioStatus" role="status" aria-live="polite" hidden></div>
         <div class="stations-grid" id="stationsGrid"></div>
         <div class="empty-state" id="radioEmpty" hidden>
           <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
           <h3>لا توجد نتائج</h3>
           <p>جرّب اسمًا آخر أو اختر تصنيفًا مختلفًا.</p>
         </div>
-        <p class="source-note">مصدر قائمة الإذاعات والروابط: <a href="https://mp3quran.net" target="_blank" rel="noopener">MP3Quran</a> — البثوث ملك لأصحابها، وقد يتوقف بث بعض الإذاعات من المصدر.</p>
+        <p class="source-note">مصدر قائمة الإذاعات والروابط: <a href="https://mp3quran.net" target="_blank" rel="noopener">MP3Quran</a> — وبث إذاعة القاهرة الرسمي من <a href="https://misrquran.gov.eg/" target="_blank" rel="noopener">موقع الإذاعة المصرية</a>. البثوث ملك لأصحابها، وقد يتوقف بث بعض الإذاعات من المصدر.</p>
       </div>
     </section>
 
@@ -2111,7 +2112,7 @@
           <a class="more-card card reveal" href="#azkar"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-beads"></use></svg></span><strong>الأذكار والأدعية</strong><small>الصباح والمساء والنوم</small></a>
           <a class="more-card card reveal" href="#ruqyah"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg></span><strong>الرقية الشرعية</strong><small>آيات وأدعية بالقراءة والاستماع</small></a>
           <a class="more-card card reveal" href="#tasbih"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star"></use></svg></span><strong>السبحة</strong><small>عدّاد إلكتروني محفوظ</small></a>
-          <a class="more-card card reveal" href="#radio"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-radio"></use></svg></span><strong>الإذاعات</strong><small>149 إذاعة قرآنية مباشرة</small></a>
+          <a class="more-card card reveal" href="#radio"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-radio"></use></svg></span><strong>الإذاعات</strong><small id="moreStationsCount">149 إذاعة قرآنية مباشرة</small></a>
           <a class="more-card card reveal" href="#zakat"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg></span><strong>الزكاة</strong><small>حساب النصاب والزكاة</small></a>
           <a class="more-card card reveal" href="#ramadan"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-mosque"></use></svg></span><strong>رمضان والصيام</strong><small>سحور وإفطار ومتابعة</small></a>
           <a class="more-card card reveal" href="#challenges"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star"></use></svg></span><strong>التحديات الإسلامية</strong><small>حفظ وقراءة وذكر بشارات إنجاز</small></a>
@@ -2576,6 +2577,6 @@
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=76" defer></script>
+  <script src="js/app.js?v=77" defer></script>
 </body>
 </html>

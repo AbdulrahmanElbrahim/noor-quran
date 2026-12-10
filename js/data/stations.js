@@ -11,12 +11,12 @@
 window.STATIONS = [
  {
   "name": "إذاعة القرآن الكريم من القاهرة",
-  "url": "https://stream.radiojar.com/8s5u5tpdtwzuv",
+  "url": "https://service.webvideocore.net/CL1olYogIrDWvwqiIKK7eCxOS4PStqG9DuEjAr2ZjZQtvS3d4y9r0cvRhvS17SGN/a_7a4vuubc6mo8.m3u8",
   "cats": [
    "مصر",
    "قراء"
   ],
-  "sub": "إذاعة القرآن الكريم — 98.2 FM",
+  "sub": "البث الرسمي — 98.2 FM",
   "featured": true,
   "eg": true
  },

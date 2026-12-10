@@ -10,7 +10,8 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
-  const STATIONS = window.STATIONS || [];
+  let STATIONS = [];
+  let CAIRO = null;
   const SURAH_META = window.SURAH_META || [];
   const RECITERS = window.SURAH_RECITERS || [];
   const CITIES = window.PRAYER_CITIES || [];
@@ -21,7 +22,6 @@
   const TAFSIRS = window.TAFSIRS || [];
   const TAFSIR_URL = 'https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/';
   const TAFSIR_RAW = 'https://raw.githubusercontent.com/spa5k/tafsir_api/main/tafsir/';
-  const CAIRO = STATIONS.find((s) => s.eg && s.name.indexOf('القاهرة') > -1) || STATIONS[0];
   const KAABA = { lat: 21.4225, lng: 39.8262 };
 
   /* استماع الآية الواحدة: مجلد القارئ في mp3quran ← معرّف نسخة الآية-بآية.
@@ -336,6 +336,7 @@
     currentStation: null,
     loading: false,
     loadTimeout: null,
+    radioSession: 0,
     lastVolume: 0.9,
     sleepTimer: null,
     surah: clamp((lastRead && lastRead.surah) || Store.get('lastSurah', 1) || 1, 1, 114),
@@ -466,6 +467,9 @@
   }
 
   let radio = null;
+  let hls = null;
+  let hlsLibPromise = null;
+  const HLS_LIB_SRC = 'https://cdn.jsdelivr.net/npm/hls.js@1.6.15/dist/hls.light.min.js';
   let toastTimer = null;
 
   /* ------------------------- التنبيه ------------------------- */
@@ -852,6 +856,136 @@
   /* ------------------------- الإذاعات ------------------------- */
 
   const FILTERS = ['الكل', 'المفضلة', 'مصر', 'قراء', 'روايات', 'إسلامية'];
+  const stationHealth = new Map();
+  let stationsLoadPromise = null;
+
+  function sanitizeStations(raw) {
+    const list = Array.isArray(raw)
+      ? raw.filter((s) => s && typeof s.name === 'string' && s.name.trim() && typeof s.url === 'string' && s.url.trim())
+      : [];
+    const seen = new Set();
+    return list.filter((s) => {
+      if (seen.has(s.url)) return false;
+      seen.add(s.url);
+      if (!Array.isArray(s.cats)) s.cats = [];
+      return true;
+    });
+  }
+
+  function updateStationCounts() {
+    const n = arNum(STATIONS.length);
+    ['#radioCount', '#statStations', '#statStationsHero'].forEach((sel) => {
+      const el = $(sel);
+      if (el) el.textContent = n;
+    });
+    const more = $('#moreStationsCount');
+    if (more) more.textContent = STATIONS.length ? n + ' إذاعة قرآنية مباشرة' : 'تعذر تحميل القائمة';
+  }
+
+  function applyStationList(raw) {
+    STATIONS = sanitizeStations(raw);
+    CAIRO = STATIONS.find((s) => s.eg && s.name.indexOf('القاهرة') > -1) || STATIONS[0] || null;
+    STATIONS.forEach((s) => {
+      if (!/^https:\/\//i.test(s.url)) stationHealth.set(s.url, 'bad');
+    });
+    updateStationCounts();
+  }
+
+  function setRadioStatus(kind, message, withRetry) {
+    const el = $('#radioStatus');
+    if (!el) return;
+    if (!message) {
+      el.hidden = true;
+      el.innerHTML = '';
+      el.removeAttribute('data-kind');
+      return;
+    }
+    el.hidden = false;
+    el.dataset.kind = kind;
+    el.innerHTML =
+      (kind === 'loading' ? '<span class="radio-spinner" aria-hidden="true"></span>' : '') +
+      '<span>' + esc(message) + '</span>' +
+      (withRetry ? '<button class="text-btn" type="button" data-retry-stations>إعادة المحاولة</button>' : '');
+  }
+
+  function loadStationsScript(attempt) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      let settled = false;
+      const finish = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        script.remove();
+        fn(value);
+      };
+      const timer = setTimeout(() => finish(reject, new Error('timeout')), 7000);
+      script.src = new URL('js/data/stations.js', document.baseURI).href + '?retry=' + Date.now() + '-' + attempt;
+      script.async = true;
+      script.onload = () => finish(resolve);
+      script.onerror = () => finish(reject, new Error('network'));
+      document.head.appendChild(script);
+    });
+  }
+
+  function ensureStations() {
+    if (STATIONS.length) return Promise.resolve(STATIONS);
+    if (stationsLoadPromise) return stationsLoadPromise;
+    setRadioStatus('loading', 'جارٍ تحميل قائمة الإذاعات…');
+    stationsLoadPromise = (async () => {
+      let lastError = null;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        if (attempt > 1) {
+          setRadioStatus('loading', 'تعذر الاتصال — إعادة المحاولة (' + arNum(attempt) + '/' + arNum(3) + ')…');
+          await new Promise((r) => setTimeout(r, attempt === 2 ? 900 : 1600));
+        }
+        try {
+          await loadStationsScript(attempt);
+          applyStationList(window.STATIONS);
+          if (!STATIONS.length) throw new Error('empty');
+          setRadioStatus('ok', '');
+          renderRadioTabs();
+          renderRadio();
+          renderHomeFeatured();
+          if (state.page === 'radio') radioAutoplayOnOpen(true);
+          return STATIONS;
+        } catch (e) {
+          lastError = e;
+        }
+      }
+      renderRadioTabs();
+      renderRadio();
+      setRadioStatus('error', 'تعذر تحميل قائمة الإذاعات. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.', true);
+      throw lastError || new Error('stations');
+    })().finally(() => {
+      stationsLoadPromise = null;
+    });
+    return stationsLoadPromise;
+  }
+
+  function stationLabel(url) {
+    const health = stationHealth.get(url);
+    if (health === 'bad') return 'غير متاحة الآن — اضغط لإعادة المحاولة';
+    if (health === 'checking') return 'جارٍ الاتصال…';
+    return 'اضغط للتشغيل';
+  }
+
+  function updateStationHealthUI(url) {
+    const health = stationHealth.get(url);
+    $$('.station-card').forEach((card) => {
+      if (card.dataset.url !== url) return;
+      card.classList.toggle('is-unavailable', health === 'bad');
+      const label = card.querySelector('.play-label');
+      if (label) label.textContent = stationLabel(url);
+    });
+  }
+
+  function setStationHealth(url, health) {
+    if (!url) return;
+    if (!health) stationHealth.delete(url);
+    else stationHealth.set(url, health);
+    updateStationHealthUI(url);
+  }
 
   function stationInitial(name) {
     let n = String(name || '').replace(/^(إذاعة|راديو)\s+/, '').replace(/^ال/, '').trim();
@@ -867,14 +1001,15 @@
   function stationCardHTML(st) {
     const fav = favorites.has(st.url);
     const sub = st.sub || (st.cats || []).join(' • ');
+    const unavailable = stationHealth.get(st.url) === 'bad';
     return (
-      '<div class="station-card" data-url="' + esc(st.url) + '" data-name="' + esc(st.name) + '">' +
+      '<div class="station-card' + (unavailable ? ' is-unavailable' : '') + '" data-url="' + esc(st.url) + '" data-name="' + esc(st.name) + '">' +
         '<span class="station-icon tone-' + toneFor(st.name) + '" aria-hidden="true">' + esc(stationInitial(st.name)) + '</span>' +
         '<div class="station-body">' +
           '<h3>' + esc(st.name) + '</h3>' +
           '<span>' + esc(sub) + '</span>' +
           '<span class="station-state">' +
-            '<span class="play-label">اضغط للتشغيل</span>' +
+            '<span class="play-label">' + esc(stationLabel(st.url)) + '</span>' +
             '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>' +
           '</span>' +
         '</div>' +
@@ -891,11 +1026,15 @@
 
   function filteredStations() {
     const f = state.stationFilter;
-    const q = norm(state.stationQuery);
+    const q = norm(state.stationQuery).replace(/\s+/g, '');
     let list = STATIONS.slice();
     if (f === 'المفضلة') list = list.filter((s) => favorites.has(s.url));
     else if (f !== 'الكل') list = list.filter((s) => (s.cats || []).indexOf(f) > -1);
-    if (q) list = list.filter((s) => norm(s.name + ' ' + (s.sub || '')).indexOf(q) > -1);
+    if (q) {
+      list = list.filter((s) =>
+        norm(s.name + ' ' + (s.sub || '') + ' ' + (s.cats || []).join(' ')).replace(/\s+/g, '').indexOf(q) > -1
+      );
+    }
     return list;
   }
 
@@ -904,7 +1043,7 @@
     if (!tabs) return;
     tabs.innerHTML = FILTERS.map((f) => {
       let count = STATIONS.length;
-      if (f === 'المفضلة') count = favorites.size;
+      if (f === 'المفضلة') count = STATIONS.filter((s) => favorites.has(s.url)).length;
       else if (f !== 'الكل') count = STATIONS.filter((s) => (s.cats || []).indexOf(f) > -1).length;
       const active = state.stationFilter === f;
       return (
@@ -921,7 +1060,7 @@
     const list = filteredStations();
     grid.innerHTML = list.map(stationCardHTML).join('');
     const empty = $('#radioEmpty');
-    if (empty) empty.hidden = list.length > 0;
+    if (empty) empty.hidden = list.length > 0 || !STATIONS.length;
     const note = $('#radioNote');
     if (note) {
       note.textContent = list.length
@@ -997,6 +1136,7 @@
   }
 
   function initRadio() {
+    applyStationList(window.STATIONS);
     renderRadioTabs();
     renderRadio();
     renderHomeFeatured();
@@ -1029,9 +1169,152 @@
         renderRadio();
       });
     }
+    const status = $('#radioStatus');
+    if (status) {
+      status.addEventListener('click', (e) => {
+        if (e.target.closest('[data-retry-stations]')) ensureStations().catch(() => {});
+      });
+    }
+    if (STATIONS.length) setRadioStatus('ok', '');
+    else ensureStations().catch(() => {});
   }
 
   /* ------------------------- مشغل الإذاعات ------------------------- */
+
+  function isHlsUrl(url) {
+    return /\.m3u8(?:[?#]|$)/i.test(String(url || ''));
+  }
+
+  function shouldUseHlsJs() {
+    const ua = navigator.userAgent;
+    const ios = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const safari = ios || (/Safari\//.test(ua) && !/(Chrome|CriOS|Chromium|Edg|OPR|Firefox|FxiOS)\//.test(ua));
+    return !safari && !!(window.MediaSource || window.ManagedMediaSource);
+  }
+
+  function loadHlsLib() {
+    if (window.Hls) return Promise.resolve(window.Hls);
+    if (hlsLibPromise) return hlsLibPromise;
+    hlsLibPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      let settled = false;
+      const finish = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        script.remove();
+        fn(value);
+      };
+      const timer = setTimeout(() => finish(reject, new Error('timeout')), 12000);
+      script.src = HLS_LIB_SRC;
+      script.async = true;
+      script.onload = () => finish(window.Hls ? resolve : reject, window.Hls || new Error('hls'));
+      script.onerror = () => finish(reject, new Error('network'));
+      document.head.appendChild(script);
+    }).catch((e) => {
+      hlsLibPromise = null;
+      throw e;
+    });
+    return hlsLibPromise;
+  }
+
+  function stopHls() {
+    if (!hls) return;
+    const inst = hls;
+    hls = null;
+    try {
+      inst.destroy();
+    } catch (e) {
+      /* تجاهل */
+    }
+  }
+
+  function clearRadioSource() {
+    stopHls();
+    if (!radio) return;
+    try {
+      radio.pause();
+      radio.removeAttribute('src');
+      radio.load();
+    } catch (e) {
+      /* تجاهل */
+    }
+  }
+
+  function failStation(st, message) {
+    if (!st) return;
+    const wasBad = stationHealth.get(st.url) === 'bad';
+    setStationHealth(st.url, 'bad');
+    state.loading = false;
+    clearTimeout(state.loadTimeout);
+    stopHls();
+    try {
+      if (radio && !radio.paused) radio.pause();
+    } catch (e) {
+      /* تجاهل */
+    }
+    updatePlaybackUI();
+    if (!wasBad) toast(message || 'تعذر تشغيل «' + st.name + '» — جرّب إذاعة أخرى');
+  }
+
+  function playCurrent(st, session, follow) {
+    if (session !== state.radioSession) return;
+    const p = radio.play();
+    if (p && p.catch) {
+      p.catch((err) => {
+        if (err && err.name === 'AbortError') return;
+        if (session !== state.radioSession) return;
+        state.loading = false;
+        updatePlaybackUI();
+        if (err && err.name === 'NotAllowedError') {
+          setStationHealth(st.url, null);
+          toast('المتصفح منع التشغيل التلقائي — اضغط زر التشغيل لبدء الإذاعة');
+        } else {
+          failStation(st, 'تعذر تشغيل «' + st.name + '» — جرّب إذاعة أخرى');
+        }
+      });
+      if (p.then) p.then(() => { if (follow) maybeFollowStation(st); }).catch(() => {});
+    }
+  }
+
+  function playRadioSource(st, session, follow) {
+    const stale = () => session !== state.radioSession;
+    try {
+      if (isHlsUrl(st.url) && shouldUseHlsJs()) {
+        const nativeFallback = () => {
+          if (stale()) return;
+          if (radio.canPlayType('application/vnd.apple.mpegurl')) {
+            radio.src = st.url;
+            radio.load();
+            playCurrent(st, session, follow);
+          } else {
+            failStation(st, 'تعذر تحميل مشغل HLS — تحقق من الاتصال ثم أعد المحاولة');
+          }
+        };
+        loadHlsLib().then((Hls) => {
+          if (stale()) return;
+          if (!Hls || !Hls.isSupported()) {
+            nativeFallback();
+            return;
+          }
+          hls = new Hls({ enableWorker: true });
+          hls.on(Hls.Events.ERROR, (_, data) => {
+            if (stale() || !data || !data.fatal) return;
+            failStation(st, 'تعذر تشغيل «' + st.name + '» — تحقق من الاتصال أو أعد المحاولة');
+          });
+          hls.on(Hls.Events.MANIFEST_PARSED, () => playCurrent(st, session, follow));
+          hls.loadSource(st.url);
+          hls.attachMedia(radio);
+        }).catch(nativeFallback);
+        return;
+      }
+      radio.src = st.url;
+      radio.load();
+      playCurrent(st, session, follow);
+    } catch (e) {
+      failStation(st, 'تعذر تشغيل «' + st.name + '» — جرّب إذاعة أخرى');
+    }
+  }
 
   function initRadioAudio() {
     radio = new Audio();
@@ -1043,10 +1326,13 @@
     radio.addEventListener('playing', () => {
       state.loading = false;
       clearTimeout(state.loadTimeout);
+      if (state.currentStation) setStationHealth(state.currentStation.url, 'ok');
       updatePlaybackUI();
     });
     radio.addEventListener('canplay', () => {
       state.loading = false;
+      clearTimeout(state.loadTimeout);
+      if (state.currentStation) setStationHealth(state.currentStation.url, 'ok');
       updatePlaybackUI();
     });
     radio.addEventListener('pause', () => {
@@ -1060,9 +1346,8 @@
     });
     radio.addEventListener('error', () => {
       if (!state.currentStation) return;
-      state.loading = false;
-      updatePlaybackUI();
-      toast('تعذر تشغيل «' + state.currentStation.name + '» — جرّب إذاعة أخرى');
+      if (radio.error && radio.error.code === 1) return;
+      failStation(state.currentStation, 'تعذر تشغيل «' + state.currentStation.name + '» — تحقق من الاتصال أو جرّب إذاعة أخرى');
     });
     radio.addEventListener('volumechange', updateVolumeUI);
   }
@@ -1102,7 +1387,8 @@
     const follow = !options || options.follow !== false;
     if (ruqyahPlaying) ruqyahStop(false);
     if (radioSyncOn) radioSyncStop(true);
-    if (state.currentStation && state.currentStation.url === st.url) {
+    const same = state.currentStation && state.currentStation.url === st.url;
+    if (same && stationHealth.get(st.url) !== 'bad') {
       if (radio.paused) {
         state.loading = true;
         updatePlaybackUI();
@@ -1111,9 +1397,12 @@
           p.catch((err) => {
             state.loading = false;
             updatePlaybackUI();
-            toast(err && err.name === 'NotAllowedError'
-              ? 'المتصفح منع التشغيل التلقائي — اضغط زر التشغيل لبدء الإذاعة'
-              : 'تعذر استئناف البث — جرّب إذاعة أخرى');
+            if (err && err.name === 'AbortError') return;
+            if (err && err.name === 'NotAllowedError') {
+              toast('المتصفح منع التشغيل التلقائي — اضغط زر التشغيل لبدء الإذاعة');
+            } else {
+              failStation(st, 'تعذر استئناف البث — أعد المحاولة أو جرّب إذاعة أخرى');
+            }
           });
         }
       } else {
@@ -1124,6 +1413,10 @@
 
     state.currentStation = st;
     state.loading = true;
+    const session = ++state.radioSession;
+    clearRadioSource();
+    setStationHealth(st.url, 'checking');
+
     const bar = $('#playerBar');
     if (bar) bar.hidden = false;
     document.body.classList.add('has-player');
@@ -1135,31 +1428,13 @@
     setMediaMetadata(st);
     updatePlaybackUI();
 
-    try {
-      radio.src = st.url;
-      radio.load();
-    } catch (e) {
-      /* تجاهل */
-    }
-    const p = radio.play();
-    if (p && p.catch) {
-      p.catch((err) => {
-        if (err && err.name === 'AbortError') return;
-        state.loading = false;
-        updatePlaybackUI();
-        toast(err && err.name === 'NotAllowedError'
-          ? 'المتصفح منع التشغيل التلقائي — اضغط زر التشغيل لبدء الإذاعة'
-          : 'تعذر تشغيل «' + st.name + '» — جرّب إذاعة أخرى');
-      });
-      if (p.then) p.then(() => { if (follow) maybeFollowStation(st); }).catch(() => {});
-    }
+    playRadioSource(st, session, follow);
 
     clearTimeout(state.loadTimeout);
     state.loadTimeout = setTimeout(() => {
-      if (state.currentStation && radio.paused && state.loading) {
-        state.loading = false;
-        updatePlaybackUI();
-        toast('انتهت مهلة الاتصال بالبث — جرّب إذاعة أخرى');
+      if (session !== state.radioSession) return;
+      if (state.currentStation && state.loading) {
+        failStation(st, 'انتهت مهلة الاتصال بالبث — تحقق من الاتصال ثم أعد المحاولة');
       }
     }, 20000);
   }
@@ -1373,11 +1648,8 @@
     const close = $('#playerClose');
     if (close) {
       close.addEventListener('click', () => {
-        if (radio) {
-          radio.pause();
-          radio.removeAttribute('src');
-          radio.load();
-        }
+        state.radioSession++;
+        clearRadioSource();
         state.currentStation = null;
         state.loading = false;
         clearTimeout(state.loadTimeout);
