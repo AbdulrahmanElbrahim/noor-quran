@@ -7319,9 +7319,54 @@
     }
   }
 
+  function dbTrackBrowserToken() {
+    const ua = navigator.userAgent || '';
+    if (/SamsungBrowser\//.test(ua)) return 'samsung';
+    if (/Edg\//.test(ua)) return 'edge';
+    if (/OPR\//.test(ua)) return 'opera';
+    if (/Firefox\//.test(ua)) return 'firefox';
+    if (/Chrome\//.test(ua)) return 'chrome';
+    if (/Safari\//.test(ua)) return 'safari';
+    return 'other';
+  }
+
+  // إحصاء مجمّع في قاعدة البيانات بلا IP: صفحة + جهاز + متصفح + رمز دولة مخزّن فقط.
+  function dbTrackPage(page) {
+    if (!navigator.onLine) return;
+    const cfg = syncConfig();
+    if (!cfg) return;
+    try {
+      const counted = JSON.parse(sessionStorage.getItem('noor.dbPageHits') || '{}') || {};
+      if (counted[page]) return;
+      counted[page] = 1;
+      sessionStorage.setItem('noor.dbPageHits', JSON.stringify(counted));
+    } catch (e) {
+      return;
+    }
+    const info = browserInfo();
+    const geo = Store.get('geoCountry', null);
+    const country = geo && /^[A-Za-z]{2}$/.test(String(geo.code || '')) ? String(geo.code).toUpperCase() : '';
+    fetch(cfg.url + '/rest/v1/rpc/log_page_view', {
+      method: 'POST',
+      cache: 'no-store',
+      keepalive: true,
+      headers: {
+        apikey: cfg.key,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        p_page: page,
+        p_device: info.device === 'هاتف' ? 'mobile' : 'desktop',
+        p_browser: dbTrackBrowserToken(),
+        p_country: country
+      })
+    }).catch(() => {});
+  }
+
   function trackPageView(page) {
     if (ADMIN_PAGES.indexOf(page) === -1 && page !== 'admin') return;
     notePageSeen(page);
+    dbTrackPage(page);
     if (!navigator.onLine) return;
     try {
       const counted = JSON.parse(sessionStorage.getItem('noor.pageHits') || '{}') || {};
@@ -7782,6 +7827,72 @@
     });
   }
 
+  const ADMIN_DB_DEVICE_AR = { mobile: 'هاتف', desktop: 'كمبيوتر', tablet: 'لوحي', unknown: 'غير معروف' };
+  const ADMIN_DB_BROWSER_AR = { chrome: 'Chrome', safari: 'Safari', firefox: 'Firefox', edge: 'Edge', opera: 'Opera', samsung: 'Samsung Internet', other: 'أخرى' };
+
+  function adminDbSummaryEl() {
+    let el = $('#adminDbSummary');
+    if (el) return el;
+    const stats = $('#adminStats');
+    if (!stats || !stats.parentNode) return null;
+    el = document.createElement('p');
+    el.className = 'panel-hint';
+    el.id = 'adminDbSummary';
+    el.hidden = true;
+    stats.parentNode.insertBefore(el, stats.nextSibling);
+    return el;
+  }
+
+  function renderAdminDbAnalytics(data, useTotals) {
+    if (!data || typeof data !== 'object') return;
+    const top = (rows, labelKey, labels) => (Array.isArray(rows) ? rows : [])
+      .slice(0, 3)
+      .map((r) => (labels[String(r[labelKey] || '')] || String(r[labelKey] || '—')) + ' ' + arNum(Number(r.views) || 0))
+      .join('، ');
+    const parts = [];
+    const dev = top(data.devices, 'device', ADMIN_DB_DEVICE_AR);
+    const br = top(data.browsers, 'browser', ADMIN_DB_BROWSER_AR);
+    const co = (Array.isArray(data.countries) ? data.countries : [])
+      .slice(0, 3)
+      .map((r) => adminCountryName(String(r.country || '')) + ' ' + arNum(Number(r.views) || 0))
+      .join('، ');
+    if (dev) parts.push('الأجهزة: ' + dev);
+    if (br) parts.push('المتصفحات: ' + br);
+    if (co) parts.push('الدول: ' + co);
+    const summary = adminDbSummaryEl();
+    if (summary) {
+      summary.hidden = !parts.length;
+      summary.textContent = parts.length
+        ? 'من قاعدة البيانات (مجمّع، بلا هوية، آخر ' + arNum(Number(data.days) || 30) + ' يومًا): ' + parts.join(' — ') + '.'
+        : '';
+    }
+    if (!useTotals) return;
+    const set = (sel, value) => {
+      const el = $(sel);
+      if (el) el.textContent = Number.isFinite(Number(value)) ? arNum(Number(value)) : '—';
+    };
+    set('#statTotal', data.total);
+    set('#statToday', data.today);
+    set('#statWeek', data.week);
+    set('#statMonth', data.month);
+    if (Array.isArray(data.pages)) {
+      const map = {};
+      data.pages.forEach((p) => { map[String(p.page || '')] = Number(p.views) || 0; });
+      renderAdminPages(ADMIN_PAGES.map((p) => map[p] || 0));
+    }
+  }
+
+  async function adminLoadDbAnalytics(useTotals) {
+    if (!adminRole) return false;
+    try {
+      const data = await adminRpc('admin_analytics_overview', { p_days: 30 });
+      renderAdminDbAnalytics(data, useTotals);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function renderAdminVisitorStats(forceGeo) {
     const cfg = counterConfig();
     const updated = $('#adminUpdated');
@@ -7797,9 +7908,14 @@
         : 'حالة الربط: غير مفعّل بعد.';
     }
     if (!cfg) {
-      $('#adminStats') && ($('#adminStats').innerHTML = '<p class="panel-hint">عدّاد الزوار متوقف في الإعدادات.</p>');
+      adminLoadDbAnalytics(true).then((ok) => {
+        if (ok) return;
+        const box = $('#adminStats');
+        if (box) box.innerHTML = '<p class="panel-hint">عدّاد الزوار متوقف في الإعدادات، ولا تتوفر إحصاءات قاعدة بيانات بعد.</p>';
+      });
       return;
     }
+    adminLoadDbAnalytics(false);
     const setStat = (sel, value) => {
       const el = $(sel);
       if (el) el.textContent = Number.isFinite(value) ? arNum(value) : '—';
@@ -9283,7 +9399,9 @@
   function syncConfig() {
     const cfg = window.NOOR_CONFIG || {};
     const url = typeof cfg.supabaseUrl === 'string' ? cfg.supabaseUrl.replace(/\/+$/, '') : '';
-    const key = typeof cfg.supabaseAnonKey === 'string' ? cfg.supabaseAnonKey : '';
+    const publishable = typeof cfg.supabasePublishableKey === 'string' ? cfg.supabasePublishableKey.trim() : '';
+    const legacy = typeof cfg.supabaseAnonKey === 'string' ? cfg.supabaseAnonKey.trim() : '';
+    const key = publishable || legacy;
     return url && key ? { url: url, key: key } : null;
   }
 
@@ -9433,11 +9551,9 @@
     const cfg = syncConfig();
     if (!cfg) throw new Error('sync-off');
     const session = syncSession();
-    const headers = Object.assign({
-      apikey: cfg.key,
-      'Content-Type': 'application/json',
-      Authorization: 'Bearer ' + (session ? session.access_token : cfg.key)
-    }, (options && options.headers) || {});
+    const baseHeaders = { apikey: cfg.key, 'Content-Type': 'application/json' };
+    if (session && session.access_token) baseHeaders.Authorization = 'Bearer ' + session.access_token;
+    const headers = Object.assign(baseHeaders, (options && options.headers) || {});
     const res = await fetch(cfg.url + path, Object.assign({ cache: 'no-store' }, options, { headers: headers }));
     const text = await res.text();
     let data = null;
@@ -9470,7 +9586,6 @@
       method: 'POST',
       headers: {
         apikey: cfg.key,
-        Authorization: 'Bearer ' + cfg.key,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({ email: email, create_user: true })

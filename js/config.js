@@ -8,10 +8,15 @@ window.NOOR_CONFIG = {
      2) من SQL Editor نفّذ ملف supabase/schema.sql الموجود بالمستودع.
      3) Authentication → URL Configuration: ضع رابط الموقع في Site URL
         وأضف رابط الموقع في Redirect URLs.
-     4) من Project Settings → API انسخ Project URL و anon public key هنا.
-     مفتاح anon عام بطبيعته ولا يضر نشره؛ الحماية عبر سياسات RLS في القاعدة.
+     4) من Project Settings → API انسخ Project URL ثم:
+        - المشاريع الجديدة: Supabase Publishable Key (يبدأ بـ sb_publishable_)
+          وضعه في supabasePublishableKey.
+        - المشاريع القديمة: anon public key وضعه في supabaseAnonKey.
+        المفتاحان عامان بطبيعتهما ولا يضر نشرهما؛ الحماية عبر سياسات RLS.
+        إن عبّأت الاثنين يُستخدم Publishable Key أولًا.
      اتركهما فارغين لإخفاء بطاقة المزامنة تمامًا. */
   supabaseUrl: '',
+  supabasePublishableKey: '',
   supabaseAnonKey: '',
 
   /* فعّل هذه الأعلام فقط بعد تفعيل المزوّد نفسه في Supabase

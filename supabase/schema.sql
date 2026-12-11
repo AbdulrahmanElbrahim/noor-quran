@@ -1,4 +1,4 @@
--- نور الإسلام — قاعدة الحسابات والمزامنة ولوحة الإدارة (v78)
+-- نور الإسلام — قاعدة الحسابات والمزامنة ولوحة الإدارة والإحصاءات (v80)
 -- نفّذ هذا الملف كاملًا من Supabase → SQL Editor → New query → Run.
 -- آمن للتشغيل أكثر من مرة، ويوسّع المخطط السابق دون حذف بيانات progress.
 --
@@ -12,6 +12,10 @@
 --   6) public.user_roles : أدوار owner / admin / editor مُتحقَّق منها على الخادم.
 --   7) public.admin_audit_log : سجل العمليات الإدارية المهمة بلا عناوين IP.
 --   8) دوال الإدارة admin_* : كل عملية إدارية تتحقق من الدور داخل القاعدة.
+--   9) public.analytics_daily + log_page_view + admin_analytics_overview
+--      إحصاءات زيارات مجمّعة بلا عناوين IP أو بيانات شخصية.
+--  10) admin_bootstrap_owner + admin_grant_owner : تعيين المالك الأول ورفع مالك
+--      إضافي من خادم آمن فقط، وليس من الواجهة العامة.
 --
 -- الأمان: كل صف مستخدم مرتبط بـ auth.uid()، ولا يستطيع أي مستخدم قراءة صف غيره.
 -- لوحة الإدارة لا تعتمد على كلمة مرور داخل المتصفح: جلسة Supabase + دور في
@@ -485,7 +489,8 @@ $$;
 revoke all on function public.admin_list_audit(integer) from public, anon;
 grant execute on function public.admin_list_audit(integer) to authenticated;
 
--- منح/تعديل دور بالبريد. owner فقط، مع منع إزالة آخر مالك.
+-- منح/تعديل دور admin أو editor بالبريد. owner فقط، مع منع إزالة آخر مالك.
+-- owner ممنوع من هذه الدالة: رفع owner لا يتم من الواجهة العامة إطلاقًا.
 create or replace function public.admin_set_role(p_email text, p_role text)
 returns jsonb
 language plpgsql
@@ -504,7 +509,7 @@ begin
     raise exception 'owner_only' using errcode = '42501';
   end if;
 
-  if new_role not in ('owner', 'admin', 'editor') then
+  if new_role not in ('admin', 'editor') then
     raise exception 'invalid_role' using errcode = '22023';
   end if;
 
@@ -634,14 +639,263 @@ $$;
 revoke all on function public.admin_log_login() from public, anon;
 grant execute on function public.admin_log_login() to authenticated;
 
--- تعيين المالك الأول يدويًا مرة واحدة بعد إنشاء حسابه من صفحة الحساب:
--- استبدل OWNER_EMAIL_HERE ببريد حساب المالك ثم نفّذ السطرين:
+-- ============================================================
+-- 9) إحصاءات الزيارات المجمّعة (v80)
+-- ============================================================
+
+create table if not exists public.analytics_daily (
+  day date not null,
+  page text not null,
+  device text not null default 'unknown',
+  browser text not null default 'other',
+  country text not null default 'XX',
+  views bigint not null default 0 check (views >= 0),
+  updated_at timestamptz not null default now(),
+  primary key (day, page, device, browser, country)
+);
+
+create index if not exists analytics_daily_day_idx
+  on public.analytics_daily (day desc);
+
+create index if not exists analytics_daily_page_idx
+  on public.analytics_daily (page, day desc);
+
+alter table public.analytics_daily enable row level security;
+revoke all on public.analytics_daily from anon, authenticated;
+
+create or replace function public.log_page_view(
+  p_page text,
+  p_device text default 'unknown',
+  p_browser text default 'other',
+  p_country text default 'XX'
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_page text := lower(trim(coalesce(p_page, '')));
+  v_device text := lower(trim(coalesce(p_device, 'unknown')));
+  v_browser text := lower(trim(coalesce(p_browser, 'other')));
+  v_country text := upper(trim(coalesce(p_country, 'XX')));
+  v_day date := (now() at time zone 'Africa/Cairo')::date;
+begin
+  if v_page not in (
+    'home', 'radio', 'quran', 'prayer', 'azkar', 'ruqyah', 'tasbih',
+    'wird', 'quiz', 'zakat', 'ramadan', 'more', 'account', 'admin', 'download'
+  ) then
+    raise exception 'invalid_page' using errcode = '22023';
+  end if;
+
+  if v_device not in ('mobile', 'desktop', 'tablet', 'unknown') then
+    v_device := 'unknown';
+  end if;
+
+  if v_browser not in ('chrome', 'safari', 'firefox', 'edge', 'opera', 'samsung', 'other') then
+    v_browser := 'other';
+  end if;
+
+  if v_country !~ '^[A-Z]{2}$' then
+    v_country := 'XX';
+  end if;
+
+  insert into public.analytics_daily (day, page, device, browser, country, views)
+  values (v_day, v_page, v_device, v_browser, v_country, 1)
+  on conflict (day, page, device, browser, country) do update
+  set views = public.analytics_daily.views + 1,
+      updated_at = now();
+end;
+$$;
+
+revoke all on function public.log_page_view(text, text, text, text) from public;
+grant execute on function public.log_page_view(text, text, text, text) to anon, authenticated;
+
+create or replace function public.admin_analytics_overview(p_days integer default 30)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_days integer := greatest(1, least(coalesce(p_days, 30), 365));
+  v_today date := (now() at time zone 'Africa/Cairo')::date;
+  v_from date := (now() at time zone 'Africa/Cairo')::date - (greatest(1, least(coalesce(p_days, 30), 365)) - 1);
+begin
+  if not public.is_staff() then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+
+  return jsonb_build_object(
+    'days', v_days,
+    'total', coalesce((select sum(views) from public.analytics_daily), 0)::bigint,
+    'today', coalesce((select sum(views) from public.analytics_daily where day = v_today), 0)::bigint,
+    'week', coalesce((select sum(views) from public.analytics_daily where day > v_today - 7), 0)::bigint,
+    'month', coalesce((select sum(views) from public.analytics_daily where day > v_today - 30), 0)::bigint,
+    'pages', coalesce((
+      select jsonb_agg(jsonb_build_object('page', t.page, 'views', t.views) order by t.views desc)
+      from (
+        select page, sum(views)::bigint as views
+        from public.analytics_daily
+        where day >= v_from
+        group by page
+      ) t
+    ), '[]'::jsonb),
+    'devices', coalesce((
+      select jsonb_agg(jsonb_build_object('device', t.device, 'views', t.views) order by t.views desc)
+      from (
+        select device, sum(views)::bigint as views
+        from public.analytics_daily
+        where day >= v_from
+        group by device
+      ) t
+    ), '[]'::jsonb),
+    'browsers', coalesce((
+      select jsonb_agg(jsonb_build_object('browser', t.browser, 'views', t.views) order by t.views desc)
+      from (
+        select browser, sum(views)::bigint as views
+        from public.analytics_daily
+        where day >= v_from
+        group by browser
+      ) t
+    ), '[]'::jsonb),
+    'countries', coalesce((
+      select jsonb_agg(jsonb_build_object('country', t.country, 'views', t.views) order by t.views desc)
+      from (
+        select country, sum(views)::bigint as views
+        from public.analytics_daily
+        where day >= v_from
+        group by country
+      ) t
+    ), '[]'::jsonb)
+  );
+end;
+$$;
+
+revoke all on function public.admin_analytics_overview(integer) from public, anon;
+grant execute on function public.admin_analytics_overview(integer) to authenticated;
+
+-- ============================================================
+-- 10) تعيين المالك الأول ورفع مالك إضافي (خادم آمن فقط)
+-- ============================================================
+
+create or replace function public.admin_bootstrap_owner(p_email text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  wanted_email text := lower(trim(coalesce(p_email, '')));
+  target_id uuid;
+  target_email text;
+  owners_count integer;
+begin
+  select count(*) into owners_count
+  from public.user_roles
+  where role = 'owner';
+
+  if owners_count > 0 then
+    raise exception 'owner_exists' using errcode = 'P0001';
+  end if;
+
+  if wanted_email = '' then
+    raise exception 'email_required' using errcode = '22023';
+  end if;
+
+  select u.id, u.email::text into target_id, target_email
+  from auth.users u
+  where lower(u.email) = wanted_email
+  limit 1;
+
+  if target_id is null then
+    raise exception 'user_not_found' using errcode = 'P0002';
+  end if;
+
+  insert into public.user_roles (user_id, role, granted_by)
+  values (target_id, 'owner', null)
+  on conflict (user_id) do update
+  set role = 'owner', granted_by = null, updated_at = now();
+
+  insert into public.admin_audit_log (actor_id, action, target_type, target_id, details)
+  values (
+    null,
+    'owner_bootstrapped',
+    'user',
+    target_id::text,
+    jsonb_build_object('email', target_email, 'source', 'server')
+  );
+
+  return jsonb_build_object('ok', true, 'email', target_email, 'role', 'owner');
+end;
+$$;
+
+revoke all on function public.admin_bootstrap_owner(text) from public, anon, authenticated;
+grant execute on function public.admin_bootstrap_owner(text) to service_role;
+
+create or replace function public.admin_grant_owner(p_email text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  wanted_email text := lower(trim(coalesce(p_email, '')));
+  target_id uuid;
+  target_email text;
+  old_role text;
+begin
+  if wanted_email = '' then
+    raise exception 'email_required' using errcode = '22023';
+  end if;
+
+  select u.id, u.email::text into target_id, target_email
+  from auth.users u
+  where lower(u.email) = wanted_email
+  limit 1;
+
+  if target_id is null then
+    raise exception 'user_not_found' using errcode = 'P0002';
+  end if;
+
+  select ur.role into old_role
+  from public.user_roles ur
+  where ur.user_id = target_id
+  for update;
+
+  insert into public.user_roles (user_id, role, granted_by)
+  values (target_id, 'owner', null)
+  on conflict (user_id) do update
+  set role = 'owner', granted_by = null, updated_at = now();
+
+  insert into public.admin_audit_log (actor_id, action, target_type, target_id, details)
+  values (
+    null,
+    'owner_granted',
+    'user',
+    target_id::text,
+    jsonb_build_object('email', target_email, 'from', old_role, 'source', 'server')
+  );
+
+  return jsonb_build_object('ok', true, 'email', target_email, 'from', old_role, 'to', 'owner');
+end;
+$$;
+
+revoke all on function public.admin_grant_owner(text) from public, anon, authenticated;
+grant execute on function public.admin_grant_owner(text) to service_role;
+
+-- تعيين المالك الأول بعد إنشاء حسابه من صفحة الحساب:
+-- من SQL Editor (دور postgres) نفّذ سطرًا واحدًا مع بريد المالك:
 --
--- insert into public.user_roles (user_id, role, granted_by)
--- select id, 'owner', null from auth.users
--- where lower(email) = lower('OWNER_EMAIL_HERE')
--- on conflict (user_id) do update
--- set role = 'owner', granted_by = null, updated_at = now();
+--   select public.admin_bootstrap_owner('OWNER_EMAIL_HERE');
+--
+-- ثم يمكن للمالك من لوحة #admin منح admin أو editor بالبريد.
+-- لرفع مالك إضافي لاحقًا (نادرًا) من SQL Editor أو خادم آمن فقط:
+--
+--   select public.admin_grant_owner('SECOND_OWNER_EMAIL_HERE');
+--
+-- الدالتان مرفوضتان تلقائيًا للمتصفح (anon/authenticated)؛ لا تُمنح صلاحية
+-- owner من واجهة الموقع العامة ولا يمكن لأي مستخدم رفع صلاحيته بنفسه.
 
 -- ============================================================
 -- ملاحظات الإعداد
@@ -656,9 +910,14 @@ grant execute on function public.admin_log_login() to authenticated;
 --      https://<project-ref>.supabase.co/auth/v1/callback
 -- 5) لا تضع مفتاح service_role في الموقع؛ دالة الحذف أعلاه تعمل بصلاحية
 --    مالك القاعدة ولا تحتاج كشف أي مفتاح سري للمتصفح.
--- 6) بعد إنشاء حساب المالك، نفّذ كتلة تعيين owner أعلاه مرة واحدة. بعدها
---    يمكن للمالك من لوحة #admin منح admin أو editor بالبريد.
+-- 6) بعد إنشاء حساب المالك، نفّذ مرة واحدة من SQL Editor:
+--      select public.admin_bootstrap_owner('OWNER_EMAIL_HERE');
+--    بعدها يمكن للمالك من لوحة #admin منح admin أو editor بالبريد.
 -- 7) فعّل Manual linking في Authentication → Settings حتى يعمل ربط Google
 --    وFacebook بالحساب نفسه دون إنشاء حساب مكرر.
+-- 8) إحصاءات قاعدة البيانات: يسجّلها الموقع تلقائيًا عند وجود رابط المشروع
+--    والمفتاح العام في js/config.js. للتحقق من الوصول إليها:
+--      select * from public.analytics_daily order by day desc limit 20;
+--    ولوحة #admin تعرض ملخصًا مجمّعًا (أجهزة، متصفحات، دول) بلا هوية.
 
 notify pgrst, 'reload schema';

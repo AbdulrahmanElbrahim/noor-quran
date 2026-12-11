@@ -1,0 +1,59 @@
+# إعداد Supabase CLI لمشروع نور الإسلام.
+# هذا الملف للربط والترحيلات المحلية، ولا يحتوي أي مفتاح سري.
+# المشروع المستهدف: noor-quran-prod (لا تستخدم المشروع القديم supabase-purple-chair).
+
+project_id = "noor-quran-prod"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 15
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+enabled = false
+
+[storage]
+enabled = true
+file_size_limit = "2MiB"
+
+[auth]
+enabled = true
+# يُستخدم محليًا فقط؛ إعدادات الموقع الفعلي تُضبط في لوحة Supabase → Authentication → URL Configuration.
+site_url = "https://abdulrahmanelbrahim.github.io/noor-quran/"
+additional_redirect_urls = [
+  "https://abdulrahmanelbrahim.github.io/noor-quran/**",
+  "http://127.0.0.1:4174/**",
+  "http://localhost:4174/**"
+]
+jwt_expiry = 3600
+enable_signup = true
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_manual_linking = true
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+
+# مزوّدو OAuth: فعّلهم من لوحة Supabase فقط بعد وضع المفاتيح السرية هناك.
+# لا تضع client_secret في هذا الملف ولا في المستودع.
+# [auth.external.google]
+# enabled = true
+# client_id = "ضع-المعرّف-العام-هنا"
+# secret = "env(SUPABASE_AUTH_GOOGLE_SECRET)"
+#
+# [auth.external.facebook]
+# enabled = true
+# client_id = "ضع-معرّف-التطبيق-هنا"
+# secret = "env(SUPABASE_AUTH_FACEBOOK_SECRET)"

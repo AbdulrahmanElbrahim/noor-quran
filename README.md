@@ -224,16 +224,17 @@ site/
 - لاختبار محلي أضف `http://localhost:4174` (أو `http://127.0.0.1:4174`) إلى Authorized JavaScript origins مؤقتًا.
 
 ### الحسابات والمزامنة السحابية (Supabase)
-- اختيارية: الموقع يعمل كاملًا بدون حساب. عند ترك `supabaseUrl` و`supabaseAnonKey` فارغين تختفي نماذج الدخول بهدوء.
+- اختيارية: الموقع يعمل كاملًا بدون حساب. عند ترك `supabaseUrl` ومفتاح المشروع فارغين تختفي نماذج الدخول بهدوء.
+- المفتاح العام: ضع Publishable Key الجديد (`sb_publishable_...`) في `supabasePublishableKey`، أو anon public key القديم في `supabaseAnonKey`. الدليل الكامل في `supabase/README.md`.
 - ما يُزامَن: تقدم القرآن (آخر سورة وآية وصفحة وجزء ووقت، السور والآيات المفضلة)، السنة (آخر كتاب وباب وحديث، الأحاديث المفضلة)، الأذكار (عدّادات الصباح والمساء، الأذكار المكتملة، الورد اليومي)، المفضلة العامة، خطة الختمة، سجل الصلوات والصيام، الزكاة، عدّاد الصلاة على النبي، وإعدادات المصحف/التلاوة. لا تُزامَن بيانات الزوار أو عناوين IP.
 - الخطوات (مرة واحدة، مجانية بلا بطاقة):
   1. [supabase.com](https://supabase.com) ← New project (المنطقة Frankfurt مثلًا).
-  2. SQL Editor ← New query ← الصق كل محتوى `supabase/schema.sql` ← Run. يُنشئ `public.profiles` و`public.progress` و`challenges` و`challenge_members` و`notifications` و`user_roles` و`admin_audit_log` وحاوية `avatars`، مع RLS تمنع أي مستخدم من قراءة أو تعديل صف غيره، ودالة `delete_own_account()`، ودوال الإدارة `my_admin_role` و`admin_stats` و`admin_list_staff` و`admin_list_audit` و`admin_set_role` و`admin_remove_role` و`admin_log_login` بصلاحيات على الخادم.
-  3. منح أول مالك: أنشئ حسابك بالبريد من الموقع أولًا، ثم افتح SQL Editor ونفّذ استعلام `insert into public.user_roles ...` الموجود في نهاية `schema.sql` بعد استبدال `OWNER_EMAIL_HERE` ببريدك. بعدها دخل لوحة `#admin`، وستستطيع منح أدوار `admin` و`editor` لبقية الحسابات بالبريد من داخل اللوحة.
+  2. SQL Editor ← New query ← الصق كل محتوى `supabase/schema.sql` ← Run. يُنشئ `public.profiles` و`public.progress` و`challenges` و`challenge_members` و`notifications` و`user_roles` و`admin_audit_log` و`analytics_daily` وحاوية `avatars`، مع RLS تمنع أي مستخدم من قراءة أو تعديل صف غيره، ودالة `delete_own_account()`، ودوال الإدارة والإحصاءات بصلاحيات على الخادم.
+  3. منح أول مالك: أنشئ حسابك بالبريد من الموقع أولًا، ثم من SQL Editor نفّذ `select public.admin_bootstrap_owner('OWNER_EMAIL_HERE');`. بعدها دخل لوحة `#admin`، وستستطيع منح أدوار `admin` و`editor` لبقية الحسابات بالبريد. لا يمكن منح `owner` من الواجهة العامة؛ لمالك إضافي استخدم `admin_grant_owner` من خادم آمن.
   4. Authentication ← Providers: فعّل Email، ثم Google وFacebook عند توفر مفاتيحهما (المفاتيح السرية تُدخل في لوحة Supabase فقط، لا في الموقع).
   5. Authentication ← URL Configuration: Site URL = `https://abdulrahmanelbrahim.github.io/noor-quran/`، وأضف Redirect URLs نفس العنوان مع `http://127.0.0.1:4174/`.
   6. Authentication ← Settings: فعّل «Manual linking» ليستطيع المستخدم ربط Google/Facebook بحسابه نفسه.
-  7. Project Settings ← API: انسخ Project URL إلى `supabaseUrl`، و anon public key إلى `supabaseAnonKey` في `js/config.js`. لا تضع `service_role` في الموقع أو المستودع مطلقًا؛ كل عمليات الإدارة والحذف تمر بدوال محمية.
+  7. Project Settings ← API: انسخ Project URL إلى `supabaseUrl`، و Publishable Key إلى `supabasePublishableKey` (أو anon public القديم إلى `supabaseAnonKey`) في `js/config.js`. لا تضع `service_role` في الموقع أو المستودع مطلقًا؛ كل عمليات الإدارة والحذف تمر بدوال محمية.
   8. لتفعيل أزرار OAuth في الواجهة اضبط `oauth.google` و`oauth.facebook` إلى `true` في `config.js` بعد تفعيل المزوّدين وإضافة Redirect URLs في Google Cloud / Meta. الروابط المرجعة: `https://<project-ref>.supabase.co/auth/v1/callback`. تبقى الأزرار مخفية حتى تفعيل المزوّد فعليًا.
   9. لتسهيل اختبار التسجيل بالبريد أوقف «Confirm email» مؤقتًا، ثم أعد تفعيله قبل الإطلاق.
 - التسجيل والدخول: بريد وكلمة مرور، أو Google/Facebook، أو رابط سحري. يمكن ربط أكثر من وسيلة بالحساب نفسه من `#settings`؛ لا يُسمح بفصل الوسيلة الأخيرة.
@@ -241,7 +242,8 @@ site/
 - المزامنة: عند الدخول من أي جهاز يُدمج المحلي مع السحابي — الأحدث لآخر موضع والزكاة، اتحاد المفضلة والسجلات، وأكبر تقدم للختمة والأذكار — ثم يُرفع الناتج المدموج. إعدادات المصحف والمظهر تُدمج بحذر: التغيير الصريح على أحد الجهازين يُحترم، وعند التعارض يفوز الأحدث، فلا تُدهس إعداداتك المحلية تلقائيًا.
 - حماية بيانات الجهاز: يُسجَّل معرّف الحساب الذي ربط هذا الجهاز (`noor.syncOwnerId`). إذا سجّل جهازٌ فيه تقدمٌ سابق حسابًا سحابيًا مختلفًا، تتوقف المزامنة وتظهر بطاقة اختيار واضحة: دمج بيانات الجهاز مع الحساب الحالي بعد تأكيد، أو فتح بيانات الحساب فقط مع حفظ نسخة من بيانات الجهاز محليًا. لا تُرفع بيانات جهاز إلى حساب آخر دون موافقتك.
 - رسائل الفشل: تظهر فوق بطاقة المزامنة وفي إعدادات الحساب رسالة عربية واضحة لسبب الفشل (انتهاء الجلسة، انقطاع الشبكة، صلاحيات RLS، أو قاعدة لم تُنفَّذ عليها `schema.sql`)، وتبقى التغييرات محفوظة على الجهاز مع إعادة محاولة تلقائية عند عودة الاتصال.
-- حالة التفعيل: الكود جاهز، لكن السحابة والمزامنة وOAuth ولوحة الإدارة لا تعمل على الموقع المنشور حتى تُضاف بيانات Supabase وRedirect URLs وتُنفَّذ `schema.sql` — ولم تُختبر بعد مع مشروع حقيقي هنا، لذلك لا تُعد مفعّلة في التقرير النهائي.
+- الإحصاءات: عند التفعيل يسجّل الموقع زيارة كل صفحة في `analytics_daily` عبر `log_page_view` بلا عنوان IP، وتعرض لوحة `#admin` ملخصًا مجمّعًا للأجهزة والمتصفحات والدول. الملفات والخطوات الكاملة في `supabase/README.md`.
+- حالة التفعيل: الملفات جاهزة (مخطط، ترحيلات، إعداد CLI، سير عمل يدوي)، لكن السحابة والمزامنة وOAuth ولوحة الإدارة والإحصاءات لا تعمل على الموقع المنشور حتى يُنشأ المشروع وتُضاف بياناته وRedirect URLs وتُنفَّذ `schema.sql` — ولم تُختبر بعد مع مشروع حقيقي هنا، لذلك لا تُعد مفعّلة في التقرير النهائي.
 - حذف الحساب: من `#settings` ← «حذف الحساب نهائيًا» ينفّذ دالة `delete_own_account()` على الخادم فتحذف الصورة والتقدم والملف وحساب المصادقة. لا يحتاج الموقع أي مفتاح service_role.
 - دون إنترنت: تتوقف المزامنة بهدوء وتُعلَّم `noor.syncPending` ثم تُعاد تلقائيًا عند عودة الاتصال. من `#account` أو `#settings` يمكن «زامن الآن» أو تسجيل الخروج مع بقاء البيانات المحلية.
 
