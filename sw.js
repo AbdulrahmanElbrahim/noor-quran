@@ -1,7 +1,7 @@
 /* عامل الخدمة — يخزّن ملفات الموقع للعمل دون إنترنت.
    البث المباشر ومواقيت الصلاة تحتاج إنترنت دائمًا. */
 
-const CACHE = 'noor-quran-v80';
+const CACHE = 'noor-quran-v81';
 const CORE = [
   './',
   './index.html',
@@ -77,14 +77,24 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
+    // صفحات الموقع المستقلة تُخزَّن برابطها، ولا تُكتب أبدًا فوق قشرة التطبيق.
+    // قشرة التطبيق (index.html) تُحدَّث فقط عند فتح جذر الموقع.
+    const isAppRoot = url.pathname === new URL('./', self.location.href).pathname
+      || url.pathname === new URL('./index.html', self.location.href).pathname;
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./index.html', copy));
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(isAppRoot ? './index.html' : req, copy));
+          }
           return res;
         })
-        .catch(() => caches.match('./index.html').then((res) => res || caches.match('./')))
+        .catch(() =>
+          caches.match(req, { ignoreSearch: true }).then((hit) =>
+            hit || caches.match('./index.html').then((res) => res || caches.match('./'))
+          )
+        )
     );
     return;
   }

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="احسب زكاة مالك من النقد والذهب والفضة والعروض مع خصم الديون: تحديد النصاب، وإدخال أسعار الذهب والفضة، وعرض تفصيل المبلغ المستحق." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://abdulrahmanelbrahim.github.io/noor-quran/zakat-calculator/" />
+  <meta name="theme-color" content="#06110e" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="نور الإسلام" />
+  <meta property="og:locale" content="ar_AR" />
+  <meta property="og:url" content="https://abdulrahmanelbrahim.github.io/noor-quran/zakat-calculator/" />
+  <meta property="og:title" content="حاسبة الزكاة — نقد وذهب وفضة وديون | نور الإسلام" />
+  <meta property="og:description" content="احسب زكاة مالك من النقد والذهب والفضة والعروض مع خصم الديون: تحديد النصاب، وإدخال أسعار الذهب والفضة، وعرض تفصيل المبلغ المستحق." />
+  <meta property="og:image" content="https://abdulrahmanelbrahim.github.io/noor-quran/assets/icons/icon-512.png" />
+  <meta property="og:image:width" content="512" />
+  <meta property="og:image:height" content="512" />
+  <meta property="og:image:alt" content="نور الإسلام" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="حاسبة الزكاة — نقد وذهب وفضة وديون | نور الإسلام" />
+  <meta name="twitter:description" content="احسب زكاة مالك من النقد والذهب والفضة والعروض مع خصم الديون: تحديد النصاب، وإدخال أسعار الذهب والفضة، وعرض تفصيل المبلغ المستحق." />
+  <meta name="twitter:image" content="https://abdulrahmanelbrahim.github.io/noor-quran/assets/icons/icon-512.png" />
+  <title>حاسبة الزكاة — نقد وذهب وفضة وديون | نور الإسلام</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="../manifest.webmanifest" />
+  <link rel="preload" href="../assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="../css/landing.css" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"حاسبة الزكاة — نقد وذهب وفضة وديون | نور الإسلام","url":"https://abdulrahmanelbrahim.github.io/noor-quran/zakat-calculator/","description":"احسب زكاة مالك من النقد والذهب والفضة والعروض مع خصم الديون: تحديد النصاب، وإدخال أسعار الذهب والفضة، وعرض تفصيل المبلغ المستحق.","inLanguage":"ar","isPartOf":{"@type":"WebSite","name":"نور الإسلام","url":"https://abdulrahmanelbrahim.github.io/noor-quran/"},"dateModified":"2026-12-11","author":{"@type":"Person","name":"عبدالرحمن إبراهيم","url":"https://github.com/AbdulrahmanElbrahim"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"نور الإسلام","item":"https://abdulrahmanelbrahim.github.io/noor-quran/"},{"@type":"ListItem","position":2,"name":"الزكاة","item":"https://abdulrahmanelbrahim.github.io/noor-quran/zakat-calculator/"}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"هل الحاسبة تفتي في أحكام الزكاة؟","acceptedAnswer":{"@type":"Answer","text":"لا؛ هي أداة حساب تقديرية تعتمد على المدخلات وأسعار الذهب والفضة التي تكتبها. الأحكام الخاصة تُراجع مع أهل العلم."}},{"@type":"Question","name":"هل تُرسل بياناتي إلى خادم؟","acceptedAnswer":{"@type":"Answer","text":"الحساب يجري في المتصفح، ويُحفظ ما تدخله محليًا لتسهيل العودة إليه، ولا تحتاج حسابًا لإجراء الحساب."}},{"@type":"Question","name":"لماذا أُدخل سعر الذهب والفضة؟","acceptedAnswer":{"@type":"Answer","text":"لأن قيمة النصاب مرتبطة بهما، ويختلف الناتج وفق السعر الذي تعتمده."}}]}</script>
+  <script>
+    try {
+      var t = JSON.parse(localStorage.getItem('noor.theme') || 'null');
+      if (!t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">انتقل إلى المحتوى</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="../"><span class="brand-badge" aria-hidden="true">ن</span><span>نور الإسلام</span></a>
+      <nav class="header-nav" aria-label="أقسام الموقع">
+        <a href="../quran/">المصحف</a><a href="../prayer-times/">المواقيت</a><a href="../azkar/">الأذكار</a><a href="../hadith/">السنة</a><a href="../quran-radio/">الإذاعات</a><a href="../islamic-library/">المكتبة</a>
+      </nav>
+      <button class="theme-toggle" id="themeToggle" type="button" aria-label="تبديل المظهر">
+        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.4" fill="currentColor"/><g stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 2.6v2.4M12 19v2.4M2.6 12h2.4M19 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/></g></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.1 14.6A8.4 8.4 0 0 1 9.4 3.9 8.6 8.6 0 1 0 20.1 14.6Z" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </header>
+  <main id="main">
+    <nav class="breadcrumb" aria-label="مسار الصفحة">
+      <a href="../">الرئيسية</a> ← <span aria-current="page">الزكاة</span>
+    </nav>
+    <section class="hero">
+      <p class="kicker">الزكاة</p>
+      <h1>حاسبة الزكاة — احسب زكاة مالك بوضوح</h1>
+      <p class="lead">أدخل النقد والذهب والفضة والعروض والديون، وحدّد أسعار الذهب والفضة لحساب النصاب، ثم اعرف المبلغ المستحق مع تفصيل الحساب. الحاسبة تعمل دون تسجيل ولا ترسل بياناتك لحسابها.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="../#zakat">افتح الحاسبة</a>
+        <a class="btn btn-ghost" href="../ramadan/">رمضان</a>
+      </div>
+    </section>
+    <div class="section">
+      <h2>ما الذي يقدمه هذا القسم؟</h2>
+      <div class="grid"><article class="card"><h3>بنود كاملة</h3><p>النقد، الذهب، الفضة، أموال أخرى، والديون الواجبة الخصم.</p></article><article class="card"><h3>حساب النصاب</h3><p>يعتمد على سعر الذهب أو الفضة الذي تدخله، مع إظهار أساس الحساب.</p></article><article class="card"><h3>تفصيل واضح</h3><p>يعرض إجمالي المال، المبلغ الخاضع للزكاة، والناتج المستحق خطوة بخطوة.</p></article></div>
+    </div>
+    
+    <div class="section">
+      <h2>كيف تستخدمه؟</h2>
+      <ol class="steps"><li>افتح حاسبة الزكاة.</li><li>أدخل قيم النقد والذهب والفضة والعروض والديون.</li><li>أدخل سعر الجرام الحالي للذهب والفضة، ثم راجع التفصيل والمبلغ المستحق.</li></ol>
+    </div>
+    <div class="section">
+      <h2>أسئلة شائعة</h2>
+      <details class="faq"><summary>هل الحاسبة تفتي في أحكام الزكاة؟</summary><div class="faq-body"><p>لا؛ هي أداة حساب تقديرية تعتمد على المدخلات وأسعار الذهب والفضة التي تكتبها. الأحكام الخاصة تُراجع مع أهل العلم.</p></div></details><details class="faq"><summary>هل تُرسل بياناتي إلى خادم؟</summary><div class="faq-body"><p>الحساب يجري في المتصفح، ويُحفظ ما تدخله محليًا لتسهيل العودة إليه، ولا تحتاج حسابًا لإجراء الحساب.</p></div></details><details class="faq"><summary>لماذا أُدخل سعر الذهب والفضة؟</summary><div class="faq-body"><p>لأن قيمة النصاب مرتبطة بهما، ويختلف الناتج وفق السعر الذي تعتمده.</p></div></details>
+    </div>
+    <div class="section"><h2>الزكاة ضمن عباداتك</h2><p>يمكنك متابعة <a href="../ramadan/">أدوات رمضان</a> و<a href="../prayer-times/">مواقيت الصلاة</a> في نفس المنصة، مع الرجوع إلى <a href="../islamic-library/">المكتبة الإسلامية</a> للبحث في النصوص المتعلقة بالزكاة.</p></div>
+    <div class="section">
+      <h2>أقسام ذات صلة</h2>
+      <div class="related"><a href="../ramadan/">رمضان</a><a href="../azkar/">الأذكار</a><a href="../islamic-library/">المكتبة</a><a href="../prayer-times/">المواقيت</a><a href="../">الرئيسية</a></div>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p style="margin:0">نور الإسلام — منصة إسلامية مجانية: القرآن والتفسير والحديث والأذكار ومواقيت الصلاة. الحساب اختياري، والوظائف العامة متاحة للجميع.</p>
+      <nav class="footer-links" aria-label="روابط الموقع">
+        <a href="../">الرئيسية</a>
+        <a href="../quran/">المصحف</a><a href="../quran-tafsir/">التفسير</a><a href="../quran-audio/">التلاوات</a><a href="../quran-radio/">الإذاعات</a><a href="../prayer-times/">المواقيت</a><a href="../qibla/">القبلة</a><a href="../azkar/">الأذكار</a><a href="../hadith/">السنة</a><a href="../ruqyah/">الرقية</a><a href="../daily-wird/">الورد</a><a href="../tasbih/">السبحة</a><a href="../zakat-calculator/">الزكاة</a><a href="../ramadan/">رمضان</a><a href="../quran-test/">الاختبارات</a><a href="../islamic-library/">المكتبة</a><a href="../islamic-challenges/">التحديات</a>
+        <a href="../sitemap.xml">خريطة الموقع</a>
+      </nav>
+    </div>
+  </footer>
+  <script>
+    (function () {
+      var btn = document.getElementById('themeToggle');
+      var meta = document.querySelector('meta[name="theme-color"]');
+      function apply(t) {
+        document.documentElement.dataset.theme = t;
+        if (meta) meta.setAttribute('content', t === 'light' ? '#f6f1e4' : '#06110e');
+      }
+      try { apply(JSON.parse(localStorage.getItem('noor.theme') || 'null') || document.documentElement.dataset.theme || 'dark'); } catch (e) {}
+      btn.addEventListener('click', function () {
+        var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+        apply(next);
+        try { localStorage.setItem('noor.theme', JSON.stringify(next)); } catch (e) {}
+      });
+    })();
+  </script>
+</body>
+</html>
