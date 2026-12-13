@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = 'https://abdulrahmanelbrahim.github.io/noor-quran/';
-const LAST_MOD = '2026-12-11';
+const LAST_MOD = '2026-12-13';
 const ICON = BASE + 'assets/icons/icon-512.png';
 
 // ---------- أرقام حقيقية من ملفات البيانات ----------
@@ -23,14 +23,15 @@ const AZKAR_ITEMS = W.AZKAR.reduce((a, c) => a + c.items.length, 0);
 // ---------- كتابة المحتوى ----------
 const HADITH_SOURCE_NOTE = 'تُعرض نصوص الأحاديث ودرجاتها كما وردت في نسخة المصدر (sunnah.com عبر hadith-api)، مع رقم الحديث ورابطه. الموقع لا يجتهد في التصحيح ولا ينشئ درجة من عنده.';
 
-function bookPage(slug, key, title, desc, compiler, extraFaq) {
+function bookPage(slug, key, compiler, extraFaq) {
   const book = BOOKS.find((b) => b.key === key);
+  const count = fmt(book.count);
   return {
     slug,
     nav: book.name,
-    title,
-    desc,
-    h1: book.name + ' — ' + fmt(book.count) + ' حديثًا مع البحث والفهرسة',
+    title: book.name + ' — ' + count + ' حديثًا مع البحث | نور الإسلام',
+    desc: 'اقرأ ' + book.name + ' داخل نور الإسلام: ' + count + ' مدخلًا مع البحث النصي والفهرسة الموضوعية وتصفية الرواة، ورابط مصدر لكل حديث.',
+    h1: book.name + ' — ' + count + ' حديثًا مع البحث والفهرسة',
     kicker: 'المكتبة الحديثية',
     lead: 'تصفّح ' + book.name + ' داخل نور الإسلام: ' + fmt(book.count) + ' مدخلًا مع البحث النصي والفهرسة الموضوعية وتصفية الرواة، ورابط مصدر لكل حديث. ' + compiler,
     features: [
@@ -69,6 +70,32 @@ function bookPage(slug, key, title, desc, compiler, extraFaq) {
     ]
   };
 }
+
+const BOOK_SLUGS = {
+  bukhari: 'sahih-al-bukhari',
+  muslim: 'sahih-muslim',
+  abudawud: 'sunan-abi-dawud',
+  tirmidhi: 'sunan-tirmidhi',
+  nasai: 'sunan-an-nasai',
+  ibnmajah: 'sunan-ibn-majah',
+  malik: 'muwatta-malik',
+  nawawi: 'al-arbaeen-an-nawawiyya',
+  qudsi: 'ahadith-qudsiyya',
+  dehlawi: 'arbaeen-shah-waliullah'
+};
+
+const BOOK_AUTHORS = {
+  bukhari: 'الإمام محمد بن إسماعيل البخاري',
+  muslim: 'الإمام مسلم بن الحجاج النيسابوري',
+  abudawud: 'الإمام أبو داود السجستاني',
+  tirmidhi: 'الإمام أبو عيسى الترمذي',
+  nasai: 'الإمام أحمد بن شعيب النسائي',
+  ibnmajah: 'الإمام محمد بن يزيد ابن ماجه',
+  malik: 'الإمام مالك بن أنس',
+  nawawi: 'الإمام يحيى بن شرف النووي',
+  qudsi: 'من نسخة المصدر المفتوح',
+  dehlawi: 'الشاه ولي الله الدهلوي'
+};
 
 const PAGES = [
   {
@@ -369,25 +396,14 @@ const PAGES = [
     desc: 'فهرس كتب الحديث في نور الإسلام: البخاري ومسلم وأبو داود والترمذي والنسائي وابن ماجه والموطأ والأربعينيات، مع عدد مداخل كل كتاب.',
     h1: 'فهرس كتب الحديث — ' + BOOKS.length + ' كتب و' + fmt(HADITH_TOTAL) + ' مدخلًا',
     kicker: 'المكتبة الحديثية',
-    lead: 'جدول واضح لكتب السنة المتاحة في الموقع وعدد مداخل كل كتاب في النسخة المعروضة. يمكنك الانتقال إلى صفحات البخاري ومسلم وأبي داود والترمذي مباشرة، أو فتح بقية الكتب من المكتبة.',
+    lead: 'جدول واضح لكتب السنة المتاحة في الموقع وعدد مداخل كل كتاب في النسخة المعروضة. لكل كتاب صفحة مستقلة تُفتح بالبحث والفهرسة والتصفية.',
     table: {
       head: ['الكتاب', 'عدد المداخل', 'المؤلف'],
-      rows: [
-        ['صحيح البخاري', fmt(7589), 'الإمام محمد بن إسماعيل البخاري'],
-        ['صحيح مسلم', fmt(7563), 'الإمام مسلم بن الحجاج النيسابوري'],
-        ['سنن أبي داود', fmt(5274), 'الإمام أبو داود السجستاني'],
-        ['جامع الترمذي', fmt(3998), 'الإمام أبو عيسى الترمذي'],
-        ['سنن النسائي', fmt(5765), 'الإمام أحمد بن شعيب النسائي'],
-        ['سنن ابن ماجه', fmt(4343), 'الإمام محمد بن يزيد ابن ماجه'],
-        ['موطأ الإمام مالك', fmt(1858), 'الإمام مالك بن أنس'],
-        ['الأربعون النووية', fmt(42), 'الإمام يحيى بن شرف النووي'],
-        ['الأحاديث القدسية الأربعون', fmt(40), 'أربعون حديثًا قدسيًا'],
-        ['أربعون حديثًا للشاه ولي الله الدهلوي', fmt(40), 'الشاه ولي الله الدهلوي']
-      ]
+      rows: BOOKS.map((b) => ['<a href="../' + BOOK_SLUGS[b.key] + '/">' + b.name + '</a>', fmt(b.count), BOOK_AUTHORS[b.key]])
     },
     features: [
       { t: 'أعداد حقيقية', d: 'كل عدد في الجدول مأخوذ من بيانات الكتاب المعروضة في الموقع، وليس تقديرًا.' },
-      { t: 'روابط مباشرة', d: 'أربعة كتب لها صفحات مستقلة، والبقية تُفتح من قسم السنة بنفس البحث والتصفية.' },
+      { t: 'صفحة لكل كتاب', d: 'كل كتاب من الكتب العشرة له صفحة مستقلة تعرض البحث والفهرسة وطريقة الوصول إلى الحديث ومصدره.' },
       { t: 'مصدر موحد', d: 'جميع الكتب تعتمد نسخة المصدر المفتوح نفسها، مع رابط sunnah.com لكل حديث.' }
     ],
     steps: [
@@ -405,21 +421,25 @@ const PAGES = [
     note: HADITH_SOURCE_NOTE
   },
   bookPage('sahih-al-bukhari', 'bukhari',
-    'صحيح البخاري — 7,589 حديثًا مع البحث | نور الإسلام',
-    'اقرأ صحيح البخاري داخل نور الإسلام: 7,589 مدخلًا مع البحث النصي والفهرسة الموضوعية وتصفية الرواة، ورابط مصدر لكل حديث.',
     'جمعه الإمام محمد بن إسماعيل البخاري (ت 256هـ).'),
   bookPage('sahih-muslim', 'muslim',
-    'صحيح مسلم — 7,563 حديثًا مع البحث | نور الإسلام',
-    'اقرأ صحيح مسلم داخل نور الإسلام: 7,563 مدخلًا مع البحث النصي والفهرسة الموضوعية وتصفية الرواة، ورابط مصدر لكل حديث.',
     'جمعه الإمام مسلم بن الحجاج النيسابوري (ت 261هـ).'),
   bookPage('sunan-abi-dawud', 'abudawud',
-    'سنن أبي داود — 5,274 حديثًا مع البحث | نور الإسلام',
-    'اقرأ سنن أبي داود داخل نور الإسلام: 5,274 مدخلًا مع البحث النصي والفهرسة الموضوعية وتصفية الرواة، ورابط مصدر لكل حديث.',
     'جمعه الإمام أبو داود السجستاني (ت 275هـ).'),
   bookPage('sunan-tirmidhi', 'tirmidhi',
-    'جامع الترمذي — 3,998 حديثًا مع البحث | نور الإسلام',
-    'اقرأ جامع الترمذي داخل نور الإسلام: 3,998 مدخلًا مع البحث النصي والفهرسة الموضوعية وتصفية الرواة، ورابط مصدر لكل حديث.',
     'جمعه الإمام أبو عيسى الترمذي (ت 279هـ).'),
+  bookPage('sunan-an-nasai', 'nasai',
+    'جمعه الإمام أحمد بن شعيب النسائي (ت 303هـ).'),
+  bookPage('sunan-ibn-majah', 'ibnmajah',
+    'جمعه الإمام محمد بن يزيد ابن ماجه القزويني (ت 273هـ).'),
+  bookPage('muwatta-malik', 'malik',
+    'جمعه الإمام مالك بن أنس (ت 179هـ).'),
+  bookPage('al-arbaeen-an-nawawiyya', 'nawawi',
+    'جمعه الإمام يحيى بن شرف النووي (ت 676هـ).'),
+  bookPage('ahadith-qudsiyya', 'qudsi',
+    'مجموعة أحاديث قدسية تُعرض كما وردت في نسخة المصدر المفتوح.'),
+  bookPage('arbaeen-shah-waliullah', 'dehlawi',
+    'للشاه ولي الله الدهلوي (ت 1176هـ).'),
   {
     slug: 'ruqyah',
     nav: 'الرقية',
@@ -695,7 +715,7 @@ const jsonld = (obj) => JSON.stringify(obj).replace(/</g, '\\u003c');
 
 const bySlug = new Map(PAGES.map((p) => [p.slug, p]));
 const navSlugs = ['quran', 'prayer-times', 'azkar', 'hadith', 'quran-radio', 'islamic-library'];
-const footerSlugs = ['quran', 'quran-tafsir', 'quran-audio', 'quran-radio', 'prayer-times', 'qibla', 'azkar', 'hadith', 'ruqyah', 'daily-wird', 'tasbih', 'zakat-calculator', 'ramadan', 'quran-test', 'islamic-library', 'islamic-challenges'];
+const footerSlugs = ['quran', 'quran-tafsir', 'quran-audio', 'quran-radio', 'prayer-times', 'qibla', 'azkar', 'hadith', 'hadith-books', 'ruqyah', 'daily-wird', 'tasbih', 'zakat-calculator', 'ramadan', 'quran-test', 'islamic-library', 'islamic-challenges'];
 
 function renderPage(p) {
   const url = BASE + p.slug + '/';
