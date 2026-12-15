@@ -15,6 +15,7 @@
 | `migrations/20261211000100_admin_roles.sql` | أدوار owner/admin/editor، RLS، سجل العمليات، دوال الإدارة. |
 | `migrations/20261211000200_analytics.sql` | `analytics_daily` و`log_page_view` و`admin_analytics_overview`. |
 | `migrations/20261211000300_owner_bootstrap.sql` | تعيين المالك الأول ورفع مالك إضافي من خادم آمن فقط. |
+| `migrations/20261215000100_analytics_all_pages.sql` | توسيع صفحات `log_page_view` لتشمل السنة والتحديات والملف الشخصي والإعدادات. |
 | `config.toml` | إعداد Supabase CLI (بلا أي مفاتيح سرية). |
 
 > لا تُعدّل ملفات `migrations/` بعد تطبيقها على مشروع حقيقي. أي تعديل لاحق يكون بترحيل جديد بتاريخ أحدث.

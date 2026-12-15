@@ -7021,11 +7021,12 @@
 
   /* ------------------------- لوحة إدارة الزيارات ------------------------- */
 
-  const ADMIN_PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'content', 'more', 'account', 'download'];
+  const ADMIN_PAGES = ['home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'challenges', 'content', 'more', 'account', 'profile', 'settings', 'download'];
   const ADMIN_PAGE_AR = {
     home: 'يومي',
     radio: 'الإذاعات',
     quran: 'المصحف',
+    sunnah: 'السنة النبوية',
     prayer: 'الصلاة',
     azkar: 'الأذكار',
     ruqyah: 'الرقية',
@@ -7034,9 +7035,12 @@
     quiz: 'الاختبار',
     zakat: 'الزكاة',
     ramadan: 'رمضان',
+    challenges: 'التحديات',
     content: 'المحتوى',
     more: 'المزيد',
     account: 'الحساب',
+    profile: 'الملف الشخصي',
+    settings: 'الإعدادات',
     admin: 'الإدارة',
     download: 'التحميل'
   };

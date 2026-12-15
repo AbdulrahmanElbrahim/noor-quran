@@ -1210,8 +1210,9 @@ declare
   v_day date := (now() at time zone 'Africa/Cairo')::date;
 begin
   if v_page not in (
-    'home', 'radio', 'quran', 'prayer', 'azkar', 'ruqyah', 'tasbih',
-    'wird', 'quiz', 'zakat', 'ramadan', 'more', 'account', 'admin', 'download', 'content'
+    'home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih',
+    'wird', 'quiz', 'zakat', 'ramadan', 'challenges', 'content', 'more',
+    'account', 'profile', 'settings', 'admin', 'download'
   ) then
     raise exception 'invalid_page' using errcode = '22023';
   end if;
