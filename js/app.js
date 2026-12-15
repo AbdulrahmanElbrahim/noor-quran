@@ -1075,7 +1075,7 @@
   }
 
   function updateStationCounts() {
-    const n = arNum(STATIONS.length);
+    const n = STATIONS.length ? arNum(STATIONS.length) : '—';
     ['#radioCount', '#statStations', '#statStationsHero'].forEach((sel) => {
       const el = $(sel);
       if (el) el.textContent = n;
@@ -1095,20 +1095,20 @@
   }
 
   function setRadioStatus(kind, message, withRetry) {
-    const el = $('#radioStatus');
-    if (!el) return;
-    if (!message) {
-      el.hidden = true;
-      el.innerHTML = '';
-      el.removeAttribute('data-kind');
-      return;
-    }
-    el.hidden = false;
-    el.dataset.kind = kind;
-    el.innerHTML =
-      (kind === 'loading' ? '<span class="radio-spinner" aria-hidden="true"></span>' : '') +
-      '<span>' + esc(message) + '</span>' +
-      (withRetry ? '<button class="text-btn" type="button" data-retry-stations>إعادة المحاولة</button>' : '');
+    [$('#radioStatus'), $('#homeRadioStatus')].filter(Boolean).forEach((el) => {
+      if (!message) {
+        el.hidden = true;
+        el.innerHTML = '';
+        el.removeAttribute('data-kind');
+        return;
+      }
+      el.hidden = false;
+      el.dataset.kind = kind;
+      el.innerHTML =
+        (kind === 'loading' ? '<span class="radio-spinner" aria-hidden="true"></span>' : '') +
+        '<span>' + esc(message) + '</span>' +
+        (withRetry ? '<button class="text-btn" type="button" data-retry-stations>إعادة المحاولة</button>' : '');
+    });
   }
 
   function loadStationsScript(attempt) {
@@ -1372,12 +1372,13 @@
         renderRadio();
       });
     }
-    const status = $('#radioStatus');
-    if (status) {
+    ['#radioStatus', '#homeRadioStatus'].forEach((sel) => {
+      const status = $(sel);
+      if (!status) return;
       status.addEventListener('click', (e) => {
         if (e.target.closest('[data-retry-stations]')) ensureStations().catch(() => {});
       });
-    }
+    });
     if (STATIONS.length) setRadioStatus('ok', '');
     else ensureStations().catch(() => {});
   }
