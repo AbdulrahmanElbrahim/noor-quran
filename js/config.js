@@ -15,8 +15,8 @@ window.NOOR_CONFIG = {
         المفتاحان عامان بطبيعتهما ولا يضر نشرهما؛ الحماية عبر سياسات RLS.
         إن عبّأت الاثنين يُستخدم Publishable Key أولًا.
      اتركهما فارغين لإخفاء بطاقة المزامنة تمامًا. */
-  supabaseUrl: '',
-  supabasePublishableKey: '',
+  supabaseUrl: 'https://ouclfegxiugbaocshlhj.supabase.co',
+  supabasePublishableKey: 'sb_publishable_SFamyyuf9J6GJBLgpfymIA_1POjWjcs',
   supabaseAnonKey: '',
 
   /* فعّل هذه الأعلام فقط بعد تفعيل المزوّد نفسه في Supabase
