@@ -6967,6 +6967,14 @@
   const COUNTER_API = 'https://abacus.jasoncameron.dev';
   const VISIT_HIT_KEY = 'noor.visitHit';
 
+  // الخدمة الخارجية قد تتعطل أو تتأخر؛ نقطع الطلب بمهلة حتى لا تعلق الواجهة.
+  function counterFetch(url, ms) {
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), ms || 7000) : null;
+    return fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+      .finally(() => { if (timer) clearTimeout(timer); });
+  }
+
   function counterConfig() {
     const c = NOOR_CONFIG.visitorCounter || {};
     if (!c.enabled) return null;
@@ -7003,11 +7011,14 @@
     try { counted = sessionStorage.getItem(VISIT_HIT_KEY) || ''; } catch (e) { /* تجاهل */ }
     const mode = counted ? 'get' : 'hit';
     const url = COUNTER_API + '/' + mode + '/' + encodeURIComponent(cfg.ns) + '/' + encodeURIComponent(cfg.key);
-    fetch(url, { cache: 'no-store' })
+    counterFetch(url, 8000)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         const value = data && Number(data.value);
-        if (!Number.isFinite(value)) return;
+        if (!Number.isFinite(value)) {
+          if (note) note.textContent = 'تعذر جلب عدد الزيارات الآن — سيُحدّث عند توفر الخدمة.';
+          return;
+        }
         Store.set('visits', value);
         renderVisits(value);
         if (!counted) {
@@ -7015,7 +7026,7 @@
         }
       })
       .catch(() => {
-        if (note && !cached) note.textContent = 'تعذر جلب عدد الزيارات الآن — سيُحدّث عند توفر الاتصال.';
+        if (note) note.textContent = 'تعذر جلب عدد الزيارات الآن — سيُحدّث عند توفر الاتصال.';
       });
   }
 
@@ -7121,6 +7132,7 @@
   let adminGeoSeq = 0;
   let adminCityCache = {};
   let adminCitySeq = 0;
+  let adminDbLast = null;
   const cityMapCache = {};
   const ADMIN_GEO_STORE = 'adminGeoExtra';
 
@@ -7399,7 +7411,7 @@
     const cfg = counterConfig();
     if (!cfg) return Promise.resolve(null);
     const ns = nsOverride || cfg.ns;
-    return fetch(COUNTER_API + '/get/' + encodeURIComponent(ns) + '/' + encodeURIComponent(key), { cache: 'no-store' })
+    return counterFetch(COUNTER_API + '/get/' + encodeURIComponent(ns) + '/' + encodeURIComponent(key), 7000)
       .then((res) => {
         if (res.status === 429 && !retried) {
           return new Promise((resolve) => setTimeout(resolve, 1600)).then(() => counterGet(key, nsOverride, true));
@@ -7417,7 +7429,7 @@
   function counterHit(key) {
     const cfg = counterConfig();
     if (!cfg || !navigator.onLine) return Promise.resolve(null);
-    return fetch(COUNTER_API + '/hit/' + encodeURIComponent(cfg.ns) + '/' + encodeURIComponent(key), { cache: 'no-store' })
+    return counterFetch(COUNTER_API + '/hit/' + encodeURIComponent(cfg.ns) + '/' + encodeURIComponent(key), 6000)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         const v = data && Number(data.value);
@@ -7486,7 +7498,7 @@
         p_page: page,
         p_device: info.device === 'هاتف' ? 'mobile' : 'desktop',
         p_browser: dbTrackBrowserToken(),
-        p_country: country
+        p_country: country || 'XX'
       })
     }).catch(() => {});
   }
@@ -8031,10 +8043,45 @@
     }
   }
 
+  // بديل حقيقي عند تعطل عدّاد Abacus: دول الزوار من analytics_daily (مجمّعة، بلا هوية).
+  function renderAdminDbCountries() {
+    const holder = $('#adminCountryBars');
+    if (!holder || !adminDbLast) return false;
+    const rows = (Array.isArray(adminDbLast.countries) ? adminDbLast.countries : [])
+      .map((r) => ({ code: String(r.country || 'XX'), n: Number(r.views) || 0 }))
+      .filter((x) => x.n > 0)
+      .sort((a, b) => b.n - a.n);
+    const total = rows.reduce((sum, x) => sum + x.n, 0);
+    if (!total) return false;
+    holder.dataset.open = '';
+    const summary = $('#adminGeoSummary');
+    if (summary) {
+      const top = rows[0];
+      const topPct = Math.round((top.n / total) * 100);
+      summary.innerHTML =
+        '<strong>' + arNum(rows.length) + '</strong> دولة ظهرت منها زيارات • ' +
+        'الأكثر: <strong>' + flagEmoji(top.code) + ' ' + esc(adminCountryName(top.code)) + '</strong> ' +
+        '(' + arNum(top.n) + ' زيارة، ' + arNum(topPct) + '٪) • ' +
+        'إجمالي الزيارات: <strong>' + arNum(total) + '</strong>';
+      summary.hidden = false;
+    }
+    holder.innerHTML = rows.slice(0, 12).map((x) => {
+      const pct = Math.round((x.n / total) * 100);
+      return (
+        '<div class="admin-bar"><span class="admin-bar-label">' + flagEmoji(x.code) + ' ' + esc(adminCountryName(x.code)) + '</span>' +
+        '<span class="admin-bar-track"><span style="width:' + Math.max(pct, 3) + '%"></span></span>' +
+        '<span class="admin-bar-value">' + arNum(x.n) + ' <small>' + arNum(pct) + '٪</small></span></div>'
+      );
+    }).join('');
+    setGeoScanNote('تعذر الاتصال بعدّاد الزوار الآن — تُعرض الدول من قاعدة البيانات (مجمّعة، آخر ٣٠ يومًا).');
+    return true;
+  }
+
   async function adminLoadDbAnalytics(useTotals) {
     if (!adminRole) return false;
     try {
       const data = await adminRpc('admin_analytics_overview', { p_days: 30 });
+      adminDbLast = data;
       renderAdminDbAnalytics(data, useTotals);
       return true;
     } catch (e) {
@@ -8065,6 +8112,7 @@
       return;
     }
     adminLoadDbAnalytics(false);
+    let abacusAlive = true;
     const setStat = (sel, value) => {
       const el = $(sel);
       if (el) el.textContent = Number.isFinite(value) ? arNum(value) : '—';
@@ -8075,12 +8123,27 @@
       counterGet('w-' + weekKey()),
       counterGet('m-' + monthKey())
     ]).then((vals) => {
-      setStat('#statTotal', vals[0]);
-      setStat('#statToday', vals[1]);
-      setStat('#statWeek', vals[2]);
-      setStat('#statMonth', vals[3]);
+      if (vals.some((v) => v !== null && Number.isFinite(Number(v)))) {
+        setStat('#statTotal', vals[0]);
+        setStat('#statToday', vals[1]);
+        setStat('#statWeek', vals[2]);
+        setStat('#statMonth', vals[3]);
+        return;
+      }
+      // تعطل عدّاد الزوار: أرقام مجمّعة حقيقية من قاعدة البيانات بدل «—».
+      abacusAlive = false;
+      adminGeoSeq += 1;
+      adminLoadDbAnalytics(true).then((ok) => {
+        if (!ok) return;
+        renderAdminDbCountries();
+      });
     });
     Promise.all(ADMIN_PAGES.map((p) => counterGet('pages-' + p))).then((vals) => {
+      if (!abacusAlive) return;
+      if (vals.every((v) => v === null || !Number.isFinite(Number(v)))) {
+        adminLoadDbAnalytics(true);
+        return;
+      }
       renderAdminPages(vals.map((v) => Number(v) || 0));
     });
   }
