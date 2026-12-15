@@ -392,6 +392,7 @@
     zakat: 'حاسبة الزكاة والصدقات — نور الإسلام',
     ramadan: 'رمضان والصيام — نور الإسلام',
     challenges: 'التحديات الإسلامية — نور الإسلام',
+    content: 'المحتوى الإسلامي — الفقه وأسماء الله الحسنى والمكتبة | نور الإسلام',
     more: 'كل الأقسام — نور الإسلام',
     account: 'حسابي وتقدم القراءة — نور الإسلام',
     profile: 'ملفي الشخصي — نور الإسلام',
@@ -412,6 +413,7 @@
     page: 'home',
     stationFilter: 'الكل',
     stationQuery: '',
+    contentSection: 'fiqh',
     currentStation: null,
     loading: false,
     loadTimeout: null,
@@ -778,7 +780,7 @@
 
   /* ------------------------- التنقل ------------------------- */
 
-  const PAGES = ['home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'challenges', 'more', 'account', 'profile', 'settings', 'admin', 'download'];
+  const PAGES = ['home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'challenges', 'content', 'more', 'account', 'profile', 'settings', 'admin', 'download'];
 
   function showPage(page) {
     if (PAGES.indexOf(page) === -1) page = 'home';
@@ -847,6 +849,7 @@
       mountGoogleButton();
     }
     if (page === 'challenges') renderChallenges();
+    if (page === 'content') renderContentPage();
     if (page === 'profile') renderCloudProfile();
     if (page === 'settings') renderCloudSettings();
     if (page === 'download') refreshInstallHint();
@@ -940,6 +943,124 @@
   const stationHealth = new Map();
   let stationsLoadPromise = null;
 
+  /* المحتوى الإسلامي والإذاعات وتصنيفات الأحاديث التي تنشرها لوحة الإدارة (Supabase).
+     القراءة العامة لا تُرجع إلا المنشور/المفعّل، وتعطّل الميزة بهدوء عند غياب الإعداد. */
+  const CONTENT_SECTIONS = {
+    fiqh: 'الفقه وأحكام العبادات',
+    names: 'أسماء الله الحسنى',
+    library: 'المكتبة الإسلامية'
+  };
+  const ADMIN_EXTRAS = { promise: null, loaded: false, content: [], radios: [], hadithCats: [] };
+
+  function siteContentRest(path) {
+    const cfg = syncConfig();
+    if (!cfg) return Promise.resolve([]);
+    return fetch(cfg.url + '/rest/v1/' + path, {
+      headers: { apikey: cfg.key, Accept: 'application/json' },
+      cache: 'no-store'
+    })
+      .then((res) => (res && res.ok ? res.json() : []))
+      .then((data) => (Array.isArray(data) ? data : []))
+      .catch(() => []);
+  }
+
+  function resetAdminExtras() {
+    ADMIN_EXTRAS.promise = null;
+    ADMIN_EXTRAS.loaded = false;
+  }
+
+  function extraStationObjects() {
+    const allowed = ['مصر', 'قراء', 'روايات', 'إسلامية'];
+    return (ADMIN_EXTRAS.radios || []).map((r) => {
+      const catText = String(r.category || '').trim();
+      return {
+        name: r.name,
+        url: r.url,
+        cats: allowed.filter((f) => catText.indexOf(f) > -1),
+        sub: catText || 'إذاعة مضافة من لوحة الإدارة'
+      };
+    });
+  }
+
+  function loadAdminExtras() {
+    if (ADMIN_EXTRAS.promise) return ADMIN_EXTRAS.promise;
+    ADMIN_EXTRAS.promise = Promise.all([
+      siteContentRest('admin_content?select=id,section,title,body,source,sort_order&published=eq.true&order=section.asc,sort_order.asc,id.asc'),
+      siteContentRest('admin_radios?select=name,url,category,sort_order&enabled=eq.true&order=sort_order.asc,id.asc'),
+      siteContentRest('admin_hadith_categories?select=label,keywords,sort_order&enabled=eq.true&order=sort_order.asc,id.asc')
+    ]).then(([content, radios, cats]) => {
+      ADMIN_EXTRAS.content = content;
+      ADMIN_EXTRAS.radios = radios;
+      ADMIN_EXTRAS.hadithCats = cats;
+      ADMIN_EXTRAS.loaded = true;
+      if (ADMIN_EXTRAS.radios.length && Array.isArray(window.STATIONS) && window.STATIONS.length) {
+        applyStationList(window.STATIONS);
+        renderRadioTabs();
+        renderRadio();
+        renderHomeFeatured();
+      }
+      if (state.page === 'content') renderContentPage();
+      if (SUNNAH.booted) sunnahRenderTopics();
+      return ADMIN_EXTRAS;
+    });
+    return ADMIN_EXTRAS.promise;
+  }
+
+  function contentSectionFromHash() {
+    const sub = decodeURIComponent((location.hash || '').replace(/^#/, '')).split('/')[1] || '';
+    return CONTENT_SECTIONS[sub] ? sub : null;
+  }
+
+  function renderContentPage() {
+    const tabs = $('#contentTabs');
+    const box = $('#contentList');
+    if (!tabs || !box) return;
+    const sec = contentSectionFromHash() || (CONTENT_SECTIONS[state.contentSection] ? state.contentSection : 'fiqh');
+    state.contentSection = sec;
+    tabs.innerHTML = Object.keys(CONTENT_SECTIONS).map((k) =>
+      '<button class="tab' + (k === sec ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (k === sec ? 'true' : 'false') + '" data-content-sec="' + k + '">' +
+        esc(CONTENT_SECTIONS[k]) +
+      '</button>'
+    ).join('');
+    if (!syncConfig()) {
+      box.innerHTML = '<div class="card content-empty"><strong>المحتوى الإسلامي غير مفعّل على هذا النشر.</strong><p>يتطلب ربط مشروع Supabase في إعدادات الموقع، وبقية الأقسام تعمل دون حساب.</p></div>';
+      return;
+    }
+    if (!ADMIN_EXTRAS.loaded) {
+      box.innerHTML = '<p class="panel-hint">جارٍ تحميل المحتوى…</p>';
+      loadAdminExtras().then(() => { if (state.page === 'content') renderContentPage(); });
+      return;
+    }
+    const items = ADMIN_EXTRAS.content.filter((c) => c.section === sec);
+    if (!items.length) {
+      box.innerHTML = '<div class="card content-empty"><strong>لا يوجد محتوى منشور في قسم «' + esc(CONTENT_SECTIONS[sec]) + '» بعد.</strong><p>ينشر فريق التحرير هنا المواد التي تم التحقق من مصادرها مع ذكر المصدر مع كل مادة، ولا يُعرض نص أو حكم بلا مرجع موثّق.</p></div>';
+      return;
+    }
+    box.innerHTML = items.map((c) =>
+      '<article class="card content-item">' +
+        '<h2>' + esc(c.title) + '</h2>' +
+        '<p class="content-body">' + esc(c.body) + '</p>' +
+        (c.source ? '<p class="source-note">المصدر: ' + esc(c.source) + '</p>' : '') +
+      '</article>'
+    ).join('');
+  }
+
+  function initContentPage() {
+    const tabs = $('#contentTabs');
+    if (tabs) {
+      tabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-content-sec]');
+        if (!btn) return;
+        const sec = btn.getAttribute('data-content-sec');
+        if (!CONTENT_SECTIONS[sec]) return;
+        state.contentSection = sec;
+        try { history.replaceState(null, '', location.pathname + location.search + '#content/' + sec); } catch (err) { /* تجاهل */ }
+        renderContentPage();
+      });
+    }
+    loadAdminExtras();
+  }
+
   function sanitizeStations(raw) {
     const list = Array.isArray(raw)
       ? raw.filter((s) => s && typeof s.name === 'string' && s.name.trim() && typeof s.url === 'string' && s.url.trim())
@@ -964,7 +1085,8 @@
   }
 
   function applyStationList(raw) {
-    STATIONS = sanitizeStations(raw);
+    const base = Array.isArray(raw) ? raw.slice() : [];
+    STATIONS = sanitizeStations(base.concat(extraStationObjects()));
     CAIRO = STATIONS.find((s) => s.eg && s.name.indexOf('القاهرة') > -1) || STATIONS[0] || null;
     STATIONS.forEach((s) => {
       if (!/^https:\/\//i.test(s.url)) stationHealth.set(s.url, 'bad');
@@ -6898,7 +7020,7 @@
 
   /* ------------------------- لوحة إدارة الزيارات ------------------------- */
 
-  const ADMIN_PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'more', 'account', 'download'];
+  const ADMIN_PAGES = ['home', 'radio', 'quran', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'content', 'more', 'account', 'download'];
   const ADMIN_PAGE_AR = {
     home: 'يومي',
     radio: 'الإذاعات',
@@ -6911,6 +7033,7 @@
     quiz: 'الاختبار',
     zakat: 'الزكاة',
     ramadan: 'رمضان',
+    content: 'المحتوى',
     more: 'المزيد',
     account: 'الحساب',
     admin: 'الإدارة',
@@ -7558,7 +7681,15 @@
   const ADMIN_AUDIT_LABEL = {
     admin_login: 'دخول لوحة الإدارة',
     role_changed: 'تغيير دور',
-    role_revoked: 'إزالة دور'
+    role_revoked: 'إزالة دور',
+    owner_bootstrapped: 'تعيين المالك الأول',
+    owner_granted: 'رفع مالك إضافي',
+    content_saved: 'حفظ مادة محتوى',
+    content_deleted: 'حذف مادة محتوى',
+    radio_saved: 'حفظ إذاعة',
+    radio_deleted: 'حذف إذاعة',
+    hadith_category_saved: 'حفظ تصنيف أحاديث',
+    hadith_category_deleted: 'حذف تصنيف أحاديث'
   };
 
   function adminConfig() {
@@ -7571,7 +7702,12 @@
     if (code === '42501' || /owner_only|forbidden|permission denied/i.test(msg)) return 'هذا الحساب لا يملك الصلاحية المطلوبة لهذه العملية.';
     if (/last_owner|P0001/i.test(msg)) return 'لا يمكن إزالة آخر مالك للموقع. أضف مالكًا آخر أولًا.';
     if (/user_not_found|P0002/i.test(msg)) return 'لا يوجد حساب مسجّل بهذا البريد. أنشئ الحساب أولًا ثم امنحه الدور.';
-    if (/email_required|invalid_role|22023/i.test(msg)) return 'تحقق من البريد والدور المختار.';
+    if (/not_found/i.test(msg)) return 'العنصر المطلوب لم يعد موجودًا — حدّث القائمة وحاول مجددًا.';
+    if (/duplicate_url/i.test(msg) || code === '23505') return 'رابط البث مضاف بالفعل. عدّل الإذاعة الموجودة أو استخدم رابطًا آخر.';
+    if (/invalid_(title|body|section|source|name|url|category|label|keywords)/i.test(msg) || code === '22023') {
+      return 'تحقق من الحقول: العنوان والنص (أو الاسم والرابط المباشر https) مطلوبة وضمن الحدود المسموحة.';
+    }
+    if (/email_required|invalid_role/i.test(msg)) return 'تحقق من البريد والدور المختار.';
     if (/Could not find the function|schema cache|does not exist/i.test(msg)) return 'دوال الإدارة غير مثبّتة في القاعدة — نفّذ نسخة schema.sql v78 أو أحدث.';
     if (/JWT|session|401/i.test(msg)) return 'انتهت جلسة الإدارة — سجّل الدخول من جديد.';
     return 'تعذّر إكمال عملية الإدارة الآن. حاول مرة أخرى.';
@@ -7640,6 +7776,13 @@
     if (staff) staff.hidden = role !== 'owner';
     const audit = $('#adminAuditCard');
     if (audit) audit.hidden = !(role === 'owner' || role === 'admin');
+    const contentCard = $('#adminContentCard');
+    if (contentCard) contentCard.hidden = !role;
+    const canEditMedia = role === 'owner' || role === 'admin';
+    const radiosCard = $('#adminRadiosCard');
+    if (radiosCard) radiosCard.hidden = !canEditMedia;
+    const hadithCatsCard = $('#adminHadithCatsCard');
+    if (hadithCatsCard) hadithCatsCard.hidden = !canEditMedia;
   }
 
   function adminSetState(role, email) {
@@ -7774,6 +7917,7 @@
     adminLoadStats();
     adminLoadStaff();
     adminLoadAudit();
+    adminLoadAdminTools();
     renderAdminVisitorStats(forceGeo);
   }
 
@@ -7934,6 +8078,373 @@
     Promise.all(ADMIN_PAGES.map((p) => counterGet('pages-' + p))).then((vals) => {
       renderAdminPages(vals.map((v) => Number(v) || 0));
     });
+  }
+
+  /* ------------------------- أدوات إدارة المحتوى والإذاعات والتصنيفات (v83) ------------------------- */
+
+  const ADMIN_EDIT = { content: [], radios: [], hadithCats: [] };
+
+  function adminCancelBtn(sel, on) {
+    const btn = $(sel);
+    if (btn) btn.hidden = !on;
+  }
+
+  function renderAdminContentRows(rows) {
+    ADMIN_EDIT.content = Array.isArray(rows) ? rows : [];
+    const box = $('#adminContentList');
+    if (!box) return;
+    if (!ADMIN_EDIT.content.length) {
+      box.innerHTML = '<p class="panel-hint">لا توجد مواد بعد. أضف أول مادة بمصدرها من النموذج أعلاه.</p>';
+      return;
+    }
+    box.innerHTML = ADMIN_EDIT.content.map((row) =>
+      '<div class="admin-staff-row">' +
+        '<div class="admin-staff-main"><strong>' + esc(row.title) + '</strong>' +
+        '<small>' + esc(CONTENT_SECTIONS[row.section] || row.section) + ' • ' + (row.published ? 'منشور' : 'مسودة') + ' • ترتيب ' + esc(String(row.sort_order)) +
+        (row.source ? ' • المصدر: ' + esc(row.source) : '') + '</small></div>' +
+        '<span class="admin-row-actions">' +
+          '<button class="admin-refresh" type="button" data-admin-edit-content="' + esc(String(row.id)) + '">تعديل</button>' +
+          '<button class="admin-refresh" type="button" data-admin-del-content="' + esc(String(row.id)) + '">حذف</button>' +
+        '</span>' +
+      '</div>'
+    ).join('');
+  }
+
+  function renderAdminRadioRows(rows) {
+    ADMIN_EDIT.radios = Array.isArray(rows) ? rows : [];
+    const box = $('#adminRadioList');
+    if (!box) return;
+    if (!ADMIN_EDIT.radios.length) {
+      box.innerHTML = '<p class="panel-hint">لا توجد إذاعات مضافة من الإدارة بعد. الإذاعات الأصلية في ملف البيانات تعمل كالمعتاد (149 إذاعة).</p>';
+      return;
+    }
+    box.innerHTML = ADMIN_EDIT.radios.map((row) =>
+      '<div class="admin-staff-row">' +
+        '<div class="admin-staff-main"><strong>' + esc(row.name) + '</strong>' +
+        '<small dir="ltr">' + esc(row.url) + '</small>' +
+        '<small>' + (row.enabled ? 'مفعّلة' : 'موقوفة') + (row.category ? ' • ' + esc(row.category) : '') + ' • ترتيب ' + esc(String(row.sort_order)) + '</small></div>' +
+        '<span class="admin-row-actions">' +
+          '<button class="admin-refresh" type="button" data-admin-edit-radio="' + esc(String(row.id)) + '">تعديل</button>' +
+          '<button class="admin-refresh" type="button" data-admin-del-radio="' + esc(String(row.id)) + '">حذف</button>' +
+        '</span>' +
+      '</div>'
+    ).join('');
+  }
+
+  function renderAdminHadithCatRows(rows) {
+    ADMIN_EDIT.hadithCats = Array.isArray(rows) ? rows : [];
+    const box = $('#adminHadithCatList');
+    if (!box) return;
+    if (!ADMIN_EDIT.hadithCats.length) {
+      box.innerHTML = '<p class="panel-hint">لا توجد تصنيفات مضافة بعد. التصنيفات الموضوعية الأصلية تعمل من فهرس الموقع.</p>';
+      return;
+    }
+    box.innerHTML = ADMIN_EDIT.hadithCats.map((row) =>
+      '<div class="admin-staff-row">' +
+        '<div class="admin-staff-main"><strong>' + esc(row.label) + '</strong>' +
+        '<small>بحث: ' + esc(row.keywords) + ' • ' + (row.enabled ? 'مفعّل' : 'موقوف') + ' • ترتيب ' + esc(String(row.sort_order)) + '</small></div>' +
+        '<span class="admin-row-actions">' +
+          '<button class="admin-refresh" type="button" data-admin-edit-hcat="' + esc(String(row.id)) + '">تعديل</button>' +
+          '<button class="admin-refresh" type="button" data-admin-del-hcat="' + esc(String(row.id)) + '">حذف</button>' +
+        '</span>' +
+      '</div>'
+    ).join('');
+  }
+
+  async function adminLoadContentRows() {
+    if (!adminRole) return;
+    try { renderAdminContentRows(await adminRpc('admin_content_list')); }
+    catch (err) { adminSetMsg('#adminContentMsg', adminRpcError(err)); }
+  }
+
+  async function adminLoadRadioRows() {
+    if (!(adminRole === 'owner' || adminRole === 'admin')) return;
+    try { renderAdminRadioRows(await adminRpc('admin_radio_list')); }
+    catch (err) { adminSetMsg('#adminRadioMsg', adminRpcError(err)); }
+  }
+
+  async function adminLoadHadithCatRows() {
+    if (!(adminRole === 'owner' || adminRole === 'admin')) return;
+    try { renderAdminHadithCatRows(await adminRpc('admin_hadith_category_list')); }
+    catch (err) { adminSetMsg('#adminHadithCatMsg', adminRpcError(err)); }
+  }
+
+  function adminLoadAdminTools() {
+    adminLoadContentRows();
+    adminLoadRadioRows();
+    adminLoadHadithCatRows();
+  }
+
+  function adminResetContentForm() {
+    const set = (sel, val) => { const el = $(sel); if (el) el.value = val; };
+    set('#adminContentId', '');
+    set('#adminContentTitle', '');
+    set('#adminContentBody', '');
+    set('#adminContentSource', '');
+    set('#adminContentSort', '0');
+    const pub = $('#adminContentPublished'); if (pub) pub.checked = true;
+    adminCancelBtn('#adminContentCancel', false);
+  }
+
+  function adminResetRadioForm() {
+    const set = (sel, val) => { const el = $(sel); if (el) el.value = val; };
+    set('#adminRadioId', '');
+    set('#adminRadioName', '');
+    set('#adminRadioUrl', '');
+    set('#adminRadioCategory', '');
+    set('#adminRadioSort', '0');
+    const en = $('#adminRadioEnabled'); if (en) en.checked = true;
+    adminCancelBtn('#adminRadioCancel', false);
+  }
+
+  function adminResetHadithCatForm() {
+    const set = (sel, val) => { const el = $(sel); if (el) el.value = val; };
+    set('#adminHadithCatId', '');
+    set('#adminHadithCatLabel', '');
+    set('#adminHadithCatKeywords', '');
+    set('#adminHadithCatSort', '0');
+    const en = $('#adminHadithCatEnabled'); if (en) en.checked = true;
+    adminCancelBtn('#adminHadithCatCancel', false);
+  }
+
+  async function adminAfterToolChange(loader, isRadioLike) {
+    if (isRadioLike) {
+      resetAdminExtras();
+      loadAdminExtras();
+    } else {
+      resetAdminExtras();
+      loadAdminExtras();
+    }
+    await loader();
+    await adminLoadAudit();
+    await adminLoadStats();
+  }
+
+  function initAdminTools() {
+    const contentForm = $('#adminContentForm');
+    if (contentForm) {
+      contentForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!adminRole || adminBusy) return;
+        adminSetMsg('#adminContentMsg', '');
+        const rawId = String(($('#adminContentId') || {}).value || '').trim();
+        const payload = {
+          p_id: rawId ? Number(rawId) : null,
+          p_section: String(($('#adminContentSection') || {}).value || 'fiqh'),
+          p_title: String(($('#adminContentTitle') || {}).value || '').trim(),
+          p_body: String(($('#adminContentBody') || {}).value || '').trim(),
+          p_source: String(($('#adminContentSource') || {}).value || '').trim(),
+          p_sort_order: Number(($('#adminContentSort') || {}).value || 0) || 0,
+          p_published: !!($('#adminContentPublished') || {}).checked
+        };
+        if (payload.p_title.length < 2) { adminSetMsg('#adminContentMsg', 'أدخل عنوانًا واضحًا للمادة.'); return; }
+        if (payload.p_body.length < 2) { adminSetMsg('#adminContentMsg', 'أدخل نص المادة.'); return; }
+        const submit = contentForm.querySelector('button[type="submit"]');
+        adminBusy = true;
+        if (submit) submit.disabled = true;
+        try {
+          await adminRpc('admin_content_save', payload);
+          adminResetContentForm();
+          toast(payload.p_id ? 'تم تحديث المادة' : 'تمت إضافة المادة');
+          await adminAfterToolChange(adminLoadContentRows, false);
+        } catch (err) {
+          adminSetMsg('#adminContentMsg', adminRpcError(err));
+        } finally {
+          adminBusy = false;
+          if (submit) submit.disabled = false;
+        }
+      });
+    }
+    const contentCancel = $('#adminContentCancel');
+    if (contentCancel) contentCancel.addEventListener('click', adminResetContentForm);
+    const contentList = $('#adminContentList');
+    if (contentList) {
+      contentList.addEventListener('click', async (e) => {
+        if (!adminRole || adminBusy) return;
+        const edit = e.target.closest('[data-admin-edit-content]');
+        if (edit) {
+          const row = ADMIN_EDIT.content.find((r) => String(r.id) === edit.getAttribute('data-admin-edit-content'));
+          if (!row) return;
+          const set = (sel, val) => { const el = $(sel); if (el) el.value = val; };
+          set('#adminContentId', String(row.id));
+          set('#adminContentSection', row.section);
+          set('#adminContentTitle', row.title || '');
+          set('#adminContentBody', row.body || '');
+          set('#adminContentSource', row.source || '');
+          set('#adminContentSort', String(row.sort_order || 0));
+          const pub = $('#adminContentPublished'); if (pub) pub.checked = !!row.published;
+          adminCancelBtn('#adminContentCancel', true);
+          adminSetMsg('#adminContentMsg', '');
+          const t = $('#adminContentTitle'); if (t) t.focus();
+          return;
+        }
+        const del = e.target.closest('[data-admin-del-content]');
+        if (!del) return;
+        const row = ADMIN_EDIT.content.find((r) => String(r.id) === del.getAttribute('data-admin-del-content'));
+        if (!row || !window.confirm('حذف مادة «' + row.title + '» نهائيًا؟')) return;
+        adminBusy = true;
+        del.disabled = true;
+        try {
+          await adminRpc('admin_content_delete', { p_id: Number(row.id) });
+          toast('تم حذف المادة');
+          if (String(($('#adminContentId') || {}).value || '') === String(row.id)) adminResetContentForm();
+          await adminAfterToolChange(adminLoadContentRows, false);
+        } catch (err) {
+          adminSetMsg('#adminContentMsg', adminRpcError(err));
+        } finally {
+          adminBusy = false;
+          del.disabled = false;
+        }
+      });
+    }
+
+    const radioForm = $('#adminRadioForm');
+    if (radioForm) {
+      radioForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!(adminRole === 'owner' || adminRole === 'admin') || adminBusy) return;
+        adminSetMsg('#adminRadioMsg', '');
+        const rawId = String(($('#adminRadioId') || {}).value || '').trim();
+        const payload = {
+          p_id: rawId ? Number(rawId) : null,
+          p_name: String(($('#adminRadioName') || {}).value || '').trim(),
+          p_url: String(($('#adminRadioUrl') || {}).value || '').trim(),
+          p_category: String(($('#adminRadioCategory') || {}).value || '').trim(),
+          p_sort_order: Number(($('#adminRadioSort') || {}).value || 0) || 0,
+          p_enabled: !!($('#adminRadioEnabled') || {}).checked
+        };
+        if (payload.p_name.length < 2) { adminSetMsg('#adminRadioMsg', 'أدخل اسم الإذاعة.'); return; }
+        if (!/^https:\/\/\S+$/i.test(payload.p_url)) { adminSetMsg('#adminRadioMsg', 'أدخل رابط بث مباشرًا يبدأ بـ https://'); return; }
+        const submit = radioForm.querySelector('button[type="submit"]');
+        adminBusy = true;
+        if (submit) submit.disabled = true;
+        try {
+          await adminRpc('admin_radio_save', payload);
+          adminResetRadioForm();
+          toast(payload.p_id ? 'تم تحديث الإذاعة' : 'تمت إضافة الإذاعة');
+          await adminAfterToolChange(adminLoadRadioRows, true);
+        } catch (err) {
+          adminSetMsg('#adminRadioMsg', adminRpcError(err));
+        } finally {
+          adminBusy = false;
+          if (submit) submit.disabled = false;
+        }
+      });
+    }
+    const radioCancel = $('#adminRadioCancel');
+    if (radioCancel) radioCancel.addEventListener('click', adminResetRadioForm);
+    const radioList = $('#adminRadioList');
+    if (radioList) {
+      radioList.addEventListener('click', async (e) => {
+        if (!(adminRole === 'owner' || adminRole === 'admin') || adminBusy) return;
+        const edit = e.target.closest('[data-admin-edit-radio]');
+        if (edit) {
+          const row = ADMIN_EDIT.radios.find((r) => String(r.id) === edit.getAttribute('data-admin-edit-radio'));
+          if (!row) return;
+          const set = (sel, val) => { const el = $(sel); if (el) el.value = val; };
+          set('#adminRadioId', String(row.id));
+          set('#adminRadioName', row.name || '');
+          set('#adminRadioUrl', row.url || '');
+          set('#adminRadioCategory', row.category || '');
+          set('#adminRadioSort', String(row.sort_order || 0));
+          const en = $('#adminRadioEnabled'); if (en) en.checked = !!row.enabled;
+          adminCancelBtn('#adminRadioCancel', true);
+          adminSetMsg('#adminRadioMsg', '');
+          const n = $('#adminRadioName'); if (n) n.focus();
+          return;
+        }
+        const del = e.target.closest('[data-admin-del-radio]');
+        if (!del) return;
+        const row = ADMIN_EDIT.radios.find((r) => String(r.id) === del.getAttribute('data-admin-del-radio'));
+        if (!row || !window.confirm('حذف إذاعة «' + row.name + '»؟')) return;
+        adminBusy = true;
+        del.disabled = true;
+        try {
+          await adminRpc('admin_radio_delete', { p_id: Number(row.id) });
+          toast('تم حذف الإذاعة');
+          if (String(($('#adminRadioId') || {}).value || '') === String(row.id)) adminResetRadioForm();
+          await adminAfterToolChange(adminLoadRadioRows, true);
+        } catch (err) {
+          adminSetMsg('#adminRadioMsg', adminRpcError(err));
+        } finally {
+          adminBusy = false;
+          del.disabled = false;
+        }
+      });
+    }
+
+    const hcatForm = $('#adminHadithCatForm');
+    if (hcatForm) {
+      hcatForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!(adminRole === 'owner' || adminRole === 'admin') || adminBusy) return;
+        adminSetMsg('#adminHadithCatMsg', '');
+        const rawId = String(($('#adminHadithCatId') || {}).value || '').trim();
+        const payload = {
+          p_id: rawId ? Number(rawId) : null,
+          p_label: String(($('#adminHadithCatLabel') || {}).value || '').trim(),
+          p_keywords: String(($('#adminHadithCatKeywords') || {}).value || '').trim(),
+          p_sort_order: Number(($('#adminHadithCatSort') || {}).value || 0) || 0,
+          p_enabled: !!($('#adminHadithCatEnabled') || {}).checked
+        };
+        if (payload.p_label.length < 2) { adminSetMsg('#adminHadithCatMsg', 'أدخل اسم التصنيف.'); return; }
+        if (payload.p_keywords.length < 2) { adminSetMsg('#adminHadithCatMsg', 'أدخل كلمات البحث المفتاحية.'); return; }
+        const submit = hcatForm.querySelector('button[type="submit"]');
+        adminBusy = true;
+        if (submit) submit.disabled = true;
+        try {
+          await adminRpc('admin_hadith_category_save', payload);
+          adminResetHadithCatForm();
+          toast(payload.p_id ? 'تم تحديث التصنيف' : 'تمت إضافة التصنيف');
+          await adminAfterToolChange(adminLoadHadithCatRows, true);
+        } catch (err) {
+          adminSetMsg('#adminHadithCatMsg', adminRpcError(err));
+        } finally {
+          adminBusy = false;
+          if (submit) submit.disabled = false;
+        }
+      });
+    }
+    const hcatCancel = $('#adminHadithCatCancel');
+    if (hcatCancel) hcatCancel.addEventListener('click', adminResetHadithCatForm);
+    const hcatList = $('#adminHadithCatList');
+    if (hcatList) {
+      hcatList.addEventListener('click', async (e) => {
+        if (!(adminRole === 'owner' || adminRole === 'admin') || adminBusy) return;
+        const edit = e.target.closest('[data-admin-edit-hcat]');
+        if (edit) {
+          const row = ADMIN_EDIT.hadithCats.find((r) => String(r.id) === edit.getAttribute('data-admin-edit-hcat'));
+          if (!row) return;
+          const set = (sel, val) => { const el = $(sel); if (el) el.value = val; };
+          set('#adminHadithCatId', String(row.id));
+          set('#adminHadithCatLabel', row.label || '');
+          set('#adminHadithCatKeywords', row.keywords || '');
+          set('#adminHadithCatSort', String(row.sort_order || 0));
+          const en = $('#adminHadithCatEnabled'); if (en) en.checked = !!row.enabled;
+          adminCancelBtn('#adminHadithCatCancel', true);
+          adminSetMsg('#adminHadithCatMsg', '');
+          const l = $('#adminHadithCatLabel'); if (l) l.focus();
+          return;
+        }
+        const del = e.target.closest('[data-admin-del-hcat]');
+        if (!del) return;
+        const row = ADMIN_EDIT.hadithCats.find((r) => String(r.id) === del.getAttribute('data-admin-del-hcat'));
+        if (!row || !window.confirm('حذف تصنيف «' + row.label + '»؟')) return;
+        adminBusy = true;
+        del.disabled = true;
+        try {
+          await adminRpc('admin_hadith_category_delete', { p_id: Number(row.id) });
+          toast('تم حذف التصنيف');
+          if (String(($('#adminHadithCatId') || {}).value || '') === String(row.id)) adminResetHadithCatForm();
+          await adminAfterToolChange(adminLoadHadithCatRows, true);
+        } catch (err) {
+          adminSetMsg('#adminHadithCatMsg', adminRpcError(err));
+        } finally {
+          adminBusy = false;
+          del.disabled = false;
+        }
+      });
+    }
   }
 
   function initAdminPanel() {
@@ -13615,6 +14126,17 @@
     }
   }
 
+  function sunnahRenderAdminCats() {
+    const box = $('#sunnahAdminCats');
+    if (!box) return;
+    const cats = (ADMIN_EXTRAS.hadithCats || []).filter((c) => c && c.label && c.keywords);
+    if (!cats.length) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = '<span>تصنيفات إضافية:</span>' + cats.map((c) =>
+      '<button class="sunnah-topic" type="button" data-sun-admin-cat="' + sunnahEsc(c.keywords) + '" title="' + sunnahEsc(c.keywords) + '">' + sunnahEsc(c.label) + '</button>'
+    ).join('');
+  }
+
   function sunnahRenderTopics() {
     const box = $('#sunnahTopics');
     const cat = SUNNAH_CAT();
@@ -13624,6 +14146,7 @@
       const count = topics && topics[t.id] ? topics[t.id].c : null;
       return '<button class="sunnah-topic" type="button" data-sun-topic="' + t.id + '"><strong>' + sunnahEsc(t.name) + '</strong><small>' + (count == null ? 'تحميل العدد…' : sunnahNum(count) + ' حديثًا') + '</small></button>';
     }).join('');
+    sunnahRenderAdminCats();
   }
 
   function sunnahHandleResultAction(btn) {
@@ -13787,6 +14310,16 @@
     if (topics) topics.addEventListener('click', (e) => {
       const b = e.target.closest('[data-sun-topic]');
       if (b) sunnahOpenTopic(b.getAttribute('data-sun-topic'), null);
+    });
+    const adminCats = $('#sunnahAdminCats');
+    if (adminCats) adminCats.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sun-admin-cat]');
+      if (!b) return;
+      const kw = b.getAttribute('data-sun-admin-cat') || '';
+      if (input) { input.value = kw; }
+      if (clearBtn) clearBtn.hidden = !kw;
+      if (suggest) suggest.hidden = true;
+      sunnahRunSearch();
     });
     const subs = $('#sunnahSubs');
     if (subs) subs.addEventListener('click', (e) => {
@@ -14252,6 +14785,8 @@
     initTrack();
     initVisitorStats();
     initAdminPanel();
+    initAdminTools();
+    initContentPage();
     initAnalytics();
     initRadioSync();
     initOfflineMode();

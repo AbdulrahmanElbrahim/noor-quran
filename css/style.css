@@ -8347,3 +8347,52 @@ kbd {
   .admin-staff-row { flex-wrap: wrap; }
   .sync-decision-actions .btn { width: 100%; }
 }
+
+/* ---------- المحتوى الإسلامي وإدارة المحتوى (v83) ---------- */
+.field textarea,
+.field select {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--gold-line);
+  background: var(--field);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.8;
+  width: 100%;
+}
+.field textarea { resize: vertical; min-height: 120px; }
+.field textarea:focus,
+.field select:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px var(--gold-soft);
+}
+.content-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.content-list { display: flex; flex-direction: column; gap: 14px; }
+.content-item { padding: 20px; }
+.content-item h2 { font-size: 17px; margin-bottom: 8px; }
+.content-body { white-space: pre-line; line-height: 2; color: var(--text); font-size: 15px; }
+.content-item .source-note { margin-top: 10px; }
+.content-empty { padding: 22px; }
+.content-empty strong { display: block; margin-bottom: 8px; }
+.content-empty p { color: var(--muted); font-size: 13px; line-height: 1.9; }
+.sunnah-admin-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 0 0 12px;
+}
+.sunnah-admin-cats > span { font-size: 11.5px; color: var(--muted-2); }
+.admin-tool-form { margin: 10px 0 4px; }
+.admin-tool-form .field { margin: 0; }
+.admin-tool-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.admin-check { flex-direction: row; align-items: center; gap: 8px; align-self: end; min-height: 44px; }
+.admin-check input { width: 18px; height: 18px; accent-color: var(--gold); }
+.admin-check > span { font-size: 13px; color: var(--text); }
+.admin-row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.footer-legal { display: inline-flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+@media (max-width: 720px) {
+  .admin-tool-actions .btn { flex: 1 1 auto; }
+}

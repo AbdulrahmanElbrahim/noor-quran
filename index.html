@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=82" />
+  <link rel="stylesheet" href="css/style.css?v=83" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -705,6 +705,7 @@
           <button class="btn btn-ghost sunnah-reset" id="sunnahReset" type="button">إعادة ضبط</button>
         </div>
 
+        <div class="sunnah-admin-cats" id="sunnahAdminCats" hidden></div>
         <div class="sunnah-topics" id="sunnahTopics" aria-label="التصنيفات الموضوعية"></div>
 
         <div class="sunnah-topic-view" id="sunnahTopicView" hidden>
@@ -1603,6 +1604,76 @@
             </div>
             <p class="panel-hint" id="adminServerNote">حالة الربط: غير مفعّل بعد.</p>
           </section>
+
+          <section class="admin-card card reveal" id="adminContentCard" aria-label="إدارة المحتوى الإسلامي" hidden>
+            <div class="panel-title"><h2>إدارة المحتوى الإسلامي</h2><span class="count-chip">لكل الطاقم</span></div>
+            <p class="panel-hint">المنشور فقط يظهر في صفحة «المحتوى الإسلامي». اذكر المصدر مع كل مادة، ولا تنشر نصًا أو حكمًا بلا مرجع موثّق.</p>
+            <form class="admin-tool-form" id="adminContentForm" novalidate>
+              <input type="hidden" id="adminContentId" />
+              <div class="form-grid">
+                <label class="field">
+                  <span>القسم</span>
+                  <select id="adminContentSection">
+                    <option value="fiqh">الفقه وأحكام العبادات</option>
+                    <option value="names">أسماء الله الحسنى</option>
+                    <option value="library">المكتبة الإسلامية</option>
+                  </select>
+                </label>
+                <label class="field"><span>العنوان</span><input id="adminContentTitle" type="text" maxlength="200" required /></label>
+                <label class="field field-wide"><span>النص</span><textarea id="adminContentBody" rows="5" maxlength="20000" required></textarea></label>
+                <label class="field"><span>المصدر (مستحسن)</span><input id="adminContentSource" type="text" maxlength="300" placeholder="مثال: سورة البقرة ٢٥٥ — تفسير ابن كثير" /></label>
+                <label class="field"><span>الترتيب</span><input id="adminContentSort" type="number" step="1" value="0" /></label>
+                <label class="field admin-check"><input id="adminContentPublished" type="checkbox" checked /><span>منشور</span></label>
+              </div>
+              <div class="admin-tool-actions">
+                <button class="btn btn-gold" type="submit">حفظ المادة</button>
+                <button class="btn btn-ghost" id="adminContentCancel" type="button" hidden>إلغاء التعديل</button>
+              </div>
+            </form>
+            <p class="form-error" id="adminContentMsg" role="alert"></p>
+            <div class="admin-staff-list" id="adminContentList"></div>
+          </section>
+
+          <section class="admin-card card reveal" id="adminRadiosCard" aria-label="إدارة الإذاعات" hidden>
+            <div class="panel-title"><h2>إدارة الإذاعات</h2><span class="count-chip">للمالك والمدير</span></div>
+            <p class="panel-hint">أضف إذاعة برابط بث مباشر https فقط أو عدّل/أوقف إذاعة مضافة. المفعّل يظهر في قائمة الإذاعات بالموقع مع بقية الإذاعات الأصلية.</p>
+            <form class="admin-tool-form" id="adminRadioForm" novalidate>
+              <input type="hidden" id="adminRadioId" />
+              <div class="form-grid">
+                <label class="field"><span>اسم الإذاعة</span><input id="adminRadioName" type="text" maxlength="120" required /></label>
+                <label class="field"><span>رابط البث (https)</span><input id="adminRadioUrl" type="url" dir="ltr" maxlength="500" placeholder="https://…" required /></label>
+                <label class="field"><span>التصنيف / الدولة</span><input id="adminRadioCategory" type="text" maxlength="120" placeholder="مثال: مصر، قراء" /></label>
+                <label class="field"><span>الترتيب</span><input id="adminRadioSort" type="number" step="1" value="0" /></label>
+                <label class="field admin-check"><input id="adminRadioEnabled" type="checkbox" checked /><span>مفعّلة</span></label>
+              </div>
+              <div class="admin-tool-actions">
+                <button class="btn btn-gold" type="submit">حفظ الإذاعة</button>
+                <button class="btn btn-ghost" id="adminRadioCancel" type="button" hidden>إلغاء التعديل</button>
+              </div>
+            </form>
+            <p class="form-error" id="adminRadioMsg" role="alert"></p>
+            <div class="admin-staff-list" id="adminRadioList"></div>
+          </section>
+
+          <section class="admin-card card reveal" id="adminHadithCatsCard" aria-label="إدارة تصنيفات الأحاديث" hidden>
+            <div class="panel-title"><h2>إدارة تصنيفات الأحاديث</h2><span class="count-chip">للمالك والمدير</span></div>
+            <p class="panel-hint">كل تصنيف يظهر كزر سريع أعلى موضوعات السنة، وعند الضغط عليه يُبحث بكلماته المفتاحية في كتب السنة.</p>
+            <form class="admin-tool-form" id="adminHadithCatForm" novalidate>
+              <input type="hidden" id="adminHadithCatId" />
+              <div class="form-grid">
+                <label class="field"><span>اسم التصنيف</span><input id="adminHadithCatLabel" type="text" maxlength="80" required /></label>
+                <label class="field"><span>كلمات البحث المفتاحية</span><input id="adminHadithCatKeywords" type="text" maxlength="300" placeholder="مثال: بر الوالدين" required /></label>
+                <label class="field"><span>الترتيب</span><input id="adminHadithCatSort" type="number" step="1" value="0" /></label>
+                <label class="field admin-check"><input id="adminHadithCatEnabled" type="checkbox" checked /><span>مفعّل</span></label>
+              </div>
+              <div class="admin-tool-actions">
+                <button class="btn btn-gold" type="submit">حفظ التصنيف</button>
+                <button class="btn btn-ghost" id="adminHadithCatCancel" type="button" hidden>إلغاء التعديل</button>
+              </div>
+            </form>
+            <p class="form-error" id="adminHadithCatMsg" role="alert"></p>
+            <div class="admin-staff-list" id="adminHadithCatList"></div>
+          </section>
         </div>
       </div>
     </section>
@@ -2143,6 +2214,21 @@
       </div>
     </section>
 
+    <!-- ================= المحتوى الإسلامي ================= -->
+    <section class="page" id="content" data-page="content" hidden>
+      <div class="container">
+        <div class="page-head reveal">
+          <div>
+            <span class="overline">محتوى موثّق المصدر</span>
+            <h1>المحتوى الإسلامي</h1>
+            <p>مواد تحريرية في الفقه وأسماء الله الحسنى والمكتبة الإسلامية، ينشرها فريق التحرير مع ذكر المصدر مع كل مادة. ما لا يُتحقق من مصدره لا يُنشر.</p>
+          </div>
+        </div>
+        <div class="tabs content-tabs" id="contentTabs" role="tablist" aria-label="أقسام المحتوى الإسلامي"></div>
+        <div class="content-list" id="contentList" aria-live="polite"></div>
+      </div>
+    </section>
+
     <!-- ================= المزيد ================= -->
     <section class="page" id="more" data-page="more" hidden>
       <div class="container">
@@ -2168,6 +2254,7 @@
           <a class="more-card card reveal" href="#prayer"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-compass"></use></svg></span><strong>الصلاة والقبلة</strong><small>مواقيت وأذان واتجاه القبلة</small></a>
           <a class="more-card card reveal" href="#azkar"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-beads"></use></svg></span><strong>الأذكار والأدعية</strong><small>الصباح والمساء والنوم</small></a>
           <a class="more-card card reveal" href="#ruqyah"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg></span><strong>الرقية الشرعية</strong><small>آيات وأدعية بالقراءة والاستماع</small></a>
+          <a class="more-card card reveal" href="#content"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span><strong>المحتوى الإسلامي</strong><small>الفقه وأسماء الله الحسنى والمكتبة بمصادرها</small></a>
           <a class="more-card card reveal" href="#tasbih"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star"></use></svg></span><strong>السبحة</strong><small>عدّاد إلكتروني محفوظ</small></a>
           <a class="more-card card reveal" href="#radio"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-radio"></use></svg></span><strong>الإذاعات</strong><small id="moreStationsCount">149 إذاعة قرآنية مباشرة</small></a>
           <a class="more-card card reveal" href="#zakat"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg></span><strong>الزكاة</strong><small>حساب النصاب والزكاة</small></a>
@@ -2188,9 +2275,7 @@
           <p>نُضيف المحتوى العلمي بمصادره الموثوقة تدريجيًا، مع الحفاظ على عمل التطبيق دون إنترنت.</p>
           <ul class="roadmap-list">
             <li><span>الحديث الشريف</span><span class="soon-tag">متاح الآن</span></li>
-            <li><span>الفقه وأحكام العبادات</span><span class="soon-tag">قريبًا</span></li>
-            <li><span>أسماء الله الحسنى</span><span class="soon-tag">قريبًا</span></li>
-            <li><span>المكتبة والتعليم الإسلامي</span><span class="soon-tag">قريبًا</span></li>
+            <li><span><a href="#content">المحتوى الإسلامي: الفقه وأسماء الله الحسنى والمكتبة</a></span><span class="soon-tag">يُحرَّر من لوحة الإدارة</span></li>
             <li><span>التحميل للاستماع دون إنترنت</span><span class="soon-tag">قريبًا</span></li>
           </ul>
           <p class="source-note">لا نعرض أي حديث أو حكم شرعي إلا بعد التحقق من مصدره وتخريجه.</p>
@@ -2257,7 +2342,7 @@
     </div>
     <div class="container footer-bottom">
       <span>© <span id="year">2026</span> نور الإسلام — رفيقك في يومك وعبادتك. إعداد: <a href="https://github.com/AbdulrahmanElbrahim" target="_blank" rel="noopener">عبدالرحمن إبراهيم</a></span>
-      <a href="#home">العودة للأعلى ↑</a>
+      <span class="footer-legal"><a href="about/">من نحن</a> · <a href="privacy/">سياسة الخصوصية</a> · <a href="contact/">اتصل بنا</a> · <a href="#home">العودة للأعلى ↑</a></span>
     </div>
   </footer>
 
@@ -2634,6 +2719,6 @@
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=82" defer></script>
+  <script src="js/app.js?v=83" defer></script>
 </body>
 </html>
