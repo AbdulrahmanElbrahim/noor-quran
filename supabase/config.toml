@@ -2,7 +2,7 @@
 # هذا الملف للربط والترحيلات المحلية، ولا يحتوي أي مفتاح سري.
 # المشروع المستهدف: noor-quran-prod (لا تستخدم المشروع القديم supabase-purple-chair).
 
-project_id = "noor-quran-prod"
+project_id = "ouclfegxiugbaocshlhj"
 
 [api]
 enabled = true
