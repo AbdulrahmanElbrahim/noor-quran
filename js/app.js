@@ -12744,6 +12744,35 @@
     });
   }
 
+  function pkceRecoveryPending() {
+    try {
+      const raw = localStorage.getItem('noor.cloud.auth-code-verifier');
+      const val = raw ? JSON.parse(raw) : '';
+      return typeof val === 'string' && /\/PASSWORD_RECOVERY$/.test(val);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function enterRecoveryMode() {
+    if (state.cloudRecovery) return;
+    state.cloudRecovery = true;
+    cloudSetError('#settingsRecoveryMsg', '');
+    if (location.hash !== '#settings') location.hash = '#settings';
+    setTimeout(() => {
+      toast('اختر كلمة مرور جديدة لحسابك');
+      const input = $('#settingsPasswordNew');
+      if (input) input.focus();
+    }, 350);
+  }
+
+  function showRecoveryLinkError() {
+    const msg = 'رابط استعادة كلمة المرور غير صالح أو منتهي الصلاحية — اطلب رابطًا جديدًا من صفحة الحساب.';
+    if (location.hash !== '#settings') location.hash = '#settings';
+    cloudSetError('#settingsRecoveryMsg', msg);
+    toast('رابط الاستعادة غير صالح أو منتهي الصلاحية — اطلب رابطًا جديدًا');
+  }
+
   function initCloud() {
     if (cloudReady) return cloudReady;
     const cfg = syncConfig();
@@ -12764,16 +12793,9 @@
     }
     cloudClient.auth.onAuthStateChange((event, session) => {
       mirrorCloudSession(session);
-      if (event === 'PASSWORD_RECOVERY') {
-        state.cloudRecovery = true;
-        if (location.hash !== '#settings') location.hash = '#settings';
-        setTimeout(() => {
-          toast('اختر كلمة مرور جديدة لحسابك');
-          const input = $('#settingsPasswordNew');
-          if (input) input.focus();
-        }, 350);
-      }
+      if (event === 'PASSWORD_RECOVERY') enterRecoveryMode();
       if (event === 'SIGNED_OUT') {
+        state.cloudRecovery = false;
         state.cloudProfile = null;
         state.cloudIdentities = [];
       }
@@ -12787,6 +12809,7 @@
       renderChallenges();
     });
     const legacy = syncSession();
+    const recoveryLink = pkceRecoveryPending() && /[?&]code=/.test(location.search);
     cloudReady = cloudClient.auth.getSession()
       .then(({ data }) => {
         let session = data && data.session;
@@ -12800,6 +12823,10 @@
       })
       .then((session) => {
         mirrorCloudSession(session);
+        if (recoveryLink) {
+          if (session) enterRecoveryMode();
+          else showRecoveryLinkError();
+        }
         return cloudClient;
       })
       .catch(() => cloudClient);
@@ -14340,6 +14367,7 @@
       forgot.disabled = true;
       try {
         await cloudForgot(email);
+        cloudSetError('#settingsRecoveryMsg', '');
         toast('أرسلنا رابط استعادة كلمة المرور إلى ' + email);
       } catch (err) {
         cloudSetError('#syncError', cloudErrorText(err));
