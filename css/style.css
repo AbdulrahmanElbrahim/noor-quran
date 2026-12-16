@@ -10496,3 +10496,31 @@ mark.uni-hl {
   .tafsir-search-panel { padding: 10px 14px 12px; }
   .tafsir-search-row .btn { flex: 0 0 auto; }
 }
+
+/* ================= المكتبة: المفضلة والتقسيم والمشاركة (v100) ================= */
+.lib-fav-filter {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  font-size: 12.5px;
+}
+.lib-fav-filter #libFavCount { font-size: 11px; opacity: 0.85; }
+.lib-fav-btn, .lib-share-btn, .lib-fav-card { display: inline-flex; align-items: center; gap: 6px; }
+.lib-fav-filter .icon, .lib-fav-btn .icon, .lib-share-btn .icon, .lib-fav-card .icon { width: 15px; height: 15px; flex: 0 0 auto; }
+.lib-fav-filter.is-active,
+.lib-fav-btn.is-fav,
+.lib-fav-card.is-fav {
+  color: var(--gold-text-strong);
+  border-color: var(--gold);
+  background: var(--gold-soft);
+}
+.lib-fav-filter.is-active .icon,
+.lib-fav-btn.is-fav .icon,
+.lib-fav-card.is-fav .icon { color: var(--gold-strong); }
+.lib-book .lib-fav-card { width: auto; }
+@media (max-width: 680px) {
+  .lib-fav-btn, .lib-share-btn { width: 100%; justify-content: center; }
+  .lib-book-actions .lib-fav-card { width: 100%; justify-content: center; }
+}

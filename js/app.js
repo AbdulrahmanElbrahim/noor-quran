@@ -12599,7 +12599,8 @@
   const LIB_SECTIONS = [
     { id: 'all', name: 'كل الكتب' },
     { id: 'tafsir', name: 'التفسير', desc: 'كتب التفسير المسندة إلى مؤلفيها' },
-    { id: 'hadith', name: 'الحديث', desc: 'كتب السنة المعتمدة بنصوصها ودرجاتها' },
+    { id: 'hadith', name: 'الحديث', desc: 'الصحيحان والأربعون النووية والقدسية والدهلوية بنصوصها ودرجاتها' },
+    { id: 'sunan', name: 'السنن', desc: 'السنن الأربعة وموطأ الإمام مالك بنصوصها ودرجاتها' },
     { id: 'fiqh', name: 'الفقه', desc: 'مواد فقهية منشورة بمصادرها' },
     { id: 'seerah', name: 'السيرة', desc: 'السيرة النبوية من الصحيحين' },
     { id: 'aqeedah', name: 'العقيدة', desc: 'العقيدة وأسماء الله الحسنى بأدلتها' },
@@ -12616,8 +12617,9 @@
     nawawi: 'الإمام يحيى بن شرف النووي',
     dehlawi: 'الشاه ولي الله الدهلوي'
   };
-  const LIB_STATE = { section: 'all', q: '' };
-  const LIB_READER = { bookId: '', q: '', surah: 1, hadithPage: 1, topic: 'all', chapter: 'all', reqSeq: 0 };
+  const LIB_SUNAN_KEYS = ['abudawud', 'tirmidhi', 'nasai', 'ibnmajah', 'malik'];
+  const LIB_STATE = { section: 'all', q: '', favOnly: false };
+  const LIB_READER = { bookId: '', q: '', surah: 1, hadithPage: 1, topic: 'all', chapter: 'all', reqSeq: 0, hashPart: '' };
   let libTafsirData = null;
   let LIB_HADITH = null;
   let LIB_SEERAH = null;
@@ -12665,7 +12667,7 @@
       cat.books.forEach((b) => {
         out.push({
           id: 'hadith-' + b.key,
-          section: 'hadith',
+          section: LIB_SUNAN_KEYS.indexOf(b.key) > -1 ? 'sunan' : 'hadith',
           type: 'hadith',
           bookKey: b.key,
           title: b.name,
@@ -12719,13 +12721,177 @@
     return out;
   }
 
-  function libraryBookFromHash() {
+  function libraryBookHash() {
     const raw = decodeURIComponent((location.hash || '').replace(/^#/, ''));
     const parts = raw.split('/');
-    return parts[0] === 'library' && parts[1] ? parts[1] : '';
+    return { id: parts[0] === 'library' && parts[1] ? parts[1] : '', part: parts[0] === 'library' && parts[2] ? parts.slice(2).join('/') : '' };
+  }
+
+  function libraryBookFromHash() {
+    return libraryBookHash().id;
+  }
+
+  function libFavIds() {
+    const raw = Store.get('libFavs', []);
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    raw.forEach((x) => { if (typeof x === 'string' && x && out.indexOf(x) === -1) out.push(x); });
+    return out.slice(0, 200);
+  }
+
+  function libIsFav(id) {
+    return !!id && libFavIds().indexOf(id) > -1;
+  }
+
+  function libToggleFav(id) {
+    const list = libFavIds();
+    const i = list.indexOf(id);
+    if (i > -1) list.splice(i, 1);
+    else list.unshift(id);
+    Store.set('libFavs', list.slice(0, 200));
+    return i === -1;
+  }
+
+  function libLastMap() {
+    const raw = Store.get('libLast', {});
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  }
+
+  function libSaveLast(book) {
+    if (!book || !book.id) return;
+    const map = libLastMap();
+    const rec = { at: Date.now() };
+    if (book.type === 'tafsir') rec.surah = LIB_READER.surah;
+    else if (book.type === 'hadith') { rec.topic = LIB_READER.topic; rec.hadithPage = LIB_READER.hadithPage; }
+    else rec.chapter = LIB_READER.chapter;
+    map[book.id] = rec;
+    const out = {};
+    Object.keys(map).sort((a, b) => (Number(map[b] && map[b].at) || 0) - (Number(map[a] && map[a].at) || 0)).slice(0, 40).forEach((k) => { out[k] = map[k]; });
+    Store.set('libLast', out);
+  }
+
+  function libRestoreLast(book) {
+    const rec = libLastMap()[book.id];
+    if (!rec || typeof rec !== 'object') return '';
+    if (book.type === 'tafsir') {
+      const n = clamp(Number(rec.surah) || 1, 1, 114);
+      if (n <= 1) return '';
+      LIB_READER.surah = n;
+      return 'سورة ' + ((SURAH_META[n - 1] || {}).name || '');
+    }
+    if (book.type === 'hadith') {
+      const topics = ((window.SUNNAH_CATALOG || {}).topics || []);
+      const topicOk = typeof rec.topic === 'string' && rec.topic !== 'all' && topics.some((t) => t.id === rec.topic);
+      LIB_READER.topic = topicOk ? rec.topic : 'all';
+      LIB_READER.hadithPage = Math.max(1, Number(rec.hadithPage) || 1);
+      if (!topicOk && LIB_READER.hadithPage <= 1) return '';
+      const t = topics.find((x) => x.id === LIB_READER.topic);
+      return 'الصفحة ' + arNum(LIB_READER.hadithPage) + (t ? ' — موضوع: ' + t.name : '');
+    }
+    if (typeof rec.chapter === 'string' && rec.chapter && rec.chapter !== 'all') {
+      if (book.type === 'seerah') {
+        const def = libSeerahDef();
+        const ch = def ? def.chapters.find((c) => c.id === rec.chapter) : null;
+        if (!ch) return '';
+        LIB_READER.chapter = ch.id;
+        return 'باب: ' + ch.title;
+      }
+      const items = Array.isArray(book.items) ? book.items : [];
+      const it = items.find((x) => String(x.id) === rec.chapter);
+      if (!it) return '';
+      LIB_READER.chapter = String(it.id);
+      return it.title || '';
+    }
+    return '';
+  }
+
+  function libCurrentPart(book) {
+    if (book.type === 'tafsir') return LIB_READER.surah > 1 ? String(LIB_READER.surah) : '';
+    if (book.type === 'hadith') {
+      if (LIB_READER.topic !== 'all') return 't:' + LIB_READER.topic;
+      if (LIB_READER.hadithPage > 1) return 'p:' + LIB_READER.hadithPage;
+      return '';
+    }
+    return LIB_READER.chapter !== 'all' ? 'c:' + encodeURIComponent(LIB_READER.chapter) : '';
+  }
+
+  function libSyncHash(book) {
+    const part = libCurrentPart(book);
+    LIB_READER.hashPart = part;
+    const raw = '#library/' + book.id + (part ? '/' + part : '');
+    if (location.hash !== raw && history.replaceState) {
+      try { history.replaceState(null, '', raw); } catch (e) {}
+    }
+  }
+
+  function libApplyPart(book, part) {
+    if (!part) return false;
+    if (book.type === 'tafsir') {
+      const n = Number(libDigits(part));
+      if (n >= 1 && n <= 114) { LIB_READER.surah = n; return true; }
+      return false;
+    }
+    if (book.type === 'hadith') {
+      if (part.indexOf('t:') === 0) {
+        const id = part.slice(2);
+        const topics = ((window.SUNNAH_CATALOG || {}).topics || []);
+        if (!topics.some((t) => t.id === id)) return false;
+        LIB_READER.topic = id;
+        LIB_READER.hadithPage = 1;
+        return true;
+      }
+      if (part.indexOf('p:') === 0) {
+        const n = Number(libDigits(part.slice(2)));
+        if (n >= 1) { LIB_READER.hadithPage = n; return true; }
+      }
+      return false;
+    }
+    if (part.indexOf('c:') === 0) {
+      LIB_READER.chapter = decodeURIComponent(part.slice(2)) || 'all';
+      return true;
+    }
+    return false;
+  }
+
+  function libShareUrl(book) {
+    const base = location.origin + location.pathname;
+    const part = libCurrentPart(book);
+    return base + '#library/' + book.id + (part ? '/' + part : '');
+  }
+
+  function libShareBook(book) {
+    const url = libShareUrl(book);
+    const done = () => toast('تم نسخ رابط الكتاب مع موضع القراءة الحالي');
+    const fail = () => toast('تعذر نسخ الرابط — انسخه يدويًا: ' + url, 4500);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done, () => fallbackCopyText(url, done, fail));
+    } else {
+      fallbackCopyText(url, done, fail);
+    }
+  }
+
+  function libPaintFavUI(book) {
+    const fav = !!(book && libIsFav(book.id));
+    const btn = $('#libFavBtn');
+    if (btn) {
+      btn.setAttribute('aria-pressed', fav ? 'true' : 'false');
+      btn.classList.toggle('is-fav', fav);
+      const lbl = $('#libFavBtnLabel');
+      if (lbl) lbl.textContent = fav ? 'في المفضلة' : 'أضف للمفضلة';
+      btn.title = fav ? 'إزالة الكتاب من قائمة المفضلة' : 'إضافة الكتاب إلى قائمة المفضلة';
+    }
+    const filter = $('#libFavFilter');
+    const count = $('#libFavCount');
+    const favN = libFavIds().length;
+    if (count) count.textContent = favN ? '(' + arNum(favN) + ')' : '';
+    if (filter) {
+      filter.setAttribute('aria-pressed', LIB_STATE.favOnly ? 'true' : 'false');
+      filter.classList.toggle('is-active', !!LIB_STATE.favOnly);
+    }
   }
 
   function libraryBookCard(b) {
+    const fav = libIsFav(b.id);
     return '<article class="card lib-book" data-book="' + esc(b.id) + '">' +
       '<div class="lib-book-top"><span class="lib-tag">' + esc(libSectionName(b.section)) + '</span><span class="lib-book-count">' + esc(b.countLabel || '') + '</span></div>' +
       '<h2 class="lib-book-title"><a href="#library/' + esc(b.id) + '">' + esc(b.title) + '</a></h2>' +
@@ -12735,6 +12901,7 @@
       '<div class="lib-book-actions">' +
         '<a class="btn btn-gold lib-read-btn" href="#library/' + esc(b.id) + '">اقرأ الكتاب</a>' +
         '<a class="btn btn-ghost" href="library/' + esc(b.id) + '/">صفحة مستقلة</a>' +
+        '<button class="btn btn-ghost lib-fav-card' + (fav ? ' is-fav' : '') + '" type="button" data-lib-fav="' + esc(b.id) + '" aria-pressed="' + (fav ? 'true' : 'false') + '" title="' + (fav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة') + '"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star"></use></svg><span>' + (fav ? 'في المفضلة' : 'المفضلة') + '</span></button>' +
       '</div>' +
     '</article>';
   }
@@ -12752,21 +12919,29 @@
       return '<button class="lib-tab' + (s.id === sec ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + (s.id === sec ? 'true' : 'false') + '" data-lib-sec="' + esc(s.id) + '">' + esc(s.name) + '<span class="lib-tab-count">' + arNum(n) + '</span></button>';
     }).join('');
     const q = sunnahNorm(LIB_STATE.q || '');
+    const favOnly = !!LIB_STATE.favOnly;
     const list = books.filter((b) => {
       if (sec !== 'all' && b.section !== sec) return false;
+      if (favOnly && !libIsFav(b.id)) return false;
       if (!q) return true;
       return sunnahNorm([b.title, b.author, b.desc, b.keywords, libSectionName(b.section), b.source].join(' ')).indexOf(q) > -1;
     });
+    if (favOnly) {
+      const favOrder = libFavIds();
+      list.sort((a, b) => favOrder.indexOf(a.id) - favOrder.indexOf(b.id));
+    }
     if (hint) {
       let h = 'معروض: ' + arNum(list.length) + ' من ' + arNum(books.length) + ' كتابًا ومادة.';
+      if (favOnly) h += ' (المفضلة فقط)';
       if (syncConfig() && !ADMIN_EXTRAS.loaded) h += ' جارٍ تحميل المحتوى المنشور…';
       hint.textContent = h;
     }
+    libPaintFavUI(null);
     if (!list.length) {
       grid.innerHTML = '';
       if (empty) {
         empty.hidden = false;
-        empty.innerHTML = '<strong>' + (q ? 'لا توجد كتب تطابق بحثك.' : 'لا توجد كتب في هذا القسم بعد.') + '</strong><p>' + (q ? 'جرّب كلمة أخرى أو اختر «كل الكتب».' : 'أقسام التفسير والحديث تعمل دائمًا، وأقسام الفقه والعقيدة تظهر فيها المواد المنشورة بمصادرها من لوحة الإدارة.') + '</p>';
+        empty.innerHTML = '<strong>' + (q ? 'لا توجد كتب تطابق بحثك.' : favOnly ? 'لا توجد كتب في المفضلة بعد.' : 'لا توجد كتب في هذا القسم بعد.') + '</strong><p>' + (q ? 'جرّب كلمة أخرى أو اختر «كل الكتب».' : favOnly ? 'اضغط زر «المفضلة» على أي كتاب لإضافته هنا.' : 'أقسام التفسير والحديث والسنن تعمل دائمًا، وأقسام الفقه والعقيدة تظهر فيها المواد المنشورة بمصادرها من لوحة الإدارة.') + '</p>';
       }
     } else {
       if (empty) empty.hidden = true;
@@ -12781,20 +12956,22 @@
     const reader = $('#libraryReader');
     if (!catalogBox || !reader) return;
     const books = libCatalog();
-    const id = libraryBookFromHash();
-    const book = id ? books.find((b) => b.id === id) : null;
+    const loc = libraryBookHash();
+    const book = loc.id ? books.find((b) => b.id === loc.id) : null;
     if (book) {
       catalogBox.hidden = true;
       reader.hidden = false;
-      openLibraryBook(book);
+      openLibraryBook(book, loc.part);
       return;
     }
+    LIB_READER.bookId = '';
     reader.hidden = true;
     catalogBox.hidden = false;
     renderLibraryCatalog(books);
   }
 
-  function openLibraryBook(book) {
+  function openLibraryBook(book, part) {
+    part = part || '';
     if (LIB_READER.bookId !== book.id) {
       LIB_READER.bookId = book.id;
       LIB_READER.q = '';
@@ -12802,9 +12979,23 @@
       LIB_READER.hadithPage = 1;
       LIB_READER.topic = 'all';
       LIB_READER.chapter = 'all';
+      LIB_READER.hashPart = '';
       const bs = $('#libBookSearch');
       if (bs) bs.value = '';
+      if (part) {
+        if (libApplyPart(book, part)) toast('تم فتح الموضع المشار إليه في الرابط');
+        LIB_READER.hashPart = part;
+      } else {
+        const note = libRestoreLast(book);
+        if (note) toast('تمت استعادة آخر موضع قراءة في ' + book.title + ' — ' + note, 3600);
+      }
+    } else if (part && part !== LIB_READER.hashPart) {
+      if (libApplyPart(book, part)) toast('تم فتح الموضع المشار إليه في الرابط');
+      LIB_READER.hashPart = part;
     }
+    LIB_READER.q = LIB_READER.q || '';
+    libPaintFavUI(book);
+    libSaveLast(book);
     const sec = $('#libBookSection'); if (sec) sec.textContent = 'المكتبة الإسلامية — ' + libSectionName(book.section);
     const title = $('#libBookTitle'); if (title) title.textContent = book.title;
     const meta = $('#libBookMeta'); if (meta) meta.textContent = [book.author, book.countLabel].filter(Boolean).join(' • ');
@@ -12979,6 +13170,8 @@
     LIB_READER.topic = 'all';
     LIB_READER.q = '';
     LIB_READER.hadithPage = Math.floor(idx / 20) + 1;
+    libSaveLast(book);
+    libSyncHash(book);
     const bs = $('#libBookSearch'); if (bs) bs.value = '';
     const sel = $('#libBookChapter'); if (sel) sel.value = 'all';
     renderHadithBody(book);
@@ -13101,6 +13294,26 @@
         renderLibraryCatalog(libCatalog());
       });
     }
+    const favFilter = $('#libFavFilter');
+    if (favFilter) {
+      favFilter.addEventListener('click', () => {
+        LIB_STATE.favOnly = !LIB_STATE.favOnly;
+        renderLibraryCatalog(libCatalog());
+      });
+    }
+    const grid = $('#libGrid');
+    if (grid) {
+      grid.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-lib-fav]');
+        if (!btn) return;
+        const id = btn.getAttribute('data-lib-fav');
+        const book = libCatalog().find((b) => b.id === id);
+        if (!book) return;
+        const added = libToggleFav(id);
+        toast(added ? 'أُضيف «' + book.title + '» إلى المفضلة' : 'أُزيل «' + book.title + '» من المفضلة');
+        renderLibraryCatalog(libCatalog());
+      });
+    }
     const back = $('#libBack');
     if (back) back.addEventListener('click', () => { location.hash = '#library'; });
     const bookSearch = $('#libBookSearch');
@@ -13118,16 +13331,24 @@
         const v = chapter.value;
         if (book.type === 'tafsir') {
           LIB_READER.surah = clamp(Number(v) || 1, 1, 114);
+          libSaveLast(book);
+          libSyncHash(book);
           renderTafsirReader(book);
         } else if (book.type === 'hadith') {
           LIB_READER.topic = v.indexOf('topic:') === 0 ? v.slice(6) : 'all';
           LIB_READER.hadithPage = 1;
+          libSaveLast(book);
+          libSyncHash(book);
           renderHadithBody(book);
         } else if (book.type === 'seerah') {
           LIB_READER.chapter = v || 'all';
+          libSaveLast(book);
+          libSyncHash(book);
           renderSeerahBody(book);
         } else if (book.type === 'db') {
           LIB_READER.chapter = v || 'all';
+          libSaveLast(book);
+          libSyncHash(book);
           renderDbBody(book);
         }
       });
@@ -13140,6 +13361,8 @@
         const pageBtn = e.target.closest('[data-lib-hpage]');
         if (pageBtn && book.type === 'hadith') {
           LIB_READER.hadithPage = Number(pageBtn.getAttribute('data-lib-hpage')) || 1;
+          libSaveLast(book);
+          libSyncHash(book);
           renderHadithBody(book);
           const body = $('#libReaderBody');
           if (body) body.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -13148,6 +13371,8 @@
         const surahBtn = e.target.closest('#libPrevSurah, #libNextSurah');
         if (surahBtn && book.type === 'tafsir') {
           LIB_READER.surah = clamp(LIB_READER.surah + (surahBtn.id === 'libNextSurah' ? 1 : -1), 1, 114);
+          libSaveLast(book);
+          libSyncHash(book);
           renderTafsirReader(book);
         }
       });
@@ -13164,6 +13389,12 @@
           return;
         }
         if (e.target.closest('#libJumpGo') && book.type === 'hadith') libJumpToHadith(book);
+        if (e.target.closest('#libShareBtn')) libShareBook(book);
+        if (e.target.closest('#libFavBtn')) {
+          const added = libToggleFav(book.id);
+          libPaintFavUI(book);
+          toast(added ? 'أُضيف «' + book.title + '» إلى المفضلة' : 'أُزيل «' + book.title + '» من المفضلة');
+        }
       });
       reader.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' || !e.target || e.target.id !== 'libJumpNum') return;
@@ -14791,6 +15022,7 @@
       quranBookmarks: quranMarks.bookmarks.map((b) => ({ surah: b.surah, ayah: b.ayah, page: b.page || 0, at: b.at || 0 })),
       quranNotes: Object.assign({}, quranMarks.notes),
       sunnahFavs: sunnahFavs(),
+      libFavs: libFavIds(),
       sunnahLast: sunnahLastRead(),
       sunnahLastSection: Store.get('sunnahLastSection', null),
       azkar: (() => {
@@ -14915,6 +15147,15 @@
     return { date: base.date || '', counts: counts, completed: completed, history: kept };
   }
 
+  function mergeLibFavs(local, remote) {
+    const out = [];
+    (Array.isArray(local) ? local : []).concat(Array.isArray(remote) ? remote : []).forEach((x) => {
+      if (typeof x !== 'string' || !x || out.indexOf(x) > -1) return;
+      out.push(x);
+    });
+    return out.slice(0, 200);
+  }
+
   function mergeSunnahFavs(local, remote) {
     const out = [];
     const seen = {};
@@ -14954,6 +15195,7 @@
           .filter((r) => /^\d{1,3}:\d{1,3}$/.test(r))
       )).slice(0, 500),
       sunnahFavs: mergeSunnahFavs(local.sunnahFavs, remote.sunnahFavs),
+      libFavs: mergeLibFavs(local.libFavs, remote.libFavs),
       sunnahLast: syncPickNewer(local.sunnahLast, remote.sunnahLast, 'at'),
       sunnahLastSection: syncPickNewer(local.sunnahLastSection, remote.sunnahLastSection, 'at'),
       azkar: mergeAzkarData(local.azkar, remote.azkar),
@@ -15053,6 +15295,14 @@
       });
       if (notesChanged) {
         Store.set('quranNotes', quranMarks.notes);
+        result.changed = true;
+      }
+    }
+    if (Array.isArray(data.libFavs)) {
+      const current = JSON.stringify(libFavIds());
+      const merged = mergeLibFavs(libFavIds(), data.libFavs);
+      if (JSON.stringify(merged) !== current) {
+        Store.set('libFavs', merged);
         result.changed = true;
       }
     }
@@ -15305,6 +15555,8 @@
     quranFav.ayat.clear();
     saveQuranFav();
     Store.set('sunnahFavs', []);
+    Store.set('libFavs', []);
+    Store.set('libLast', {});
     Store.set('sunnahLast', null);
     Store.set('sunnahLastSection', null);
     Store.set('azkar', null);
