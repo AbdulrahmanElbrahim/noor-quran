@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=90" />
+  <link rel="stylesheet" href="css/style.css?v=91" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -478,6 +478,19 @@
               </div>
             </div>
             <label class="select-box">
+              <span>سرعة التلاوة</span>
+              <select id="surahRate" aria-label="سرعة تلاوة السورة">
+                <option value="0.75">٠٫٧٥×</option>
+                <option value="1" selected>١×</option>
+                <option value="1.25">١٫٢٥×</option>
+                <option value="1.5">١٫٥×</option>
+              </select>
+            </label>
+            <div class="tool-stack">
+              <span>بعد انتهاء السورة</span>
+              <button class="mode-btn" id="surahAutoNext" type="button" aria-pressed="true" title="الانتقال تلقائيًا إلى السورة التالية بعد انتهاء التلاوة">انتقال تلقائي</button>
+            </div>
+            <label class="select-box">
               <span>الخط</span>
               <select id="quranFontSelect" aria-label="اختيار خط المصحف">
                 <option value="hafs">مصحف المدينة</option>
@@ -614,13 +627,22 @@
 
             <div class="mushaf-body">
               <div class="page-bar" id="pageBar" hidden>
-                <button class="page-btn flip" id="prevPage" type="button" aria-label="الصفحة السابقة">
-                  <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
-                </button>
-                <span id="pageLabel" aria-live="polite">صفحة ١ من ٦٠٤</span>
-                <button class="page-btn" id="nextPage" type="button" aria-label="الصفحة التالية">
-                  <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
-                </button>
+                <div class="page-nav">
+                  <button class="page-btn flip" id="prevPage" type="button" aria-label="الصفحة السابقة">
+                    <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
+                  </button>
+                  <span id="pageLabel" aria-live="polite">صفحة ١ من ٦٠٤</span>
+                  <button class="page-btn" id="nextPage" type="button" aria-label="الصفحة التالية">
+                    <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
+                  </button>
+                </div>
+                <div class="page-tools">
+                  <input class="page-jump-input" id="pageJump" type="text" inputmode="numeric" maxlength="3" placeholder="رقم الصفحة" aria-label="رقم الصفحة للانتقال إليها" autocomplete="off" />
+                  <button class="btn btn-ghost" id="pageJumpBtn" type="button">انتقال</button>
+                  <button class="btn btn-ghost" id="pageResumeBtn" type="button" title="العودة إلى آخر موضع قراءة محفوظ">آخر موضع</button>
+                  <button class="btn btn-ghost" id="pageBookmarkSave" type="button" aria-pressed="false" title="حفظ موضع القراءة الحالي كعلامة مرجعية">حفظ علامة</button>
+                  <button class="btn btn-ghost" id="pageBookmarkGo" type="button" hidden title="العودة إلى العلامة المحفوظة">العلامة</button>
+                </div>
               </div>
               <div class="mushaf-frame notranslate" translate="no">
                 <span class="frame-corner fc-tl" aria-hidden="true"></span>
@@ -2759,6 +2781,7 @@
         <div class="tafsir-foot-actions">
           <button class="text-btn" id="tafsirFavAyah" type="button" aria-pressed="false">حفظ الآية في المفضلة</button>
           <button class="text-btn" id="tafsirGotoPage" type="button">فتح صفحة المصحف</button>
+          <button class="text-btn" id="tafsirCopyLink" type="button">نسخ رابط الآية</button>
           <button class="btn btn-gold" id="tafsirShareAyah" type="button">مشاركة الآية</button>
         </div>
       </div>
@@ -2949,10 +2972,10 @@
   <script src="js/data/tafsirs.js" defer></script>
   <script src="js/data/languages.js" defer></script>
   <script src="js/data/sunnah/catalog.js" defer></script>
-  <script src="js/data/library.js?v=90" defer></script>
+  <script src="js/data/library.js?v=91" defer></script>
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=90" defer></script>
+  <script src="js/app.js?v=91" defer></script>
 </body>
 </html>
