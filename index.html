@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=89" />
+  <link rel="stylesheet" href="css/style.css?v=90" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -152,6 +152,10 @@
       </nav>
 
       <div class="header-actions">
+        <a class="icon-btn" id="searchQuick" href="#search" aria-label="البحث الموحد" data-tip="البحث الموحد">
+          <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
+          <span class="btn-caption" aria-hidden="true">بحث</span>
+        </a>
         <button class="icon-btn" id="langBtn" type="button" aria-label="لغة الموقع" aria-haspopup="dialog" data-tip="اللغة">
           <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-globe"></use></svg>
           <span class="btn-caption" aria-hidden="true">اللغة</span>
@@ -324,6 +328,7 @@
           <a class="tool-link" href="#tasbih"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star"></use></svg></span><strong>السبحة</strong><small>عدّاد محفوظ</small></a>
           <a class="tool-link" href="#zakat"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg></span><strong>الزكاة</strong><small>حاسبة النصاب</small></a>
           <a class="tool-link" href="#ramadan"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-mosque"></use></svg></span><strong>رمضان</strong><small>سحور وإفطار</small></a>
+          <a class="tool-link" href="#search"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg></span><strong>البحث</strong><small>قرآن وحديث وكتب</small></a>
           <a class="tool-link" href="#more"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-menu"></use></svg></span><strong>المزيد</strong><small>كل الأقسام</small></a>
         </div>
 
@@ -2288,6 +2293,45 @@
       </div>
     </section>
 
+    <!-- ================= البحث الذكي الموحد ================= -->
+    <section class="page" id="search" data-page="search" hidden>
+      <div class="container">
+        <div class="page-head reveal">
+          <div>
+            <span class="overline">بحث في كل مصادر المنصة</span>
+            <h1>البحث الذكي الموحد</h1>
+            <p>ابحث بكلمة أو جملة في القرآن الكريم والتفسير والسنة النبوية والأذكار والأدعية وكتب المكتبة. تُصنَّف النتائج حسب المصدر، ويظهر مصدر كل نتيجة، مع اقتراح مواضيع وكتب ذات صلة.</p>
+          </div>
+          <div class="page-head-actions">
+            <a class="btn btn-ghost" href="#sunnah">بحث السنة المتقدم</a>
+            <a class="btn btn-ghost" href="#library">المكتبة الإسلامية</a>
+          </div>
+        </div>
+
+        <div class="card lib-toolbar uni-toolbar reveal">
+          <div class="uni-search-row">
+            <label class="search-box uni-search-box">
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
+              <input type="search" id="uniQuery" placeholder="اكتب كلمة أو جملة… مثال: الصبر، الصلاة، آية الكرسي، أو رقم حديث" aria-label="عبارة البحث الموحد" autocomplete="off" spellcheck="false" enterkeyhint="search" />
+            </label>
+            <button class="btn btn-gold" id="uniSearchBtn" type="button">ابحث</button>
+          </div>
+          <div class="uni-opts">
+            <label class="uni-opt">
+              <span>تفسير البحث</span>
+              <select id="uniTafsirSel" aria-label="اختر التفسير المطلوب البحث فيه"></select>
+            </label>
+            <span class="uni-status" id="uniStatus" role="status" aria-live="polite"></span>
+          </div>
+          <p class="panel-hint" id="uniHint">البحث يشمل: القرآن الكريم، والتفسير، وكتب السنة العشرة، والأذكار، والأدعية اليومية، وكتب المكتبة والمواد المنشورة بمصادرها. البحث في التفسير وكتب السنة يحتاج اتصالًا بالإنترنت في أول مرة ثم تبقى البيانات محفوظة أثناء زيارتك.</p>
+        </div>
+
+        <div class="lib-tabs" id="uniTabs" role="tablist" aria-label="تصنيف النتائج حسب المصدر"></div>
+        <div class="uni-results" id="uniResults" aria-live="polite"></div>
+        <div class="uni-related" id="uniRelated"></div>
+      </div>
+    </section>
+
     <!-- ================= لوحتي ================= -->
     <section class="page" id="dashboard" data-page="dashboard" hidden>
       <div class="container">
@@ -2424,6 +2468,7 @@
           <a class="more-card card reveal" href="#ruqyah"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg></span><strong>الرقية الشرعية</strong><small>آيات وأدعية بالقراءة والاستماع</small></a>
           <a class="more-card card reveal" href="#content"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span><strong>المحتوى الإسلامي</strong><small>الفقه وأسماء الله الحسنى والمكتبة بمصادرها</small></a>
           <a class="more-card card reveal" href="#library"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span><strong>المكتبة الإسلامية</strong><small>تفسير وحديث وفقه وسيرة وعقيدة بمصادرها</small></a>
+          <a class="more-card card reveal" href="#search"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg></span><strong>البحث الذكي الموحد</strong><small>قرآن وتفسير وسنة وأذكار وأدعية وكتب بمصادرها</small></a>
           <a class="more-card card reveal" href="#tasbih"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star"></use></svg></span><strong>السبحة</strong><small>عدّاد إلكتروني محفوظ</small></a>
           <a class="more-card card reveal" href="#radio"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-radio"></use></svg></span><strong>الإذاعات</strong><small id="moreStationsCount">149 إذاعة قرآنية مباشرة</small></a>
           <a class="more-card card reveal" href="#zakat"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg></span><strong>الزكاة</strong><small>حساب النصاب والزكاة</small></a>
@@ -2490,6 +2535,7 @@
         <a href="#dashboard">لوحتي وتقارير تقدمي</a>
         <a href="#quran">المصحف</a>
         <a href="#library">المكتبة الإسلامية</a>
+        <a href="#search">البحث الذكي الموحد</a>
         <a href="#radio">الإذاعات</a>
         <a href="#prayer">مواقيت الصلاة</a>
         <a href="#azkar">الأذكار</a>
@@ -2903,10 +2949,10 @@
   <script src="js/data/tafsirs.js" defer></script>
   <script src="js/data/languages.js" defer></script>
   <script src="js/data/sunnah/catalog.js" defer></script>
-  <script src="js/data/library.js?v=89" defer></script>
+  <script src="js/data/library.js?v=90" defer></script>
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=89" defer></script>
+  <script src="js/app.js?v=90" defer></script>
 </body>
 </html>

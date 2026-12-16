@@ -8810,3 +8810,170 @@ kbd {
   .lib-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
   .lib-tab { flex: 0 0 auto; }
 }
+
+/* ================= البحث الذكي الموحد (v90) ================= */
+.uni-toolbar { gap: 10px; }
+.uni-search-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.lib-toolbar.uni-toolbar .uni-search-box {
+  flex: 1 1 260px;
+  width: auto;
+  min-width: 0;
+  margin-bottom: 0 !important;
+}
+.uni-search-row .btn { flex: 0 0 auto; }
+.uni-opts {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.uni-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.uni-opt select {
+  max-width: 240px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--gold-line);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+}
+.uni-status { font-size: 12.5px; font-weight: 700; color: var(--gold-text); }
+.uni-results {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 14px;
+}
+.uni-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.uni-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--gold-line);
+}
+.uni-group-head h2 { margin: 0; font-size: 19px; }
+.uni-group-count {
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--gold-line);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+.uni-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+}
+.uni-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.uni-src-badge {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--gold-text-strong);
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-line);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.uni-cat-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+.uni-card .source-note { margin: 0; font-size: 11.5px; }
+.uni-ayah-text {
+  margin: 0;
+  font-family: var(--font-uthmani);
+  font-size: 21px;
+  line-height: 2.1;
+  color: var(--text-strong);
+}
+.uni-ayah-ref {
+  margin: 0;
+  font-family: var(--font-uthmani);
+  font-size: 18px;
+  line-height: 2;
+  color: var(--text-strong);
+}
+.uni-text { margin: 0; font-size: 14.5px; line-height: 2; color: var(--text); }
+.uni-fadl { margin: 0; font-size: 12.5px; line-height: 1.9; color: var(--muted); }
+mark.uni-hl {
+  background: var(--gold-soft);
+  color: var(--gold-text-strong);
+  border-radius: 4px;
+  padding: 0 2px;
+}
+.uni-card-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 2px;
+}
+.uni-card-actions .btn { padding: 8px 14px; font-size: 12.5px; }
+.uni-more-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 4px;
+}
+.uni-none { margin: 0; }
+.uni-warn { margin: 0; font-weight: 700; color: var(--gold-text); }
+.uni-related {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+.uni-related-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+}
+.uni-related-card h3 { margin: 0; font-size: 15px; }
+.uni-related-card .panel-hint { margin: 0; }
+.uni-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.uni-chip { text-decoration: none; }
+.uni-chip.is-strong {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  color: var(--gold-text-strong);
+}
+.verse.is-uni-hit {
+  background: var(--gold-soft);
+  border-radius: 8px;
+  box-shadow: 0 0 0 3px var(--gold-line);
+  transition: background 0.3s, box-shadow 0.3s;
+}
+@media (max-width: 640px) {
+  .uni-search-row { flex-direction: column; }
+  .uni-search-row .btn { width: 100%; }
+  .uni-ayah-text { font-size: 18px; }
+  .uni-opt select { max-width: 100%; }
+  .uni-group-head h2 { font-size: 17px; }
+}

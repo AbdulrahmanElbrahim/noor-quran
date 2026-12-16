@@ -390,6 +390,7 @@
     wird: 'الورد وخطة الختمة — نور الإسلام',
     dashboard: 'لوحتي وتقارير تقدمي — نور الإسلام',
     library: 'المكتبة الإسلامية — تفسير وحديث وفقه وسيرة وعقيدة — نور الإسلام',
+    search: 'البحث الذكي الموحد — القرآن والتفسير والسنة والأذكار والأدعية والكتب — نور الإسلام',
     quiz: 'اختبار القرآن الكريم — نور الإسلام',
     zakat: 'حاسبة الزكاة والصدقات — نور الإسلام',
     ramadan: 'رمضان والصيام — نور الإسلام',
@@ -782,7 +783,7 @@
 
   /* ------------------------- التنقل ------------------------- */
 
-  const PAGES = ['home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'dashboard', 'library', 'quiz', 'zakat', 'ramadan', 'challenges', 'content', 'more', 'account', 'profile', 'settings', 'admin', 'download'];
+  const PAGES = ['home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'dashboard', 'library', 'search', 'quiz', 'zakat', 'ramadan', 'challenges', 'content', 'more', 'account', 'profile', 'settings', 'admin', 'download'];
 
   function showPage(page) {
     if (PAGES.indexOf(page) === -1) page = 'home';
@@ -842,6 +843,7 @@
     if (page === 'wird') renderWird();
     if (page === 'dashboard') renderProgressPage();
     if (page === 'library') renderLibraryPage();
+    if (page === 'search') searchOnShow();
     if (page === 'quiz') renderQuizPage();
     if (page === 'zakat') renderZakat(true);
     if (page === 'ramadan') {
@@ -10828,6 +10830,1011 @@
     }
   }
 
+  /* ------------------------- البحث الذكي الموحد (v90) ------------------------- */
+
+  const UNI_SECTIONS = [
+    { id: 'all', name: 'الكل' },
+    { id: 'quran', name: 'القرآن الكريم' },
+    { id: 'tafsir', name: 'التفسير' },
+    { id: 'hadith', name: 'السنة النبوية' },
+    { id: 'azkar', name: 'الأذكار' },
+    { id: 'duas', name: 'الأدعية' },
+    { id: 'books', name: 'الكتب والمقالات' }
+  ];
+  const UNI_SRC_LABEL = { quran: 'القرآن الكريم', tafsir: 'التفسير', hadith: 'السنة النبوية', azkar: 'الأذكار', duas: 'الأدعية', books: 'الكتب والمقالات' };
+  const UNI_PAGE = 8;
+  const UNI_HADITH_CAP = 80;
+  const UNI_TAFSIR_CAP = 300;
+  const UNI_DB_BOOK = { fiqh: 'db-fiqh', aqeedah: 'db-aqeedah', names: 'db-names', seerah: 'db-seerah', library: 'db-library' };
+  const UNI_SUGGESTIONS = ['الصبر', 'الصلاة', 'آية الكرسي', 'بر الوالدين', 'أسماء الله الحسنى', 'فضل الذكر', 'الاستغفار', 'الزكاة'];
+  const UNI = {
+    q: '', sec: 'all', tafsirSlug: '', cores: [], qCores: [], tokens: [], parsed: null,
+    results: { quran: [], tafsir: [], hadith: [], azkar: [], duas: [], books: [] },
+    loading: { quran: false, tafsir: false, hadith: false, azkar: false, duas: false, books: false },
+    notes: { tafsir: '', hadith: '' },
+    scanned: { tafsir: 0, tafsirErr: 0, hadith: 0, hadithTotal: 0 },
+    shown: { quran: UNI_PAGE, tafsir: UNI_PAGE, hadith: UNI_PAGE, azkar: UNI_PAGE, duas: UNI_PAGE, books: UNI_PAGE },
+    hadithFound: 0, tafsirFound: 0, related: null, ran: false, seq: 0, timer: null, bound: false
+  };
+  let UNI_QURAN_IDX = null;
+
+  function uniNormMap(raw) {
+    const src = String(raw || '');
+    let norm = '';
+    const map = [];
+    for (let i = 0; i < src.length; i++) {
+      let ch = src[i];
+      if (/[\u064B-\u0652\u0670\u0640]/.test(ch)) continue;
+      if (/[أإآٱ]/.test(ch)) ch = 'ا';
+      else if (ch === 'ى') ch = 'ي';
+      else if (ch === 'ة') ch = 'ه';
+      else if (/[٠-٩]/.test(ch)) ch = String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch));
+      else if (!/[\p{L}\p{N}\s]/u.test(ch)) ch = ' ';
+      for (let k = 0; k < ch.length; k++) {
+        const c = ch[k];
+        if (c === ' ') {
+          if (!norm) continue;
+          if (norm[norm.length - 1] === ' ') continue;
+        }
+        norm += c;
+        map.push(i);
+      }
+    }
+    while (norm && norm[norm.length - 1] === ' ') { norm = norm.slice(0, -1); map.pop(); }
+    return { norm: norm, map: map };
+  }
+
+  function uniHighlight(raw, cores) {
+    const text = String(raw || '');
+    if (!cores || !cores.length) return esc(text);
+    const nm = uniNormMap(text);
+    const norm = nm.norm;
+    if (!norm) return esc(text);
+    const spans = [];
+    for (let c = 0; c < cores.length; c++) {
+      const vs = cores[c];
+      for (let v = 0; v < vs.length; v++) {
+        const tok = vs[v];
+        if (!tok || tok.length < 2) continue;
+        let at = norm.indexOf(tok);
+        let guard = 0;
+        while (at !== -1 && guard < 40) {
+          spans.push([at, at + tok.length]);
+          at = norm.indexOf(tok, at + tok.length);
+          guard++;
+        }
+      }
+    }
+    if (!spans.length) return esc(text);
+    spans.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    const merged = [];
+    spans.forEach((s) => {
+      const last = merged[merged.length - 1];
+      if (last && s[0] <= last[1]) last[1] = Math.max(last[1], s[1]);
+      else merged.push([s[0], s[1]]);
+    });
+    let out = '';
+    let pos = 0;
+    merged.forEach((sp) => {
+      const startOrig = nm.map[sp[0]];
+      let endOrig = nm.map[sp[1] - 1] + 1;
+      while (endOrig < text.length && /[\u064B-\u0652\u0670\u0640]/.test(text[endOrig])) endOrig++;
+      if (startOrig < pos) return;
+      out += esc(text.slice(pos, startOrig)) + '<mark class="uni-hl">' + esc(text.slice(startOrig, endOrig)) + '</mark>';
+      pos = endOrig;
+    });
+    out += esc(text.slice(pos));
+    return out;
+  }
+
+  function uniSnippet(raw, cores, max) {
+    const text = String(raw || '');
+    const lim = max || 360;
+    if (text.length <= lim) return uniHighlight(text, cores);
+    let first = -1;
+    if (cores && cores.length) {
+      const nm = uniNormMap(text);
+      for (let c = 0; c < cores.length && first === -1; c++) {
+        for (let v = 0; v < cores[c].length; v++) {
+          const tok = cores[c][v];
+          if (!tok || tok.length < 2) continue;
+          const at = nm.norm.indexOf(tok);
+          if (at > -1) { first = nm.map[at]; break; }
+        }
+      }
+    }
+    let start = first > 70 ? first - 70 : 0;
+    if (start > 0) {
+      const sp = text.indexOf(' ', start);
+      if (sp > -1 && sp < first) start = sp + 1;
+    }
+    const end = Math.min(text.length, start + lim);
+    return (start > 0 ? '… ' : '') + uniHighlight(text.slice(start, end), cores) + (end < text.length ? ' …' : '');
+  }
+
+  function uniScoreText(nt, cores) {
+    if (!cores || !cores.length || !nt) return 0;
+    let total = 0;
+    for (let c = 0; c < cores.length; c++) {
+      const vs = cores[c];
+      let best = 0;
+      for (let v = 0; v < vs.length; v++) {
+        const tok = vs[v];
+        if (!tok) continue;
+        let cnt = 0;
+        let at = nt.indexOf(tok);
+        while (at !== -1 && cnt < 4) { cnt++; at = nt.indexOf(tok, at + tok.length); }
+        if (cnt > best) best = cnt;
+      }
+      if (!best) return 0;
+      total += Math.min(best, 3) * 2;
+    }
+    return total;
+  }
+
+  function uniQuranIndex() {
+    if (UNI_QURAN_IDX) return UNI_QURAN_IDX;
+    const out = [];
+    const qt = window.QURAN_TEXT || [];
+    for (let s = 0; s < qt.length; s++) {
+      const arr = qt[s] || [];
+      for (let a = 0; a < arr.length; a++) out.push({ s: s + 1, a: a + 1, t: arr[a], nt: sunnahNorm(arr[a]) });
+    }
+    UNI_QURAN_IDX = out;
+    return out;
+  }
+
+  function uniParse(raw) {
+    const nq = sunnahNorm(raw);
+    const words = nq.split(' ').filter(Boolean);
+    let intent = false;
+    let tokens = [];
+    words.forEach((w) => {
+      if (SUNNAH_INTENT.has(w)) { intent = true; return; }
+      if (w.length < 2) return;
+      tokens.push(w);
+    });
+    let num = null;
+    const nm = nq.match(/^(?:رقم\s*)?(\d{1,5})$/);
+    if (nm) num = Number(nm[1]);
+    else {
+      const m2 = nq.match(/رقم\s+(\d{1,5})/);
+      if (m2) num = Number(m2[1]);
+    }
+    const cat = SUNNAH_CAT();
+    let topicId = null, subId = null, bookHint = '', narrator = 'all';
+    if (cat) {
+      for (const b of cat.books) {
+        const bn = sunnahNorm(b.name);
+        if (bn && nq.indexOf(bn) > -1) {
+          bookHint = b.key;
+          const bw = bn.split(' ');
+          tokens = tokens.filter((w) => bw.indexOf(w) === -1);
+          break;
+        }
+      }
+      for (const c of cat.companions) {
+        if (c.alias.some((a) => a && nq.indexOf(a) > -1)) {
+          narrator = c.name;
+          const nw = sunnahNorm(c.name).split(' ');
+          tokens = tokens.filter((w) => nw.indexOf(w) === -1);
+          break;
+        }
+      }
+      let best = 0;
+      for (const t of cat.topics) {
+        let sc = 0;
+        if (nq.indexOf(sunnahNorm(t.name)) > -1) sc += 3;
+        for (const k of t.kw) if (k && nq.indexOf(k) > -1) sc += 1;
+        for (const s of t.subs) if (nq.indexOf(sunnahNorm(s.name)) > -1) { subId = s.id; sc += 4; }
+        if (sc > best) { best = sc; topicId = t.id; }
+      }
+      if (best === 0) { topicId = null; subId = null; }
+    }
+    if (num != null) tokens = [];
+    const narratorOnly = narrator !== 'all' && !tokens.length && num == null;
+    const cores = tokens.map(sunnahCores);
+    const qWords = num != null ? [] : words.filter((w) => w.length >= 2);
+    return { nq: nq, tokens: tokens, cores: cores, qCores: qWords.map(sunnahCores), intent: intent, num: num, topic: topicId, sub: subId, narrator: narrator, book: bookHint || 'all', narratorOnly: narratorOnly };
+  }
+
+  function uniQuranSearch(cores) {
+    const idx = uniQuranIndex();
+    const out = [];
+    for (let i = 0; i < idx.length; i++) {
+      const it = idx[i];
+      const sc = uniScoreText(it.nt, cores);
+      if (sc > 0) out.push({ s: it.s, a: it.a, t: it.t, score: sc });
+    }
+    out.sort((x, y) => y.score - x.score || x.s - y.s || x.a - y.a);
+    return out;
+  }
+
+  function uniEnsureTafsirNorm(slug, surah) {
+    const key = slug + ':' + surah;
+    if (!state.tafsirNorm) state.tafsirNorm = {};
+    if (state.tafsirNorm[key]) return state.tafsirNorm[key];
+    const rawMap = state.tafsirCache[key];
+    if (!rawMap) return null;
+    const out = {};
+    Object.keys(rawMap).forEach((n) => {
+      const plain = plainTafsir(rawMap[n]);
+      if (plain) out[n] = { raw: plain, nt: sunnahNorm(plain) };
+    });
+    state.tafsirNorm[key] = out;
+    return out;
+  }
+
+  function uniTafsirMatch(slug, cores) {
+    const out = [];
+    for (let s = 1; s <= 114; s++) {
+      const norm = uniEnsureTafsirNorm(slug, s);
+      if (!norm) continue;
+      const nums = Object.keys(norm).map(Number).sort((a, b) => a - b);
+      for (let i = 0; i < nums.length; i++) {
+        const a = nums[i];
+        const sc = uniScoreText(norm[a].nt, cores);
+        if (sc > 0) out.push({ s: s, a: a, text: norm[a].raw, score: sc });
+      }
+    }
+    out.sort((x, y) => y.score - x.score || x.s - y.s || x.a - y.a);
+    return out;
+  }
+
+  function uniRunTafsir(seq, cores, slug) {
+    UNI.loading.tafsir = true;
+    UNI.notes.tafsir = '';
+    const pending = [];
+    for (let s = 1; s <= 114; s++) if (!state.tafsirCache[slug + ':' + s]) pending.push(s);
+    UNI.scanned.tafsir = 114 - pending.length;
+    UNI.scanned.tafsirErr = 0;
+    let errs = 0;
+    let done = 0;
+    let next = 0;
+    const worker = () => {
+      if (seq !== UNI.seq || next >= pending.length) return Promise.resolve();
+      const s = pending[next++];
+      return fetchTafsirEdition(slug, s)
+        .catch(() => { errs++; })
+        .then(() => {
+          done++;
+          UNI.scanned.tafsir = 114 - pending.length + done;
+          if (seq !== UNI.seq) return null;
+          UNI.scanned.tafsirErr = errs;
+          if (done % 8 === 0 || done === pending.length) uniRenderStatus();
+          return worker();
+        });
+    };
+    const workers = [];
+    for (let w = 0; w < 8; w++) workers.push(worker());
+    return Promise.all(workers).then(() => {
+      if (seq !== UNI.seq) return;
+      UNI.loading.tafsir = false;
+      UNI.scanned.tafsirErr = errs;
+      if (errs) UNI.notes.tafsir = 'تعذر تحميل ' + arNum(errs) + ' سورة من التفسير — تحقق من الاتصال ثم أعد البحث.';
+      const all = cores.length ? uniTafsirMatch(slug, cores) : [];
+      UNI.tafsirFound = all.length;
+      UNI.results.tafsir = all.slice(0, UNI_TAFSIR_CAP);
+      uniRenderSection('tafsir');
+      uniRenderTabs();
+      uniRenderStatus();
+    });
+  }
+
+  function uniHadithBookKeys() {
+    const cat = SUNNAH_CAT();
+    if (!cat) return [];
+    const order = ['dehlawi', 'nawawi', 'qudsi', 'malik', 'ibnmajah', 'nasai', 'tirmidhi', 'abudawud', 'muslim', 'bukhari'];
+    return cat.books.slice().sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)).map((b) => b.key);
+  }
+
+  function uniScanHadithBook(key, parsed) {
+    const bk = SUNNAH.books[key];
+    if (!bk) return [];
+    const out = [];
+    const cat = SUNNAH_CAT();
+    const comp = parsed.narrator !== 'all' && cat ? cat.companions.find((c) => c.name === parsed.narrator) : null;
+    const cores = parsed.cores;
+    for (let i = 0; i < bk.items.length; i++) {
+      const item = bk.items[i];
+      if (comp && !comp.alias.some((a) => item.nt.indexOf(a) > -1)) continue;
+      let score = 0;
+      if (parsed.num != null) {
+        if (item.n !== parsed.num) continue;
+        score = 60;
+      } else if (parsed.narratorOnly) {
+        score = 1;
+      } else {
+        score = uniScoreText(item.nt, cores);
+        if (!score) continue;
+      }
+      if (parsed.intent && /فضل|اجر|ثواب|حسنات|خير/.test(item.nt)) score += 5;
+      out.push({ key: key, item: item, score: score });
+    }
+    out.sort((a, b) => b.score - a.score || a.item.n - b.item.n);
+    return out;
+  }
+
+  function uniRunHadith(seq, parsed) {
+    const keys = uniHadithBookKeys().filter((k) => parsed.book === 'all' || k === parsed.book);
+    UNI.loading.hadith = true;
+    UNI.notes.hadith = '';
+    UNI.scanned.hadith = 0;
+    UNI.scanned.hadithTotal = keys.length;
+    let collected = [];
+    let chain = Promise.resolve();
+    let failed = 0;
+    keys.forEach((key) => {
+      chain = chain.then(() => {
+        if (seq !== UNI.seq) return null;
+        return sunnahLoadBook(key)
+          .then((bk) => {
+            if (seq !== UNI.seq) return null;
+            UNI.scanned.hadith++;
+            const hits = uniScanHadithBook(key, parsed);
+            if (hits.length) collected = collected.concat(hits);
+            uniRenderStatus();
+            return null;
+          })
+          .catch(() => {
+            failed++;
+            UNI.scanned.hadith++;
+            if (seq === UNI.seq) uniRenderStatus();
+          });
+      });
+    });
+    chain.then(() => {
+      if (seq !== UNI.seq) return;
+      collected.sort((a, b) => b.score - a.score || keys.indexOf(a.key) - keys.indexOf(b.key) || a.item.n - b.item.n);
+      UNI.hadithFound = collected.length;
+      UNI.results.hadith = collected.slice(0, UNI_HADITH_CAP);
+      UNI.loading.hadith = false;
+      if (failed) UNI.notes.hadith = 'تعذر تحميل ' + arNum(failed) + ' من كتب السنة — تحقق من الاتصال.';
+      uniRenderSection('hadith');
+      uniRenderTabs();
+      uniRenderStatus();
+    });
+  }
+
+  function uniBooksSearch(cores) {
+    const out = [];
+    if (!cores.length) return out;
+    libCatalog().forEach((b) => {
+      const nt = sunnahNorm([b.title, b.author || '', b.desc || '', b.keywords || '', libSectionName(b.section), b.source || ''].join(' '));
+      const sc = uniScoreText(nt, cores);
+      if (sc > 0) out.push({ kind: 'book', score: sc + 2, id: b.id, title: b.title, author: b.author || '', desc: b.desc || '', section: b.section, countLabel: b.countLabel || '', source: b.source || '' });
+    });
+    (ADMIN_EXTRAS.content || []).forEach((it) => {
+      const nt = sunnahNorm([it.title || '', it.body || '', it.source || ''].join(' '));
+      const sc = uniScoreText(nt, cores);
+      if (sc > 0) out.push({ kind: 'article', score: sc + 1, id: it.id, title: it.title || '', body: it.body || '', source: it.source || '', section: it.section || '', bookId: UNI_DB_BOOK[it.section] || '' });
+    });
+    return out.sort((a, b) => b.score - a.score);
+  }
+
+  const UNI_TOPIC_HINTS = [
+    { kw: ['صبر', 'يصبر', 'صابر', 'صابرين', 'صابرون', 'مصيبه', 'البلاء', 'بلاء'], q: ['الصبر', 'الشكر', 'التوكل على الله', 'التقوى'] },
+    { kw: ['شكر', 'يشكر', 'شاكر', 'شاكرين', 'الحمد'], q: ['الشكر', 'الصبر', 'فضل الذكر', 'التقوى'] },
+    { kw: ['توكل', 'يتوكل', 'متوكل', 'متوكلين'], q: ['التوكل على الله', 'الصبر', 'التقوى'] },
+    { kw: ['تقوى', 'متق', 'متقين', 'يتق'], q: ['التقوى', 'الإخلاص', 'الصبر'] },
+    { kw: ['اخلاص', 'مخلص', 'مخلصين', 'رياء'], q: ['الإخلاص', 'التقوى', 'التوبة والاستغفار'] },
+    { kw: ['رحمه', 'رحم', 'يرحم', 'الراحمين', 'الرحيم'], q: ['الرحمة', 'بر الوالدين', 'التوبة والاستغفار'] },
+    { kw: ['دعاء', 'يدعو', 'ادعوا', 'ادعوني'], q: ['الدعاء', 'الاستغفار', 'فضل الذكر'] },
+    { kw: ['استغفار', 'استغفر', 'يستغفر', 'مغفره'], q: ['الاستغفار', 'التوبة والاستغفار', 'فضل الذكر'] },
+    { kw: ['توبه', 'يتوب', 'تاب', 'تائب', 'تائبين'], q: ['التوبة والاستغفار', 'الاستغفار', 'الإخلاص'] },
+    { kw: ['والدين', 'والدي', 'والديه', 'الوالدين', 'والده'], q: ['بر الوالدين', 'صلة الرحم', 'الرحمة'] },
+    { kw: ['صلاه', 'الصلاه', 'صلوات', 'يصلي', 'صلي'], q: ['الصلاة', 'فضل الذكر', 'الاستغفار'] },
+    { kw: ['زكاه', 'الزكاه', 'صدقه', 'الصدقه', 'يتصدق', 'ينفق'], q: ['الزكاة والصدقة', 'الزكاة', 'الصدقة'] },
+    { kw: ['صيام', 'الصيام', 'صوم', 'الصوم', 'صائم', 'رمضان'], q: ['الصيام', 'رمضان', 'ليلة القدر'] },
+    { kw: ['حج', 'الحج', 'عمره', 'العمره', 'الكعبه'], q: ['الحج والعمرة', 'الحج', 'العمرة'] }
+  ];
+
+  function uniRelatedCompute(parsed) {
+    const out = { topics: [], subs: [], books: [] };
+    if (!parsed || (!parsed.tokens.length && parsed.num == null)) return out;
+    const cat = SUNNAH_CAT();
+    const nq = parsed.nq;
+    if (cat && parsed.num == null) {
+      const scored = [];
+      cat.topics.forEach((t) => {
+        let sc = 0;
+        if (nq.indexOf(sunnahNorm(t.name)) > -1) sc += 6;
+        (t.kw || []).forEach((k) => {
+          if (!k || k.length < 3) return;
+          if (parsed.tokens.indexOf(k) > -1) sc += 3;
+          else if (nq.indexOf(k) > -1) sc += 2;
+        });
+        if (!sc) return;
+        const subs = (t.subs || []).map((s) => {
+          let ss = 0;
+          const sn = sunnahNorm(s.name);
+          if (sn && nq.indexOf(sn) > -1) ss += 5;
+          (s.kw || []).forEach((k) => { if (k && k.length >= 3 && parsed.tokens.indexOf(k) > -1) ss += 2; });
+          return { name: s.name, sc: ss };
+        }).filter((x) => x.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, 2);
+        scored.push({ name: t.name, sc: sc, subs: subs });
+      });
+      scored.sort((a, b) => b.sc - a.sc).slice(0, 3).forEach((t) => {
+        out.topics.push({ label: t.name, q: t.name });
+        t.subs.forEach((s) => { if (s.name !== t.name && out.subs.length < 4) out.subs.push({ label: s.name, q: s.name }); });
+      });
+    }
+    if (parsed.num == null && parsed.tokens.length) {
+      const seenQ = new Set(out.topics.map((t) => sunnahNorm(t.q)));
+      const coreSet = new Set();
+      (parsed.cores || []).forEach((vs) => vs.forEach((v) => coreSet.add(v)));
+      for (const g of UNI_TOPIC_HINTS) {
+        if (!g.kw.some((k) => coreSet.has(k) || parsed.tokens.indexOf(k) > -1)) continue;
+        for (const q of g.q) {
+          if (out.topics.length >= 4) break;
+          const qn = sunnahNorm(q);
+          if (!qn || qn === nq || qn.indexOf(nq) > -1 || nq.indexOf(qn) > -1 || seenQ.has(qn)) continue;
+          seenQ.add(qn);
+          out.topics.push({ label: q, q: q });
+        }
+      }
+    }
+    if (parsed.qCores.length) {
+      const seen = new Set();
+      libCatalog().forEach((b) => {
+        if (out.books.length >= 4 || seen.has(b.id)) return;
+        const hay = sunnahNorm([b.title, b.author || '', b.keywords || '', libSectionName(b.section)].join(' '));
+        const hit = parsed.qCores.some((vs) => vs.some((v) => v.length >= 3 && hay.indexOf(v) > -1));
+        if (!hit) return;
+        seen.add(b.id);
+        out.books.push({ id: b.id, title: b.title });
+      });
+    }
+    return out;
+  }
+
+  function uniAddRecent(q) {
+    const list = Store.get('uniRecent', []);
+    const arr = Array.isArray(list) ? list.filter((x) => typeof x === 'string' && x && x !== q) : [];
+    arr.unshift(q);
+    Store.set('uniRecent', arr.slice(0, 8));
+  }
+
+  function uniCardSource(src, extra) {
+    return '<p class="source-note">المصدر: ' + esc(src) + (extra ? ' — ' + esc(extra) : '') + '</p>';
+  }
+
+  function uniQuranCard(r) {
+    const meta = SURAH_META[r.s - 1] || { name: '' };
+    return '<article class="card uni-card uni-quran">' +
+      '<div class="uni-card-top"><span class="uni-src-badge">القرآن الكريم</span><span class="lib-ayah-num">' + esc(meta.name) + ' : ' + arNum(r.a) + '</span></div>' +
+      '<p class="uni-ayah-text">' + uniHighlight(r.t, UNI.cores) + '</p>' +
+      uniCardSource('القرآن الكريم', 'سورة ' + meta.name + '، الآية ' + arNum(r.a)) +
+      '<div class="uni-card-actions">' +
+        '<button class="btn btn-gold uni-open-ayah" type="button" data-uni-s="' + r.s + '" data-uni-a="' + r.a + '">افتح في المصحف</button>' +
+        '<button class="btn btn-ghost uni-open-tafsir" type="button" data-uni-s="' + r.s + '" data-uni-a="' + r.a + '">اعرض التفسير</button>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function uniTafsirCard(r, edName) {
+    const meta = SURAH_META[r.s - 1] || { name: '' };
+    const verses = (window.QURAN_TEXT && window.QURAN_TEXT[r.s - 1]) || [];
+    const ayah = verses[r.a - 1] || '';
+    return '<article class="card uni-card uni-tafsir">' +
+      '<div class="uni-card-top"><span class="uni-src-badge">تفسير</span><span class="lib-ayah-num">' + esc(edName) + ' — ' + esc(meta.name) + ' : ' + arNum(r.a) + '</span></div>' +
+      (ayah ? '<p class="uni-ayah-ref">' + uniHighlight(ayah, UNI.cores) + '</p>' : '') +
+      '<p class="uni-text">' + uniSnippet(r.text, UNI.cores, 380) + '</p>' +
+      uniCardSource(/^تفسير|^التفسير/.test(edName) ? edName : 'تفسير ' + edName, 'سورة ' + meta.name + '، الآية ' + arNum(r.a)) +
+      '<div class="uni-card-actions">' +
+        '<button class="btn btn-gold uni-open-tafsir" type="button" data-uni-s="' + r.s + '" data-uni-a="' + r.a + '">اعرض التفسير</button>' +
+        '<button class="btn btn-ghost uni-open-ayah" type="button" data-uni-s="' + r.s + '" data-uni-a="' + r.a + '">افتح في المصحف</button>' +
+        '<button class="btn btn-ghost" type="button" data-uni-lib-surah="tafsir-' + esc(UNI.tafsirSlug) + '" data-uni-surah="' + r.s + '">اقرأ السورة في المكتبة</button>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function uniHadithCard(r) {
+    const b = sunnahBook(r.key);
+    const name = (b && b.name) || r.key;
+    const item = r.item;
+    return '<article class="card sunnah-card uni-card uni-hadith">' +
+      '<div class="sunnah-card-top"><span class="sunnah-card-book">' + sunnahEsc(name) + '</span><span class="sunnah-card-num">الحديث ' + sunnahNum(item.n) + '</span></div>' +
+      '<p class="sunnah-card-text">' + uniSnippet(item.t, UNI.cores, 420) + '</p>' +
+      '<div class="sunnah-card-grade">' + sunnahGradeHTML(r.key, item.g) + '</div>' +
+      '<p class="source-note">المصدر: ' + sunnahEsc(name) + ' — حديث رقم ' + sunnahNum(item.n) + ' (sunnah.com)</p>' +
+      '<div class="lib-hadith-actions">' +
+        '<a class="text-btn" href="#sunnah/' + esc(r.key) + '/' + item.n + '">فتح في صفحة السنة</a>' +
+        '<a class="text-btn" href="' + sunnahShaLink(r.key, item.n) + '" target="_blank" rel="noopener">المصدر على sunnah.com</a>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function uniAzkarCard(r) {
+    return '<article class="card uni-card uni-azkar">' +
+      '<div class="uni-card-top"><span class="uni-src-badge">الأذكار</span><span class="uni-cat-label">' + esc(r.cat) + '</span></div>' +
+      '<p class="uni-text">' + uniSnippet(r.text, UNI.cores, 420) + '</p>' +
+      (r.fadl ? '<p class="uni-fadl">' + uniSnippet(r.fadl, UNI.cores, 220) + '</p>' : '') +
+      (r.repeat > 1 ? '<p class="source-note">التكرار: ' + arNum(r.repeat) + ' مرات</p>' : '') +
+      uniCardSource('قسم الأذكار', r.cat) +
+      '<div class="uni-card-actions"><a class="btn btn-ghost" href="#azkar">افتح في الأذكار</a></div>' +
+    '</article>';
+  }
+
+  function uniDuaCard(r) {
+    return '<article class="card uni-card uni-dua">' +
+      '<div class="uni-card-top"><span class="uni-src-badge">الأدعية</span><span class="uni-cat-label">دعاء اليوم</span></div>' +
+      '<p class="uni-text">' + uniSnippet(r.text, UNI.cores, 420) + '</p>' +
+      (r.ref ? '<p class="uni-fadl">' + uniSnippet(r.ref, UNI.cores, 220) + '</p>' : '') +
+      uniCardSource('الأدعية اليومية', r.ref || '') +
+      '<div class="uni-card-actions"><a class="btn btn-ghost" href="#home">افتح دعاء اليوم</a></div>' +
+    '</article>';
+  }
+
+  function uniBookCard(r) {
+    if (r.kind === 'book') {
+      const secName = libSectionName(r.section);
+      return '<article class="card uni-card uni-book">' +
+        '<div class="uni-card-top"><span class="uni-src-badge">' + esc(secName) + '</span><span class="lib-book-count">' + esc(r.countLabel) + '</span></div>' +
+        '<h3 class="lib-book-title"><a href="#library/' + esc(r.id) + '">' + uniHighlight(r.title, UNI.cores) + '</a></h3>' +
+        (r.author ? '<p class="lib-book-author">' + esc(r.author) + '</p>' : '') +
+        '<p class="uni-text">' + uniSnippet(r.desc, UNI.cores, 300) + '</p>' +
+        uniCardSource(r.source || 'المكتبة الإسلامية') +
+        '<div class="uni-card-actions">' +
+          '<a class="btn btn-gold" href="#library/' + esc(r.id) + '">اقرأ الكتاب</a>' +
+          '<a class="btn btn-ghost" href="library/' + esc(r.id) + '/">صفحة مستقلة</a>' +
+        '</div>' +
+      '</article>';
+    }
+    const secName = CONTENT_SECTIONS[r.section] || libSectionName(r.section) || 'المحتوى';
+    return '<article class="card uni-card uni-article">' +
+      '<div class="uni-card-top"><span class="uni-src-badge">' + esc(secName) + '</span><span class="lib-book-count">مادة منشورة</span></div>' +
+      '<h3 class="lib-article-title">' + uniHighlight(r.title, UNI.cores) + '</h3>' +
+      '<p class="uni-text">' + uniSnippet(r.body, UNI.cores, 320) + '</p>' +
+      uniCardSource(r.source || 'لوحة تحرير نور الإسلام') +
+      '<div class="uni-card-actions">' +
+        (r.bookId ? '<button class="btn btn-gold uni-open-lib" type="button" data-uni-lib="' + esc(r.bookId) + '" data-uni-chapter="' + esc(String(r.id)) + '">افتح في المكتبة</button>' : '') +
+        '<a class="btn btn-ghost" href="#content/' + esc(r.section) + '">صفحة المحتوى</a>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function uniResultsHTML(key) {
+    const list = UNI.results[key] || [];
+    const shown = UNI.shown[key] || UNI_PAGE;
+    const slice = list.slice(0, shown);
+    if (!slice.length) return '';
+    let html = '';
+    if (key === 'quran') html = slice.map(uniQuranCard).join('');
+    else if (key === 'tafsir') {
+      const ed = (window.TAFSIRS || []).find((t) => t.slug === UNI.tafsirSlug);
+      const edName = (ed && ed.name) || UNI.tafsirSlug;
+      html = slice.map((r) => uniTafsirCard(r, edName)).join('');
+    } else if (key === 'hadith') html = slice.map(uniHadithCard).join('');
+    else if (key === 'azkar') html = slice.map(uniAzkarCard).join('');
+    else if (key === 'duas') html = slice.map(uniDuaCard).join('');
+    else html = slice.map(uniBookCard).join('');
+    return html;
+  }
+
+  function uniLoadingNote(key) {
+    if (key === 'quran') return 'جارٍ تحميل نص المصحف للبحث فيه…';
+    if (key === 'tafsir') return 'جارٍ فحص التفسير: ' + arNum(UNI.scanned.tafsir) + ' من ' + arNum(114) + ' سورة…';
+    if (key === 'hadith') return 'جارٍ فحص كتب السنة: ' + arNum(UNI.scanned.hadith) + ' من ' + arNum(UNI.scanned.hadithTotal || 10) + ' كتب…';
+    if (key === 'books') return 'جارٍ تحميل الكتب المنشورة من لوحة الإدارة…';
+    return '';
+  }
+
+  function uniKeyCount(key) {
+    if (key === 'hadith' && UNI.hadithFound > (UNI.results.hadith || []).length) return UNI.hadithFound;
+    if (key === 'tafsir' && UNI.tafsirFound > (UNI.results.tafsir || []).length) return UNI.tafsirFound;
+    return (UNI.results[key] || []).length;
+  }
+
+  function uniTotal() {
+    return ['quran', 'tafsir', 'hadith', 'azkar', 'duas', 'books'].reduce((a, k) => a + uniKeyCount(k), 0);
+  }
+
+  function uniRenderTabs() {
+    const tabs = $('#uniTabs');
+    if (!tabs) return;
+    if (!UNI.ran) { tabs.innerHTML = ''; tabs.hidden = true; return; }
+    tabs.hidden = false;
+    const total = uniTotal();
+    tabs.innerHTML = UNI_SECTIONS.map((s) => {
+      const n = s.id === 'all' ? total : uniKeyCount(s.id);
+      const busy = s.id !== 'all' && UNI.loading[s.id] && !n;
+      return '<button class="lib-tab' + (s.id === UNI.sec ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + (s.id === UNI.sec ? 'true' : 'false') + '" data-uni-sec="' + esc(s.id) + '">' + esc(s.name) + '<span class="lib-tab-count">' + (busy ? '…' : arNum(n)) + '</span></button>';
+    }).join('');
+  }
+
+  function uniRenderSection(key) {
+    const box = $('#uniResults');
+    if (!box) return;
+    if (!UNI.ran) { box.innerHTML = ''; return; }
+    if (UNI.sec !== 'all' && UNI.sec !== key) return;
+    const group = box.querySelector('[data-uni-group="' + key + '"]');
+    const list = UNI.results[key] || [];
+    const total = uniKeyCount(key);
+    const shown = UNI.shown[key] || UNI_PAGE;
+    const busy = UNI.loading[key];
+    const note = key === 'tafsir' ? UNI.notes.tafsir : key === 'hadith' ? UNI.notes.hadith : '';
+    if (UNI.sec === 'all' && !list.length && !busy && !note) {
+      if (group) group.remove();
+      return;
+    }
+    let html = '';
+    if (list.length) {
+      html += uniResultsHTML(key);
+      if (total > shown) {
+        html += '<div class="uni-more-row"><button class="btn btn-ghost uni-more" type="button" data-uni-more="' + key + '">عرض المزيد (' + arNum(Math.min(total - shown, UNI_PAGE)) + ' من ' + arNum(total - shown) + ' متبقية)</button>' +
+          (key === 'hadith' && UNI.hadithFound > UNI_HADITH_CAP ? '<button class="btn btn-ghost" type="button" data-uni-more-sunnah="1">عرض كل النتائج في بحث السنة</button>' : '') + '</div>';
+      } else if (key === 'hadith' && UNI.hadithFound > UNI_HADITH_CAP && !busy) {
+        html += '<div class="uni-more-row"><button class="btn btn-ghost" type="button" data-uni-more-sunnah="1">عرض كل النتائج في بحث السنة</button></div>';
+      }
+    } else if (busy) {
+      html += '<p class="panel-hint">' + esc(uniLoadingNote(key)) + '</p>';
+    } else if (!note) {
+      html += '<p class="panel-hint uni-none">لا نتائج في ' + esc(UNI_SRC_LABEL[key]) + ' لهذه العبارة.</p>';
+    }
+    if (note) html += '<p class="panel-hint uni-warn">' + esc(note) + '</p>';
+    const countLabel = busy ? (list.length ? arNum(total) + ' + جارٍ الفحص' : 'جارٍ الفحص…') : arNum(total) + ' نتيجة';
+    const groupHTML = '<section class="uni-group" data-uni-group="' + key + '">' +
+      '<div class="uni-group-head"><h2>' + esc(UNI_SRC_LABEL[key]) + '</h2><span class="uni-group-count">' + esc(countLabel) + '</span></div>' +
+      html +
+    '</section>';
+    if (group) {
+      group.outerHTML = groupHTML;
+    } else {
+      box.insertAdjacentHTML('beforeend', groupHTML);
+      // إعادة الترتيب حسب ترتيب المصادر المعتمد
+      ['quran', 'tafsir', 'hadith', 'azkar', 'duas', 'books'].forEach((k) => {
+        const g = box.querySelector('[data-uni-group="' + k + '"]');
+        if (g) box.appendChild(g);
+      });
+    }
+  }
+
+  function uniRenderStatus() {
+    const el = $('#uniStatus');
+    if (!el) return;
+    const loading = ['quran', 'tafsir', 'hadith', 'books'].filter((k) => UNI.loading[k]);
+    if (loading.length) {
+      const parts = [];
+      if (UNI.loading.quran) parts.push('نص المصحف');
+      if (UNI.loading.tafsir) parts.push('التفسير ' + arNum(UNI.scanned.tafsir) + '/' + arNum(114));
+      if (UNI.loading.hadith) parts.push('كتب السنة ' + arNum(UNI.scanned.hadith) + '/' + arNum(UNI.scanned.hadithTotal || 10));
+      if (UNI.loading.books) parts.push('الكتب المنشورة');
+      el.textContent = 'جارٍ البحث في: ' + parts.join('، ') + '…';
+      return;
+    }
+    if (!UNI.ran) { el.textContent = ''; return; }
+    const notes = [UNI.notes.tafsir, UNI.notes.hadith].filter(Boolean).join(' ');
+    el.textContent = 'اكتمل البحث: ' + arNum(uniTotal()) + ' نتيجة في ' + arNum(['quran', 'tafsir', 'hadith', 'azkar', 'duas', 'books'].filter((k) => uniKeyCount(k) > 0).length) + ' مصدر.' + (notes ? ' ' + notes : '');
+  }
+
+  function uniChips(list, attr) {
+    return list.map((x) => '<button class="lib-tab uni-chip" type="button" ' + attr + '="' + esc(x) + '">' + esc(x) + '</button>').join('');
+  }
+
+  function uniRenderRelated() {
+    const box = $('#uniRelated');
+    if (!box) return;
+    const parts = [];
+    if (!UNI.q || !UNI.ran) {
+      parts.push('<div class="card uni-related-card"><h3>اقتراحات للبحث</h3><div class="uni-chips" id="uniSuggest">' + uniChips(UNI_SUGGESTIONS, 'data-uni-q') + '</div>');
+      const recent = Store.get('uniRecent', []);
+      if (Array.isArray(recent) && recent.length) {
+        parts.push('<h3>آخر ما بحثت عنه</h3><div class="uni-chips">' + uniChips(recent, 'data-uni-q') + '</div>');
+      }
+      parts.push('<p class="panel-hint">يمكنك البحث بكلمة واحدة أو جملة، أو برقم حديث (مثل «٤٢» أو «رقم 5») للوصول إلى الأحاديث المرقمة في الكتب العشرة.</p></div>');
+      box.innerHTML = parts.join('');
+      return;
+    }
+    const rel = UNI.related;
+    const anyLoading = ['quran', 'tafsir', 'hadith', 'books'].some((k) => UNI.loading[k]);
+    if (rel) {
+      if (rel.topics.length || rel.subs.length) {
+        parts.push('<div class="card uni-related-card"><h3>مواضيع ذات صلة</h3><div class="uni-chips">' +
+          rel.topics.map((t) => '<button class="lib-tab uni-chip is-strong" type="button" data-uni-q="' + esc(t.q) + '">موضوع: ' + esc(t.label) + '</button>').join('') +
+          rel.subs.map((t) => '<button class="lib-tab uni-chip" type="button" data-uni-q="' + esc(t.q) + '">' + esc(t.label) + '</button>').join('') +
+        '</div></div>');
+      }
+      if (rel.books.length) {
+        parts.push('<div class="card uni-related-card"><h3>كتب ذات صلة</h3><div class="uni-chips">' +
+          rel.books.map((b) => '<a class="lib-tab uni-chip" href="#library/' + esc(b.id) + '">' + esc(b.title) + '</a>').join('') +
+        '</div></div>');
+      }
+    }
+    if (rel && !anyLoading && uniTotal() > 0 && !rel.topics.length && !rel.subs.length && !rel.books.length) {
+      const sugg = UNI_SUGGESTIONS.filter((x) => sunnahNorm(x) !== sunnahNorm(UNI.q));
+      parts.push('<div class="card uni-related-card"><h3>اقتراحات للبحث</h3><div class="uni-chips">' + uniChips(sugg, 'data-uni-q') + '</div></div>');
+    }
+    if (UNI.ran && !anyLoading && uniTotal() === 0) {
+      parts.push('<div class="card uni-related-card"><h3>لم نجد نتائج مطابقة</h3><p class="panel-hint">جرّب كلمة أقصر أو جذر الكلمة، أو ابدأ من أحد هذه الموضوعات:</p><div class="uni-chips">' + uniChips(UNI_SUGGESTIONS, 'data-uni-q') + '</div></div>');
+    }
+    box.innerHTML = parts.join('');
+  }
+
+  function uniRenderAll() {
+    uniRenderTabs();
+    const box = $('#uniResults');
+    if (box) {
+      box.innerHTML = '';
+      if (UNI.ran) {
+        const keys = ['quran', 'tafsir', 'hadith', 'azkar', 'duas', 'books'].filter((k) => UNI.sec === 'all' || UNI.sec === k);
+        keys.forEach((k) => uniRenderSection(k));
+        if (!keys.length) box.innerHTML = '';
+      }
+    }
+    uniRenderStatus();
+    uniRenderRelated();
+  }
+
+  function uniSearch(raw) {
+    if (UNI.timer) { clearTimeout(UNI.timer); UNI.timer = null; }
+    const q = String(raw == null ? UNI.q : raw).trim();
+    UNI.q = q;
+    const seq = ++UNI.seq;
+    ['quran', 'tafsir', 'hadith', 'azkar', 'duas', 'books'].forEach((k) => {
+      UNI.results[k] = [];
+      UNI.loading[k] = false;
+      UNI.shown[k] = UNI_PAGE;
+    });
+    UNI.notes = { tafsir: '', hadith: '' };
+    UNI.related = null;
+    UNI.hadithFound = 0;
+    UNI.tafsirFound = 0;
+    UNI.ran = false;
+    if (!q) { uniRenderAll(); return; }
+    UNI.ran = true;
+    const parsed = uniParse(q);
+    UNI.parsed = parsed;
+    UNI.tokens = parsed.tokens;
+    UNI.cores = parsed.cores;
+    UNI.qCores = parsed.qCores;
+    UNI.related = uniRelatedCompute(parsed);
+    uniAddRecent(q);
+    const inp = $('#uniQuery');
+    if (inp && inp.value.trim() !== q) inp.value = q;
+
+    /* المصادر الفورية: الأذكار والأدعية */
+    if (parsed.cores.length) {
+      const azOut = [];
+      (Array.isArray(window.AZKAR) ? window.AZKAR : []).forEach((cat) => {
+        (cat.items || []).forEach((it) => {
+          const nt = sunnahNorm([it.text || '', it.fadl || ''].join(' '));
+          const sc = uniScoreText(nt, parsed.cores);
+          if (sc > 0) azOut.push({ cat: cat.name || '', catId: cat.id || '', text: it.text || '', fadl: it.fadl || '', repeat: it.repeat || 1, score: sc });
+        });
+      });
+      UNI.results.azkar = azOut.sort((a, b) => b.score - a.score);
+
+      const duaOut = [];
+      (Array.isArray(DUAS) ? DUAS : []).forEach((it) => {
+        const nt = sunnahNorm([it.text || '', it.ref || ''].join(' '));
+        const sc = uniScoreText(nt, parsed.cores);
+        if (sc > 0) duaOut.push({ text: it.text || '', ref: it.ref || '', score: sc });
+      });
+      UNI.results.duas = duaOut.sort((a, b) => b.score - a.score);
+    }
+
+    /* القرآن الكريم: من النص المحلي */
+    if (parsed.qCores.length) {
+      if (window.QURAN_TEXT) {
+        UNI.results.quran = uniQuranSearch(parsed.qCores);
+      } else {
+        UNI.loading.quran = true;
+        ensureQuran()
+          .then(() => {
+            if (seq !== UNI.seq) return;
+            UNI.results.quran = uniQuranSearch(parsed.qCores);
+            UNI.loading.quran = false;
+            uniRenderSection('quran');
+            uniRenderTabs();
+            uniRenderStatus();
+            uniRenderRelated();
+          })
+          .catch(() => {
+            if (seq !== UNI.seq) return;
+            UNI.loading.quran = false;
+            uniRenderSection('quran');
+            uniRenderTabs();
+            uniRenderStatus();
+          });
+      }
+    }
+
+    /* الكتب والمقالات: الفهرس + المحتوى المنشور */
+    if (parsed.cores.length) {
+      if (syncConfig() && !ADMIN_EXTRAS.loaded) {
+        UNI.loading.books = true;
+        loadAdminExtras().then(() => {
+          if (seq !== UNI.seq) return;
+          UNI.results.books = uniBooksSearch(parsed.cores);
+          UNI.loading.books = false;
+          UNI.related = uniRelatedCompute(parsed);
+          uniRenderSection('books');
+          uniRenderTabs();
+          uniRenderStatus();
+          uniRenderRelated();
+        });
+      } else {
+        UNI.results.books = uniBooksSearch(parsed.cores);
+      }
+    }
+
+    uniRenderAll();
+
+    /* التفسير: تحميل نسخة التفسير المختارة (مرة واحدة لكل جلسة) ثم الفحص */
+    if (parsed.cores.length && UNI.tafsirSlug) {
+      UNI.loading.tafsir = true;
+      UNI.scanned.tafsir = 0;
+      uniRenderStatus();
+      uniRenderSection('tafsir');
+      uniRunTafsir(seq, parsed.cores, UNI.tafsirSlug);
+    }
+
+    /* السنة النبوية: فحص الكتب العشرة تدريجيًا */
+    if (parsed.num != null || parsed.cores.length || parsed.narratorOnly) {
+      UNI.loading.hadith = true;
+      UNI.scanned.hadith = 0;
+      UNI.scanned.hadithTotal = uniHadithBookKeys().filter((k) => parsed.book === 'all' || k === parsed.book).length;
+      uniRenderStatus();
+      uniRenderSection('hadith');
+      uniRunHadith(seq, parsed);
+    }
+  }
+
+  function uniOpenAyah(s, a) {
+    jumpToAyah(s, a);
+    const mark = () => {
+      const el = document.querySelector('#verses .verse[data-s="' + s + '"][data-a="' + a + '"]');
+      if (!el) return false;
+      el.classList.add('is-uni-hit');
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      setTimeout(() => el.classList.remove('is-uni-hit'), 3600);
+      return true;
+    };
+    if (!mark()) setTimeout(mark, 280);
+  }
+
+  function uniOpenTafsirDialog(s, a) {
+    if (location.hash !== '#quran') location.hash = '#quran';
+    setTimeout(() => openTafsir(s, a), 200);
+  }
+
+  function uniOpenLibraryBook(bookId, opts) {
+    const o = opts || {};
+    if (!bookId) return;
+    if (location.hash !== '#library/' + bookId) location.hash = '#library/' + bookId;
+    setTimeout(() => {
+      if (o.surah) LIB_READER.surah = clamp(Number(o.surah) || 1, 1, 114);
+      if (o.chapter) LIB_READER.chapter = String(o.chapter);
+      renderLibraryPage();
+      if (o.chapter) {
+        setTimeout(() => {
+          const el = document.querySelector('#libReaderBody [data-content-id="' + o.chapter + '"]');
+          if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }, 120);
+      }
+    }, 160);
+  }
+
+  function uniOpenSunnahFull() {
+    const q = UNI.q;
+    location.hash = '#sunnah';
+    setTimeout(() => {
+      const inp = $('#sunnahQuery');
+      if (inp) inp.value = q;
+      try { sunnahRunSearch(); } catch (e) { /* تجاهل */ }
+    }, 260);
+  }
+
+  function initSearch() {
+    const page = $('#search');
+    if (!page) return;
+    uniFillTafsirSelect();
+    if (page.dataset.uniBound) return;
+    page.dataset.uniBound = '1';
+    const run = () => {
+      const inp = $('#uniQuery');
+      uniSearch(inp ? inp.value : '');
+    };
+    const inp = $('#uniQuery');
+    if (inp) {
+      inp.addEventListener('input', () => {
+        if (UNI.timer) clearTimeout(UNI.timer);
+        UNI.timer = setTimeout(run, 420);
+      });
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); run(); }
+      });
+    }
+    const btn = $('#uniSearchBtn');
+    if (btn) btn.addEventListener('click', run);
+    const sel = $('#uniTafsirSel');
+    if (sel) {
+      sel.addEventListener('change', () => {
+        UNI.tafsirSlug = sel.value;
+        Store.set('uniTafsir', UNI.tafsirSlug);
+        if (UNI.q) uniSearch(UNI.q);
+      });
+    }
+    const tabs = $('#uniTabs');
+    if (tabs) {
+      tabs.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-uni-sec]');
+        if (!b) return;
+        UNI.sec = b.getAttribute('data-uni-sec') || 'all';
+        uniRenderAll();
+      });
+    }
+    const res = $('#uniResults');
+    if (res) {
+      res.addEventListener('click', (e) => {
+        const more = e.target.closest('[data-uni-more]');
+        if (more) {
+          const k = more.getAttribute('data-uni-more');
+          UNI.shown[k] = (UNI.shown[k] || UNI_PAGE) + UNI_PAGE;
+          uniRenderSection(k);
+          return;
+        }
+        if (e.target.closest('[data-uni-more-sunnah]')) { uniOpenSunnahFull(); return; }
+        const ay = e.target.closest('.uni-open-ayah');
+        if (ay) { uniOpenAyah(Number(ay.getAttribute('data-uni-s')), Number(ay.getAttribute('data-uni-a'))); return; }
+        const tf = e.target.closest('.uni-open-tafsir');
+        if (tf) { uniOpenTafsirDialog(Number(tf.getAttribute('data-uni-s')), Number(tf.getAttribute('data-uni-a'))); return; }
+        const lb = e.target.closest('.uni-open-lib');
+        if (lb) {
+          uniOpenLibraryBook(lb.getAttribute('data-uni-lib'), { chapter: lb.getAttribute('data-uni-chapter') || '' });
+          return;
+        }
+        const libLink = e.target.closest('[data-uni-lib-surah]');
+        if (libLink) {
+          uniOpenLibraryBook(libLink.getAttribute('data-uni-lib-surah'), { surah: Number(libLink.getAttribute('data-uni-surah')) || 1 });
+        }
+      });
+    }
+    const rel = $('#uniRelated');
+    if (rel) {
+      rel.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-uni-q]');
+        if (!chip) return;
+        const q = chip.getAttribute('data-uni-q') || '';
+        const field = $('#uniQuery');
+        if (field) field.value = q;
+        UNI.sec = 'all';
+        uniSearch(q);
+        const top = $('#search');
+        if (top) top.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      });
+    }
+  }
+
+  function uniFillTafsirSelect() {
+    const sel = $('#uniTafsirSel');
+    if (!sel) return;
+    const list = window.TAFSIRS || [];
+    if (!list.length) { sel.innerHTML = '<option value="">التفسير غير متاح</option>'; return; }
+    const saved = Store.get('uniTafsir', '');
+    const pick = list.some((t) => t.slug === saved) ? saved : list[0].slug;
+    UNI.tafsirSlug = pick;
+    if (sel.options.length !== list.length) {
+      sel.innerHTML = list.map((t) => '<option value="' + esc(t.slug) + '">' + esc(t.name) + (t.author ? ' — ' + esc(t.author) : '') + '</option>').join('');
+    }
+    sel.value = pick;
+  }
+
+  function searchOnShow() {
+    initSearch();
+    const sub = decodeURIComponent((location.hash || '').replace(/^#/, '')).split('/')[1] || '';
+    const q = sub.trim();
+    if (q) {
+      const inp = $('#uniQuery');
+      if (inp) inp.value = q;
+      if (q !== UNI.q || !UNI.ran) uniSearch(q);
+      else uniRenderAll();
+      return;
+    }
+    uniRenderAll();
+  }
+
   /* ------------------------- المزامنة السحابية (Supabase) ------------------------- */
 
   const SYNC_SETTING_KEYS = [
@@ -16090,6 +17097,7 @@
     initDaily();
     initDashboard();
     initLibrary();
+    initSearch();
     initAccount();
     initSync();
     initCloudUI();
