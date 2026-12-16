@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=92" />
+  <link rel="stylesheet" href="css/style.css?v=93" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -334,7 +334,7 @@
 
         <div class="section-head reveal">
           <div>
-            <span class="overline">مختارة لك — <b id="statStations">149</b> إذاعة</span>
+            <span class="overline">مختارة لك — <b id="statStations">152</b> إذاعة</span>
             <h2>إذاعات نبدأ بها</h2>
           </div>
           <a class="text-btn" href="#radio">كل الإذاعات <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg></a>
@@ -362,6 +362,17 @@
             <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
             <input type="search" id="radioSearch" placeholder="ابحث باسم القارئ أو الإذاعة…" aria-label="بحث في الإذاعات" />
           </label>
+        </div>
+
+        <div class="radio-filters card reveal" id="radioFilters" aria-label="تصفية الإذاعات">
+          <label class="select-box radio-reciter-pick">
+            <span>القارئ</span>
+            <select id="radioReciterPick" aria-label="اختيار قارئ أو رواية"></select>
+          </label>
+          <div class="radio-tags-wrap">
+            <span class="radio-tags-title">تصفية إضافية</span>
+            <div class="radio-tags" id="radioTags" role="group" aria-label="تصفية الإذاعات حسب الأداء والرواية والدولة"></div>
+          </div>
         </div>
 
         <section class="radio-sync card reveal" id="radioSync" aria-label="متابعة الآيات مع التلاوة">
@@ -450,8 +461,9 @@
           <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
           <h3>لا توجد نتائج</h3>
           <p>جرّب اسمًا آخر أو اختر تصنيفًا مختلفًا.</p>
+          <button class="text-btn" id="radioClearFilters" type="button" hidden>مسح البحث والتصفية</button>
         </div>
-        <p class="source-note">مصدر قائمة الإذاعات والروابط: <a href="https://mp3quran.net" target="_blank" rel="noopener">MP3Quran</a> — وبث إذاعة القاهرة الرسمي من <a href="https://misrquran.gov.eg/" target="_blank" rel="noopener">موقع الإذاعة المصرية</a>. البثوث ملك لأصحابها، وقد يتوقف بث بعض الإذاعات من المصدر.</p>
+        <p class="source-note">مصدر قائمة الإذاعات والروابط: <a href="https://mp3quran.net" target="_blank" rel="noopener">MP3Quran</a> — وبث إذاعة القاهرة الرسمي من <a href="https://misrquran.gov.eg/" target="_blank" rel="noopener">موقع الإذاعة المصرية</a>. القائمة مصنفة حسب الدولة (مصر، السعودية) والأداء والرواية، وكل الروابط مُختبرة، وقد يتوقف بث بعض الإذاعات من المصدر.</p>
       </div>
     </section>
 
@@ -777,6 +789,7 @@
               <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-location"></use></svg>
               موقعي الحالي
             </button>
+            <span class="geo-status" id="geoStatus" role="status" aria-live="polite" hidden></span>
           </div>
         </div>
 
@@ -810,6 +823,8 @@
               <div class="time-cell" data-time="Maghrib"><span>المغرب</span><strong>—</strong></div>
               <div class="time-cell" data-time="Isha"><span>العشاء</span><strong>—</strong></div>
             </div>
+
+            <div class="prayer-notice" id="prayerNotice" role="status" aria-live="polite" hidden></div>
 
             <p class="source-note">المصدر: Aladhan API — طريقة حساب الهيئة المصرية العامة للمساحة. المواقيت تقريبية ويُفضل مطابقتها مع أذان مسجدك.</p>
 
@@ -2495,7 +2510,7 @@
           <a class="more-card card reveal" href="#library"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span><strong>المكتبة الإسلامية</strong><small>تفسير وحديث وفقه وسيرة وعقيدة بمصادرها</small></a>
           <a class="more-card card reveal" href="#search"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg></span><strong>البحث الذكي الموحد</strong><small>قرآن وتفسير وسنة وأذكار وأدعية وكتب بمصادرها</small></a>
           <a class="more-card card reveal" href="#tasbih"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star"></use></svg></span><strong>السبحة</strong><small>عدّاد إلكتروني محفوظ</small></a>
-          <a class="more-card card reveal" href="#radio"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-radio"></use></svg></span><strong>الإذاعات</strong><small id="moreStationsCount">149 إذاعة قرآنية مباشرة</small></a>
+          <a class="more-card card reveal" href="#radio"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-radio"></use></svg></span><strong>الإذاعات</strong><small id="moreStationsCount">152 إذاعة قرآنية مباشرة</small></a>
           <a class="more-card card reveal" href="#zakat"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg></span><strong>الزكاة</strong><small>حساب النصاب والزكاة</small></a>
           <a class="more-card card reveal" href="#ramadan"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-mosque"></use></svg></span><strong>رمضان والصيام</strong><small>سحور وإفطار ومتابعة</small></a>
           <a class="more-card card reveal" href="#challenges"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star"></use></svg></span><strong>التحديات الإسلامية</strong><small>حفظ وقراءة وذكر بشارات إنجاز</small></a>
@@ -2967,7 +2982,7 @@
   <script src="js/data/reciters.js" defer></script>
   <script src="js/data/cities.js" defer></script>
   <script src="js/data/ayahs.js" defer></script>
-  <script src="js/data/azkar.js?v=92" defer></script>
+  <script src="js/data/azkar.js?v=93" defer></script>
   <script src="js/data/duas.js" defer></script>
   <script src="js/data/ruqyah.js" defer></script>
   <script src="js/data/ruqyah-audio.js" defer></script>
@@ -2975,10 +2990,10 @@
   <script src="js/data/tafsirs.js" defer></script>
   <script src="js/data/languages.js" defer></script>
   <script src="js/data/sunnah/catalog.js" defer></script>
-  <script src="js/data/library.js?v=92" defer></script>
+  <script src="js/data/library.js?v=93" defer></script>
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=92" defer></script>
+  <script src="js/app.js?v=93" defer></script>
 </body>
 </html>

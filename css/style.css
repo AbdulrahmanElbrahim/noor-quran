@@ -9318,3 +9318,226 @@ mark.uni-hl {
     order: 2;
   }
 }
+
+/* ---------- v93: الصلاة والإذاعات ---------- */
+.radio-filters {
+  display: flex;
+  align-items: center;
+  gap: 12px 18px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+}
+.radio-reciter-pick {
+  flex: 0 1 280px;
+  min-width: 200px;
+}
+.radio-reciter-pick select {
+  width: 100%;
+  max-width: 100%;
+}
+.radio-tags-wrap {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+}
+.radio-tags-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.radio-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.radio-tags[hidden] {
+  display: none;
+}
+.radio-tag-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.radio-tag-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--gold-text);
+  margin-inline-end: 2px;
+  white-space: nowrap;
+}
+.radio-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--gold-line);
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.radio-tag b {
+  color: var(--gold-text);
+  font-variant-numeric: tabular-nums;
+}
+.radio-tag:hover {
+  border-color: var(--gold);
+  color: var(--text);
+}
+.radio-tag.is-active {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  color: var(--gold-text-strong);
+}
+.radio-tag-clear {
+  color: var(--danger);
+  border-color: var(--gold-line);
+}
+.radio-tag:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.fav-btn:focus-visible,
+.radio-tag:focus-visible,
+.text-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.player-bar.is-buffering {
+  border-top-color: var(--gold);
+}
+.player-bar.is-buffering .player-info > span:last-child {
+  color: var(--gold-text-strong);
+}
+.player-bar.is-buffering .player-live {
+  color: var(--gold-text-strong);
+}
+.player-bar.is-buffering .player-play .spinner {
+  display: block;
+}
+.player-bar.is-buffering .player-play .icon {
+  display: none;
+}
+
+.prayer-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--gold-line);
+  border-radius: 12px;
+  background: var(--gold-soft);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.8;
+}
+.prayer-notice[hidden] {
+  display: none;
+}
+.prayer-notice .icon {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  color: var(--gold-text);
+}
+.prayer-notice > span {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.prayer-notice .text-btn {
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+
+.geo-status {
+  flex: 1 1 100%;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--muted);
+}
+.geo-status[hidden] {
+  display: none;
+}
+.geo-status.is-warn {
+  color: var(--danger);
+}
+#geoBtn.is-busy {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .card-fav {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .radio-filters {
+    padding: 11px 12px;
+    gap: 10px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .radio-reciter-pick {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .radio-tags-wrap {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    overflow: hidden;
+  }
+  .radio-tags {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .radio-tags::-webkit-scrollbar {
+    display: none;
+  }
+  .radio-tag-group {
+    flex-wrap: nowrap;
+  }
+  .radio-tag {
+    flex: 0 0 auto;
+  }
+  .prayer-notice {
+    padding: 10px 12px;
+  }
+  .prayer-notice .text-btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .geo-status {
+    flex-basis: 100%;
+  }
+}
