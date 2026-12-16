@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=101" />
+  <link rel="stylesheet" href="css/style.css?v=102" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -555,6 +555,19 @@
                 وضع الاستماع
               </button>
             </div>
+            <div class="tool-stack">
+              <span>الحفظ والتدبر</span>
+              <div class="mode-tools study-tools" role="group" aria-label="وضع الحفظ ووضع التدبر">
+                <button class="mode-btn study-toggle" id="modeHifz" type="button" aria-pressed="false" title="اختبار حفظ الآيات وتتبع التقدم ومراجعة المخطوء فيه">
+                  <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star"></use></svg>
+                  وضع الحفظ
+                </button>
+                <button class="mode-btn study-toggle" id="modeTadabbur" type="button" aria-pressed="false" title="تدبر الآية مع التفسير وآيات ذات صلة وملاحظاتك">
+                  <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg>
+                  وضع التدبر
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -660,6 +673,133 @@
                 <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg>
                 العودة للمصحف
               </button>
+            </section>
+
+            <section class="study-mode hifz-mode" id="hifzMode" hidden aria-label="وضع حفظ القرآن">
+              <header class="study-head">
+                <div>
+                  <p class="study-eyebrow">وضع حفظ القرآن</p>
+                  <h2 class="study-title">اختبار الحفظ والمراجعة</h2>
+                </div>
+                <button class="btn btn-ghost study-exit" id="hifzExit" type="button">
+                  <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg>
+                  العودة للمصحف
+                </button>
+              </header>
+
+              <div class="study-controls">
+                <label class="select-box study-field">
+                  <span>السورة</span>
+                  <select id="hifzSurah" aria-label="سورة الحفظ"></select>
+                </label>
+                <label class="select-box study-field">
+                  <span>الجزء</span>
+                  <select id="hifzJuz" aria-label="تحديد نطاق الحفظ بالجزء"></select>
+                </label>
+                <label class="study-field study-num">
+                  <span>من آية</span>
+                  <input type="number" id="hifzFrom" min="1" inputmode="numeric" aria-label="أول آية في النطاق" />
+                </label>
+                <label class="study-field study-num">
+                  <span>إلى آية</span>
+                  <input type="number" id="hifzTo" min="1" inputmode="numeric" aria-label="آخر آية في النطاق" />
+                </label>
+                <label class="select-box study-field">
+                  <span>نوع الاختبار</span>
+                  <select id="hifzKind" aria-label="نوع اختبار الحفظ">
+                    <option value="hide-ayah">إخفاء الآية كاملة</option>
+                    <option value="hide-words">إخفاء كلمات محددة</option>
+                    <option value="complete">إكمال الآية</option>
+                    <option value="listen">الاستماع ثم تحديد الآية</option>
+                  </select>
+                </label>
+                <label class="select-box study-field">
+                  <span>مستوى الصعوبة</span>
+                  <select id="hifzLevel" aria-label="مستوى صعوبة اختبار الحفظ">
+                    <option value="easy">سهل</option>
+                    <option value="medium">متوسط</option>
+                    <option value="hard">صعب</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="hifz-progress-row">
+                <span class="hifz-progress" id="hifzProgress" aria-live="polite"></span>
+                <button class="text-btn" id="hifzRestart" type="button">بدء النطاق من جديد</button>
+              </div>
+
+              <div class="hifz-stage" id="hifzStage" aria-live="polite"></div>
+
+              <div class="hifz-nav">
+                <button class="btn btn-ghost" id="hifzPrev" type="button">الآية السابقة</button>
+                <button class="btn btn-gold" id="hifzNext" type="button">الآية التالية</button>
+              </div>
+
+              <div class="hifz-mistakes-box">
+                <div class="hifz-mistakes-head">
+                  <strong>مراجعة الآيات المخطوء فيها</strong>
+                  <span id="hifzMistakesCount"></span>
+                </div>
+                <div class="hifz-mistakes" id="hifzMistakes"></div>
+              </div>
+              <p class="study-note">يعتمد الاختبار على نص المصحف المعروض في الموقع دون أي تغيير فيه، وتُحفظ النتائج وقائمة المراجعة على هذا الجهاز فقط.</p>
+            </section>
+
+            <section class="study-mode tadabbur-mode" id="tadabburMode" hidden aria-label="وضع التدبر">
+              <header class="study-head">
+                <div>
+                  <p class="study-eyebrow">وضع التدبر</p>
+                  <h2 class="study-title" id="tadabburTitle">سورة الفاتحة — الآية ١</h2>
+                </div>
+                <div class="tadabbur-nav">
+                  <button class="btn btn-ghost" id="tadabburPrev" type="button">الآية السابقة</button>
+                  <button class="btn btn-ghost" id="tadabburNext" type="button">الآية التالية</button>
+                  <button class="btn btn-ghost study-exit" id="tadabburExit" type="button">العودة للمصحف</button>
+                </div>
+              </header>
+
+              <div class="study-controls">
+                <label class="select-box study-field">
+                  <span>السورة</span>
+                  <select id="tadabburSurah" aria-label="اختيار السورة للتدبر"></select>
+                </label>
+                <label class="select-box study-field">
+                  <span>كتاب التفسير</span>
+                  <select id="tadabburTafsirBook" aria-label="اختيار كتاب التفسير"></select>
+                </label>
+              </div>
+
+              <div class="tadabbur-verse notranslate" translate="no" id="tadabburVerse"></div>
+
+              <div class="tadabbur-grid">
+                <section class="tadabbur-card">
+                  <div class="tadabbur-card-head">
+                    <h3>التفسير</h3>
+                    <button class="text-btn" id="tadabburOpenFull" type="button">فتح التفسير كاملًا ومقارنته</button>
+                  </div>
+                  <div class="tadabbur-tafsir" id="tadabburTafsir"></div>
+                </section>
+                <section class="tadabbur-card">
+                  <h3>سبب النزول والفوائد</h3>
+                  <div class="tadabbur-notes" id="tadabburNuzul"></div>
+                </section>
+                <section class="tadabbur-card">
+                  <h3>آيات ذات صلة</h3>
+                  <p class="tadabbur-sub">آيات تشترك مع الآية الحالية في كلمات مميزة، وتُحسب مباشرة من نص المصحف.</p>
+                  <div class="tadabbur-related" id="tadabburRelated"></div>
+                </section>
+                <section class="tadabbur-card">
+                  <div class="tadabbur-card-head">
+                    <h3>ملاحظاتي على الآية</h3>
+                    <span class="tadabbur-note-state" id="tadabburNoteState"></span>
+                  </div>
+                  <textarea id="tadabburNote" class="tadabbur-note" rows="4" maxlength="2000" placeholder="اكتب تدبرك أو ملاحظاتك على هذه الآية…" aria-label="ملاحظات على الآية"></textarea>
+                  <div class="tadabbur-note-actions">
+                    <button class="btn btn-gold" id="tadabburNoteSave" type="button">حفظ الملاحظة</button>
+                    <button class="btn btn-ghost" id="tadabburNoteDelete" type="button">حذف الملاحظة</button>
+                  </div>
+                </section>
+              </div>
             </section>
 
             <div class="surah-audio" id="surahAudioBar">
@@ -3314,18 +3454,19 @@
   <script src="js/data/reciters.js" defer></script>
   <script src="js/data/cities.js" defer></script>
   <script src="js/data/ayahs.js" defer></script>
-  <script src="js/data/azkar.js?v=101" defer></script>
+  <script src="js/data/azkar.js?v=102" defer></script>
   <script src="js/data/duas.js" defer></script>
   <script src="js/data/ruqyah.js" defer></script>
   <script src="js/data/ruqyah-audio.js" defer></script>
   <script src="js/data/quran-pages.js" defer></script>
   <script src="js/data/tafsirs.js" defer></script>
+  <script src="js/data/tadabbur.js?v=102" defer></script>
   <script src="js/data/languages.js" defer></script>
   <script src="js/data/sunnah/catalog.js" defer></script>
-  <script src="js/data/library.js?v=101" defer></script>
+  <script src="js/data/library.js?v=102" defer></script>
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=101" defer></script>
+  <script src="js/app.js?v=102" defer></script>
 </body>
 </html>

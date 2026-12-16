@@ -1239,6 +1239,8 @@
     if (page !== 'ruqyah' && ruqyahRecCurrent) ruqyahRecStop();
     if (page !== 'quran' && !(radioSyncOn && page === 'radio')) stopAyahPlayback();
     if (page !== 'quran' && listenMode) exitListenMode();
+    if (page !== 'quran' && hifzActive) exitHifzMode(true);
+    if (page !== 'quran' && tadabburActive) exitTadabburMode(true);
     if (page !== 'radio' && page !== 'quran' && radioSyncOn) radioSyncStop();
     if (page !== 'quiz' && quizSession.mode) quizReset();
   }
@@ -4373,6 +4375,8 @@
 
   function enterListenMode(pos) {
     if (radioSyncOn) radioSyncStop();
+    if (hifzActive) exitHifzMode(true);
+    if (tadabburActive) exitTadabburMode(true);
     if (!listenMode) {
       listenMode = true;
       const section = $('#quran');
@@ -4438,6 +4442,931 @@
     else if (listenMode) listenStart(listenPos.surah, listenPos.ayah);
     else stopAyahPlayback();
     toast('قارئ الآيات: ' + ((rec && rec.name) || ''), 2400);
+  }
+
+  /* ------------------------- وضع الحفظ ------------------------- */
+
+  const HIFZ_KINDS = ['hide-ayah', 'hide-words', 'complete', 'listen'];
+  const HIFZ_LEVELS = { easy: 5, medium: 3, hard: 2 };
+  let hifzActive = false;
+  let hifzRevealed = false;
+  let hifzAnswered = null;
+  let hifzSession = { right: 0, wrong: 0 };
+
+  function hifzKindLabel(kind) {
+    if (kind === 'hide-words') return 'إخفاء كلمات محددة';
+    if (kind === 'complete') return 'إكمال الآية';
+    if (kind === 'listen') return 'الاستماع ثم تحديد الآية';
+    return 'إخفاء الآية كاملة';
+  }
+
+  function hifzCfg() {
+    const raw = Store.get('hifz', {});
+    const cfg = raw && typeof raw === 'object' ? raw : {};
+    const out = {
+      surah: clamp(Number(cfg.surah) || 2, 1, 114),
+      from: Math.max(1, Number(cfg.from) || 1),
+      to: 0,
+      juz: clamp(Number(cfg.juz) || 0, 0, 30),
+      kind: HIFZ_KINDS.indexOf(cfg.kind) > -1 ? cfg.kind : 'hide-ayah',
+      level: HIFZ_LEVELS[cfg.level] ? cfg.level : 'medium',
+      idx: Math.max(0, Number(cfg.idx) || 0)
+    };
+    const count = Number((SURAH_META[out.surah - 1] || {}).count) || 1;
+    const rawTo = Number(cfg.to) || 0;
+    out.from = clamp(out.from, 1, count);
+    out.to = rawTo > 0 ? clamp(rawTo, 1, count) : count;
+    if (out.from > out.to) {
+      const t = out.from;
+      out.from = out.to;
+      out.to = t;
+    }
+    return out;
+  }
+
+  function hifzSave(cfg) {
+    Store.set('hifz', cfg);
+  }
+
+  function hifzScope(cfg) {
+    cfg = cfg || hifzCfg();
+    const out = [];
+    if (cfg.juz && window.QURAN_PAGE_JUZ) {
+      const juzs = window.QURAN_PAGE_JUZ;
+      let first = 0;
+      let last = 0;
+      for (let p = 1; p < juzs.length; p++) {
+        if (Number(juzs[p]) === Number(cfg.juz)) {
+          if (!first) first = p;
+          last = p;
+        }
+      }
+      if (first && window.QURAN_TEXT) {
+        buildPageIndex();
+        const list1 = state.quranPageIndex[first] || [];
+        const list2 = state.quranPageIndex[last] || [];
+        const e1 = list1[0];
+        const e2 = list2[list2.length - 1];
+        if (e1 && e2) {
+          const g1 = globalAyahNumber(e1[0] + 1, e1[1] + 1);
+          const g2 = globalAyahNumber(e2[0] + 1, e2[1] + 1);
+          for (let g = g1; g <= g2; g++) out.push(ayahFromGlobal(g));
+          return out;
+        }
+      }
+      return out;
+    }
+    const count = Number((SURAH_META[cfg.surah - 1] || {}).count) || 0;
+    for (let a = cfg.from; a <= cfg.to && a <= count; a++) out.push({ surah: cfg.surah, ayah: a });
+    return out;
+  }
+
+  function hifzVerse(s, a) {
+    return (window.QURAN_TEXT && window.QURAN_TEXT[s - 1] && window.QURAN_TEXT[s - 1][a - 1]) || '';
+  }
+
+  function hifzWords(text) {
+    return String(text || '').trim().split(/\s+/).filter(Boolean);
+  }
+
+  function hifzShuffle(list, seed) {
+    const arr = list.slice();
+    let x = ((Math.abs(Number(seed) || 1) * 2654435761) >>> 0) || 1;
+    for (let i = arr.length - 1; i > 0; i--) {
+      x = (x * 1664525 + 1013904223) >>> 0;
+      const j = x % (i + 1);
+      const t = arr[i];
+      arr[i] = arr[j];
+      arr[j] = t;
+    }
+    return arr;
+  }
+
+  function hifzOtherAyahs(s, a, need, seed) {
+    const out = [];
+    const seen = {};
+    seen[norm(hifzVerse(s, a))] = true;
+    const count = Number((SURAH_META[s - 1] || {}).count) || 0;
+    const candidates = [];
+    for (let i = 1; i <= count; i++) {
+      if (i !== a) candidates.push({ surah: s, ayah: i, text: hifzVerse(s, i) });
+    }
+    if (candidates.length < need + 2) {
+      for (let ss = 1; ss <= 114 && candidates.length < 80; ss++) {
+        if (ss === s) continue;
+        const c = Number((SURAH_META[ss - 1] || {}).count) || 0;
+        for (let i = 1; i <= c && i <= 6; i++) candidates.push({ surah: ss, ayah: i, text: hifzVerse(ss, i) });
+      }
+    }
+    const shuffled = hifzShuffle(candidates, seed + s * 131 + a * 17);
+    for (let i = 0; i < shuffled.length && out.length < need; i++) {
+      const item = shuffled[i];
+      if (!item.text) continue;
+      const key = norm(item.text);
+      if (seen[key]) continue;
+      seen[key] = true;
+      out.push(item);
+    }
+    return out;
+  }
+
+  function hifzRecord(s, a, ok) {
+    let prog = Store.get('hifzProgress', {});
+    if (!prog || typeof prog !== 'object' || Array.isArray(prog)) prog = {};
+    const key = s + ':' + a;
+    const item = prog[key] && typeof prog[key] === 'object' ? prog[key] : { right: 0, wrong: 0 };
+    const right = Math.max(0, Number(item.right) || 0);
+    const wrong = Math.max(0, Number(item.wrong) || 0);
+    prog[key] = {
+      right: ok ? right + 1 : right,
+      wrong: ok ? wrong : wrong + 1,
+      lastOk: !!ok,
+      at: Date.now()
+    };
+    Store.set('hifzProgress', prog);
+    if (!ok) {
+      let mistakes = Store.get('hifzMistakes', []);
+      if (!Array.isArray(mistakes)) mistakes = [];
+      const found = mistakes.find((m) => m && Number(m.s) === s && Number(m.a) === a);
+      if (found) {
+        found.count = (Number(found.count) || 0) + 1;
+        found.at = Date.now();
+      } else {
+        mistakes.unshift({ s: s, a: a, count: 1, at: Date.now() });
+      }
+      Store.set('hifzMistakes', mistakes.slice(0, 60));
+    }
+    if (ok) hifzSession.right++;
+    else hifzSession.wrong++;
+  }
+
+  function hifzCurrentItem() {
+    const cfg = hifzCfg();
+    const scope = hifzScope(cfg);
+    if (!scope.length) return null;
+    return scope[((cfg.idx % scope.length) + scope.length) % scope.length];
+  }
+
+  function hifzRenderMistakes() {
+    const box = $('#hifzMistakes');
+    const cnt = $('#hifzMistakesCount');
+    if (!box) return;
+    let mistakes = Store.get('hifzMistakes', []);
+    if (!Array.isArray(mistakes)) mistakes = [];
+    mistakes = mistakes.filter((m) => m && Number(m.s) >= 1 && Number(m.a) >= 1);
+    if (cnt) cnt.textContent = mistakes.length ? arNum(mistakes.length) + ' آية' : '';
+    if (!mistakes.length) {
+      box.innerHTML = '<p class="panel-hint">لا توجد آيات في قائمة المراجعة بعد — ستُضاف هنا أي آية تخطئ فيها.</p>';
+      return;
+    }
+    box.innerHTML = mistakes.map((m) => {
+      const meta = SURAH_META[Number(m.s) - 1] || {};
+      const key = Number(m.s) + ':' + Number(m.a);
+      return '<div class="hifz-mistake">' +
+        '<span class="hifz-mistake-ref">سورة ' + esc(meta.name || '') + ' — الآية ' + arNum(m.a) + '</span>' +
+        '<span class="hifz-mistake-count">' + arNum(Number(m.count) || 1) + ' خطأ</span>' +
+        '<button type="button" class="text-btn" data-hifz-drill="' + key + '">تدرّب</button>' +
+        '<button type="button" class="text-btn" data-hifz-mistake-remove="' + key + '">إزالة</button>' +
+        '</div>';
+    }).join('');
+  }
+
+  function hifzPaintSide(cfg, scope) {
+    cfg = cfg || hifzCfg();
+    scope = scope || hifzScope(cfg);
+    const prog = Store.get('hifzProgress', {}) || {};
+    let mastered = 0;
+    let reviewed = 0;
+    scope.forEach((it) => {
+      const p = prog[it.surah + ':' + it.ayah];
+      if (!p) return;
+      if ((Number(p.right) || 0) + (Number(p.wrong) || 0) > 0) reviewed++;
+      if (p.lastOk) mastered++;
+    });
+    const label = cfg.juz
+      ? 'الجزء ' + arNum(cfg.juz)
+      : 'سورة ' + ((SURAH_META[cfg.surah - 1] || {}).name || '') + ' (' + arNum(cfg.from) + '–' + arNum(cfg.to) + ')';
+    const pEl = $('#hifzProgress');
+    if (pEl) {
+      pEl.textContent = 'النطاق: ' + label + ' • عدد الآيات: ' + arNum(scope.length) +
+        ' • أتقنت: ' + arNum(mastered) + ' • راجعت: ' + arNum(reviewed) +
+        ' • هذه الجلسة: ✓ ' + arNum(hifzSession.right) + ' / ✗ ' + arNum(hifzSession.wrong);
+    }
+    hifzRenderMistakes();
+  }
+
+  function hifzActionsHtml(cfg) {
+    if (cfg.kind === 'hide-ayah' || cfg.kind === 'hide-words') {
+      if (hifzAnswered) return '<button type="button" class="btn btn-gold" id="hifzNextBtn">الآية التالية</button>';
+      if (!hifzRevealed) {
+        return '<button type="button" class="btn btn-gold" id="hifzReveal">إظهار الآية</button>' +
+          '<button type="button" class="btn btn-ghost" id="hifzNextBtn">تخطي</button>';
+      }
+      return '<button type="button" class="btn btn-gold" id="hifzRight">حفظتها ✓</button>' +
+        '<button type="button" class="btn btn-ghost" id="hifzWrong">أخطأت ✗</button>';
+    }
+    if (hifzAnswered) return '<button type="button" class="btn btn-gold" id="hifzNextBtn">الآية التالية</button>';
+    return '<button type="button" class="btn btn-ghost" id="hifzNextBtn">تخطي</button>';
+  }
+
+  function hifzExerciseHtml(cfg, s, a, text, words) {
+    if (cfg.kind === 'hide-ayah') {
+      if (!hifzRevealed) return '<div class="hifz-veil"><span>الآية مخفية — تذكّر نصّها ثم اضغط «إظهار الآية» للتحقق</span></div>';
+      return '<p class="hifz-ayah-text">﴿ ' + esc(text) + ' ﴾</p>';
+    }
+    if (cfg.kind === 'hide-words') {
+      const step = HIFZ_LEVELS[cfg.level] || 3;
+      const n = Math.max(1, Math.round(words.length / step));
+      const hideSet = {};
+      for (let k = 1; k <= n; k++) {
+        const at = Math.min(words.length - 1, Math.max(0, Math.round((k * words.length) / (n + 1))));
+        hideSet[at] = true;
+      }
+      if (words.length && !Object.keys(hideSet).length) hideSet[words.length - 1] = true;
+      return '<p class="hifz-ayah-text">' + words.map((w, i) => {
+        if (!hideSet[i]) return esc(w);
+        return hifzRevealed
+          ? '<span class="hifz-revealed">' + esc(w) + '</span>'
+          : '<span class="hifz-blank" aria-label="كلمة مخفية">⬚</span>';
+      }).join(' ') + '</p>';
+    }
+    if (cfg.kind === 'complete') {
+      const cut = words.length >= 3 ? Math.max(1, Math.min(words.length - 1, Math.round(words.length * 0.4))) : 0;
+      const shown = words.slice(0, cut).join(' ');
+      const rest = words.slice(cut).join(' ');
+      const others = hifzOtherAyahs(s, a, 3, 7 + cut).map((o) => {
+        const ow = hifzWords(o.text);
+        const ocut = ow.length >= 3 ? Math.max(1, Math.min(ow.length - 1, Math.round(ow.length * 0.4))) : 0;
+        return { text: ow.slice(ocut).join(' '), ok: false };
+      });
+      const opts = hifzShuffle([{ text: rest, ok: true }].concat(others), s * 31 + a * 7 + cut + 1);
+      return '<p class="hifz-ayah-text">﴿ ' + esc(shown) + ' <span class="hifz-blank">…</span> ﴾</p>' +
+        '<div class="hifz-options" role="group" aria-label="اختر تكملة الآية">' + opts.map((o, i) =>
+          '<button type="button" class="hifz-option" data-hifz-opt="' + i + '" data-ok="' + (o.ok ? '1' : '0') + '">' + esc(o.text) + '</button>').join('') +
+        '</div>';
+    }
+    const others = hifzOtherAyahs(s, a, 3, 13 + words.length);
+    const opts = hifzShuffle([{ s: s, a: a, text: text, ok: true }].concat(others.map((o) => ({ s: o.surah, a: o.ayah, text: o.text, ok: false }))), s * 53 + a * 11 + 3);
+    return '<p class="hifz-sub">استمع إلى الآية ثم حدد أي آية سمعتها:</p>' +
+      '<button type="button" class="btn btn-gold hifz-replay" id="hifzReplay">إعادة السماع</button>' +
+      '<div class="hifz-options" role="group" aria-label="اختر الآية التي سمعتها">' + opts.map((o, i) =>
+        '<button type="button" class="hifz-option" data-hifz-opt="' + i + '" data-ok="' + (o.ok ? '1' : '0') + '"><b>' +
+        esc(((SURAH_META[o.s - 1] || {}).name || '') + ' — ' + arNum(o.a)) + '</b><span>' + esc(o.text) + '</span></button>').join('') +
+      '</div>';
+  }
+
+  function hifzSyncControls(cfg) {
+    cfg = cfg || hifzCfg();
+    const surahSel = $('#hifzSurah');
+    if (surahSel) {
+      if (!surahSel.options.length) {
+        surahSel.innerHTML = SURAH_META.map((m, i) => '<option value="' + (i + 1) + '">' + esc(arNum(i + 1) + '. سورة ' + (m.name || '')) + '</option>').join('');
+      }
+      surahSel.value = String(cfg.surah);
+    }
+    const juzSel = $('#hifzJuz');
+    if (juzSel) {
+      if (!juzSel.options.length) {
+        let html = '<option value="0">نطاق السورة</option>';
+        for (let j = 1; j <= 30; j++) html += '<option value="' + j + '">الجزء ' + arNum(j) + '</option>';
+        juzSel.innerHTML = html;
+      }
+      juzSel.value = String(cfg.juz);
+    }
+    const fromEl = $('#hifzFrom');
+    const toEl = $('#hifzTo');
+    if (fromEl) {
+      fromEl.value = String(cfg.from);
+      fromEl.disabled = !!cfg.juz;
+    }
+    if (toEl) {
+      toEl.value = String(cfg.to);
+      toEl.disabled = !!cfg.juz;
+    }
+    const kindSel = $('#hifzKind');
+    if (kindSel) kindSel.value = cfg.kind;
+    const levelSel = $('#hifzLevel');
+    if (levelSel) levelSel.value = cfg.level;
+  }
+
+  function renderHifzExercise(keep) {
+    const stage = $('#hifzStage');
+    if (!stage || !hifzActive) return;
+    if (!window.QURAN_TEXT) {
+      stage.innerHTML = '<p class="panel-hint">جارٍ تحميل نص المصحف…</p>';
+      ensureQuran().then(() => { if (hifzActive) renderHifzExercise(keep); }).catch(() => {});
+      return;
+    }
+    if (!keep) {
+      hifzRevealed = false;
+      hifzAnswered = null;
+    }
+    const cfg = hifzCfg();
+    const scope = hifzScope(cfg);
+    if (!scope.length) {
+      stage.innerHTML = '<p class="panel-hint">لا توجد آيات في النطاق المحدد. اختر سورة ونطاقًا صحيحًا.</p>';
+      hifzPaintSide(cfg, scope);
+      return;
+    }
+    const idx = ((cfg.idx % scope.length) + scope.length) % scope.length;
+    const item = scope[idx];
+    const s = item.surah;
+    const a = item.ayah;
+    const text = hifzVerse(s, a);
+    const words = hifzWords(text);
+    const meta = SURAH_META[s - 1] || {};
+    stage.innerHTML = '<div class="hifz-exercise" data-s="' + s + '" data-a="' + a + '" data-kind="' + cfg.kind + '">' +
+      '<div class="hifz-exercise-head">' +
+      '<span class="hifz-ref">سورة ' + esc(meta.name || '') + ' — الآية ' + arNum(a) + '</span>' +
+      '<span class="hifz-kind-label">' + esc(hifzKindLabel(cfg.kind)) + '</span>' +
+      '<span class="hifz-pos">' + arNum(idx + 1) + ' من ' + arNum(scope.length) + '</span>' +
+      '</div>' +
+      '<div class="hifz-verse notranslate" translate="no" id="hifzVerseBox">' + hifzExerciseHtml(cfg, s, a, text, words) + '</div>' +
+      '<div class="hifz-feedback" id="hifzFeedback" aria-live="polite"></div>' +
+      '<div class="hifz-actions">' + hifzActionsHtml(cfg) + '</div>' +
+      '</div>';
+    if (hifzAnswered) {
+      const fb = $('#hifzFeedback');
+      if (fb) {
+        fb.className = 'hifz-feedback ' + (hifzAnswered === 'right' ? 'is-ok' : 'is-bad');
+        fb.textContent = hifzAnswered === 'right'
+          ? 'أحسنت — سُجّل حفظك لهذه الآية.'
+          : 'سجّلنا الآية في قائمة المراجعة لتعود إليها.';
+      }
+    }
+    hifzPaintSide(cfg, scope);
+    if (cfg.kind === 'listen' && !keep) playAyah(s, a, null, true);
+  }
+
+  function hifzStep(delta) {
+    const cfg = hifzCfg();
+    const scope = hifzScope(cfg);
+    if (!scope.length) return;
+    const cur = ((cfg.idx % scope.length) + scope.length) % scope.length;
+    let nextIdx = cur + delta;
+    if (nextIdx >= scope.length) {
+      nextIdx = 0;
+      toast('أتممت نطاق الحفظ — نبدأ دورة جديدة من أول النطاق');
+    } else if (nextIdx < 0) {
+      nextIdx = scope.length - 1;
+    }
+    cfg.idx = nextIdx;
+    hifzSave(cfg);
+    stopAyahPlayback();
+    renderHifzExercise();
+  }
+
+  function hifzAssess(ok) {
+    const it = hifzCurrentItem();
+    if (!it) return;
+    hifzRecord(it.surah, it.ayah, ok);
+    hifzAnswered = ok ? 'right' : 'wrong';
+    renderHifzExercise(true);
+  }
+
+  function hifzChooseOption(opt) {
+    if (hifzAnswered) return;
+    const it = hifzCurrentItem();
+    const stage = $('#hifzStage');
+    if (!it || !stage) return;
+    const ok = opt.dataset.ok === '1';
+    hifzRecord(it.surah, it.ayah, ok);
+    hifzAnswered = ok ? 'right' : 'wrong';
+    $$('.hifz-option', stage).forEach((b) => {
+      if (b.dataset.ok === '1') b.classList.add('is-correct');
+      b.disabled = true;
+    });
+    if (!ok) {
+      opt.classList.add('is-wrong');
+      stopAyahPlayback();
+    }
+    const fb = $('#hifzFeedback');
+    if (fb) {
+      fb.className = 'hifz-feedback ' + (ok ? 'is-ok' : 'is-bad');
+      fb.textContent = ok
+        ? 'إجابة صحيحة — أحسنت.'
+        : 'إجابة غير صحيحة — الإجابة الصحيحة معلَّمة، والآية أُضيفت لقائمة المراجعة.';
+    }
+    const actions = $('.hifz-actions', stage);
+    if (actions) actions.innerHTML = hifzActionsHtml(hifzCfg());
+    hifzPaintSide(hifzCfg(), hifzScope());
+  }
+
+  function enterHifzMode() {
+    if (listenMode) exitListenMode();
+    if (tadabburActive) exitTadabburMode(true);
+    if (radioSyncOn) radioSyncStop();
+    if (surahAudio && !surahAudio.paused) surahAudio.pause();
+    stopAyahPlayback();
+    hifzActive = true;
+    hifzSession = { right: 0, wrong: 0 };
+    const section = $('#quran');
+    if (section) section.classList.add('is-hifz');
+    const card = $('#mushafView');
+    if (card) card.classList.add('is-hifz');
+    const panel = $('#hifzMode');
+    if (panel) panel.hidden = false;
+    const btn = $('#modeHifz');
+    if (btn) btn.setAttribute('aria-pressed', 'true');
+    const cfg = hifzCfg();
+    hifzSyncControls(cfg);
+    renderHifzExercise();
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function exitHifzMode(skipRender) {
+    if (!hifzActive) return;
+    hifzActive = false;
+    stopAyahPlayback();
+    const section = $('#quran');
+    if (section) section.classList.remove('is-hifz');
+    const card = $('#mushafView');
+    if (card) card.classList.remove('is-hifz');
+    const panel = $('#hifzMode');
+    if (panel) panel.hidden = true;
+    const btn = $('#modeHifz');
+    if (btn) btn.setAttribute('aria-pressed', 'false');
+    if (skipRender) return;
+    renderVerses();
+  }
+
+  /* ------------------------- وضع التدبر ------------------------- */
+
+  let tadabburActive = false;
+  let tadabburPos = { surah: 1, ayah: 1 };
+  let tadabburRequest = 0;
+  let tadabburRelatedCache = {};
+
+  const TADABBUR_STOP = new Set(
+    ('الله من في علي الي عن ان انا انت انتم انكن انها انه انهم انما اني انك انكم نحن هم هن هو هي هذا هذه هذان هؤلاء ذلك ذلكم تلك اولئك الذي التي الذين اللذين اللاتي ما لا لم لن لما لو لولا يا ايها اي ايما ماذا كيف اين متى حيث ثم او ام بل قد لقد كان كانت كانا كانوا كنت كنتم كنا يكون تكون يكونون كل كلما بعض غير بعد قبل عند بين حتي اذا اذ اذن الا اما به بها بهم له لها لهم لهن لكم لنا لك لي مع معه معهم عنه عنها عنهم عني اليها اليه اليهم الينا علينا عليه عليها عليهم عليك فيه فيها فيهم فينا منه منها منهم منا منكم مما بما كما فيما عما اليس ليس لست ليست ولا وما ومن وفي وعلي ولكي كي ربكم ربك ربنا ربي ربنا ارايت ارايتم قل قول يقول قال قالوا قيل اجل بلي نعم كلا').split(/\s+/).filter(Boolean)
+  );
+
+  function tadabburCleanTokens(text) {
+    return norm(text).replace(/[^\u0621-\u064Aa-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+  }
+
+  function tadabburRelated(s, a, limit) {
+    const cacheKey = s + ':' + a + ':' + (limit || 6);
+    if (tadabburRelatedCache[cacheKey]) return tadabburRelatedCache[cacheKey];
+    const out = [];
+    if (!window.QURAN_TEXT) return out;
+    const keys = [];
+    const addKey = (v) => {
+      if (v.length >= 3 && !TADABBUR_STOP.has(v) && keys.indexOf(v) === -1) keys.push(v);
+    };
+    tadabburCleanTokens(hifzVerse(s, a)).forEach((t) => {
+      if (TADABBUR_STOP.has(t)) return;
+      addKey(t);
+      if (/^(و|ف|ب|ك|ل)/.test(t) && t.length >= 4) addKey(t.slice(1));
+      if (/^ال/.test(t) && t.length >= 4) addKey(t.slice(2));
+      if (/^(وال|فال|بال|كال|لل)/.test(t) && t.length >= 5) addKey(t.replace(/^(وال|فال|بال|كال|لل)/, ''));
+    });
+    if (!keys.length) return out;
+    const keySet = new Set(keys);
+    const scored = [];
+    for (let si = 0; si < window.QURAN_TEXT.length; si++) {
+      const ayat = window.QURAN_TEXT[si] || [];
+      for (let ai = 0; ai < ayat.length; ai++) {
+        if (si + 1 === s && ai + 1 === a) continue;
+        const words = tadabburCleanTokens(ayat[ai]);
+        let score = 0;
+        const seen = {};
+        words.forEach((w) => {
+          if (seen[w]) return;
+          let hit = keySet.has(w);
+          if (!hit && /^(و|ف|ب|ك|ل)/.test(w) && w.length >= 4) hit = keySet.has(w.slice(1));
+          if (!hit && /^ال/.test(w) && w.length >= 4) hit = keySet.has(w.slice(2));
+          if (!hit && /^(وال|فال|بال|كال|لل)/.test(w) && w.length >= 5) hit = keySet.has(w.replace(/^(وال|فال|بال|كال|لل)/, ''));
+          if (hit) {
+            seen[w] = true;
+            score++;
+          }
+        });
+        if (score >= 2) scored.push({ s: si + 1, a: ai + 1, score: score, text: ayat[ai] });
+      }
+    }
+    scored.sort((x, y) => y.score - x.score || Math.abs(x.s - s) - Math.abs(y.s - s) || x.s - y.s || x.a - y.a);
+    const res = scored.slice(0, limit || 6);
+    tadabburRelatedCache[cacheKey] = res;
+    return res;
+  }
+
+  function fillTadabburControls() {
+    const surahSel = $('#tadabburSurah');
+    if (surahSel && !surahSel.options.length) {
+      surahSel.innerHTML = SURAH_META.map((m, i) => '<option value="' + (i + 1) + '">' + esc(arNum(i + 1) + '. سورة ' + (m.name || '')) + '</option>').join('');
+    }
+    const bookSel = $('#tadabburTafsirBook');
+    if (bookSel && !bookSel.options.length) {
+      bookSel.innerHTML = TAFSIRS.length
+        ? TAFSIRS.map((t) => '<option value="' + esc(t.slug) + '">' + esc(t.name + ' — ' + t.author) + '</option>').join('')
+        : '<option value="">لا توجد كتب متاحة</option>';
+    }
+  }
+
+  function renderTadabburTafsir() {
+    const box = $('#tadabburTafsir');
+    if (!box) return;
+    const s = tadabburPos.surah;
+    const a = tadabburPos.ayah;
+    if (!TAFSIRS.some((t) => t.slug === state.tafsir)) state.tafsir = TAFSIRS[0] ? TAFSIRS[0].slug : '';
+    const slug = state.tafsir;
+    const sel = $('#tadabburTafsirBook');
+    if (sel && slug && sel.value !== slug) sel.value = slug;
+    if (!slug) {
+      box.innerHTML = '<p class="tafsir-empty">ملف كتب التفسير غير متاح — أعد تحميل الصفحة.</p>';
+      return;
+    }
+    const req = ++tadabburRequest;
+    box.innerHTML = '<p class="tafsir-loading">جارٍ تحميل التفسير…</p>';
+    fetchTafsirEdition(slug, s)
+      .then((map) => {
+        if (req !== tadabburRequest || !tadabburActive) return;
+        const text = map[a] ? plainTafsir(map[a]) : '';
+        if (!text) {
+          box.innerHTML = '<p class="tafsir-empty">هذا الكتاب لا يتضمن تفسيرًا لهذه الآية. جرّب اختيار كتاب آخر من القائمة.</p>';
+          return;
+        }
+        box.innerHTML = '';
+        text.split(/\n{2,}/).forEach((part) => {
+          if (!part.trim()) return;
+          const p = document.createElement('p');
+          p.className = 'tafsir-para';
+          p.textContent = part.trim();
+          box.appendChild(p);
+        });
+        const book = tafsirBySlug(slug);
+        const src = document.createElement('p');
+        src.className = 'tadabbur-source';
+        src.textContent = 'المصدر: ' + ((book && book.name) || slug) + (book && book.author ? ' — ' + book.author : '');
+        box.appendChild(src);
+      })
+      .catch(() => {
+        if (req !== tadabburRequest || !tadabburActive) return;
+        box.innerHTML = '<p class="tafsir-empty">تعذر تحميل التفسير. تأكد من اتصال الإنترنت ثم أعد المحاولة.</p>' +
+          '<button class="btn btn-ghost" type="button" id="tadabburTafsirRetry">إعادة المحاولة</button>';
+      });
+  }
+
+  function renderTadabburNuzul(s, a) {
+    const box = $('#tadabburNuzul');
+    if (!box) return;
+    const db = window.TADABBUR_DATA && typeof window.TADABBUR_DATA === 'object' ? window.TADABBUR_DATA : {};
+    const entry = db[s + ':' + a] || null;
+    const parts = [];
+    if (entry && entry.sabab && entry.sabab.text) {
+      parts.push('<div class="tadabbur-nuzul-item"><strong>سبب النزول</strong><p>' + esc(entry.sabab.text) + '</p>' +
+        (entry.sabab.source ? '<small>المصدر: ' + esc(entry.sabab.source) + '</small>' : '') + '</div>');
+    }
+    if (entry && Array.isArray(entry.fawaid) && entry.fawaid.length) {
+      parts.push('<div class="tadabbur-nuzul-item"><strong>فوائد مستخرجة</strong><ul>' + entry.fawaid.map((f) => {
+        if (typeof f === 'string') return '<li>' + esc(f) + '</li>';
+        return '<li>' + esc((f && f.text) || '') + (f && f.source ? ' <small>(' + esc(f.source) + ')</small>' : '') + '</li>';
+      }).join('') + '</ul></div>');
+    }
+    if (parts.length) {
+      box.innerHTML = parts.join('');
+      return;
+    }
+    box.innerHTML = '<p class="tafsir-empty">لم يُضَف بعد لهذه الآية سبب نزول ثابت أو فوائد موثّقة في البيانات المضمّنة، والتزامًا بعدم إيراد محتوى غير موثّق لا نعرض هنا شيئًا من عندنا. يمكنك الرجوع إلى التفسير المجاور.</p>';
+  }
+
+  function renderTadabburRelated(s, a) {
+    const box = $('#tadabburRelated');
+    if (!box) return;
+    const list = tadabburRelated(s, a, 6);
+    if (!list.length) {
+      box.innerHTML = '<p class="panel-hint">لم نجد آيات أخرى تشترك مع هذه الآية في كلمات مميزة بما يكفي.</p>';
+      return;
+    }
+    box.innerHTML = list.map((r) => {
+      const nm = (SURAH_META[r.s - 1] || {}).name || '';
+      return '<button type="button" class="tadabbur-related-item" data-tadabbur-go="' + r.s + ':' + r.a + '">' +
+        '<span class="tadabbur-related-ref">سورة ' + esc(nm) + ' — الآية ' + arNum(r.a) + '</span>' +
+        '<span class="tadabbur-related-text">﴿ ' + esc(r.text) + ' ﴾</span></button>';
+    }).join('');
+  }
+
+  function renderTadabburNote(s, a) {
+    const ta = $('#tadabburNote');
+    const st = $('#tadabburNoteState');
+    const note = noteFor(s, a);
+    if (ta) ta.value = note ? note.text : '';
+    if (st) st.textContent = note ? 'محفوظة — آخر تحديث ' + markDate(note.updatedAt) : '';
+  }
+
+  function saveTadabburNote() {
+    const ta = $('#tadabburNote');
+    if (!ta) return;
+    const s = tadabburPos.surah;
+    const a = tadabburPos.ayah;
+    const text = ta.value.trim();
+    if (!text) {
+      toast('اكتب الملاحظة أولًا');
+      ta.focus();
+      return;
+    }
+    saveQuranNote(s, a, text);
+    renderTadabburNote(s, a);
+    toast('حُفظت ملاحظتك على ' + ayahRefLabel(s, a));
+  }
+
+  function renderTadabbur() {
+    if (!tadabburActive) return;
+    const s = tadabburPos.surah;
+    const a = tadabburPos.ayah;
+    const meta = SURAH_META[s - 1] || {};
+    const sel = $('#tadabburSurah');
+    if (sel && sel.value !== String(s)) sel.value = String(s);
+    const title = $('#tadabburTitle');
+    if (title) title.textContent = 'سورة ' + (meta.name || '') + ' — الآية ' + arNum(a) + ' من ' + arNum(meta.count || 1);
+    const prev = $('#tadabburPrev');
+    if (prev) prev.disabled = s <= 1 && a <= 1;
+    const next = $('#tadabburNext');
+    if (next) next.disabled = s >= 114 && a >= (meta.count || 1);
+    if (!window.QURAN_TEXT) {
+      ensureQuran().then(() => { if (tadabburActive) renderTadabbur(); }).catch(() => {});
+      return;
+    }
+    const verse = hifzVerse(s, a);
+    const vEl = $('#tadabburVerse');
+    if (vEl) vEl.textContent = '﴿ ' + verse + ' ﴾';
+    setLastRead({ surah: s, ayah: a, page: pageOfAyah(s, a) });
+    renderTadabburTafsir();
+    renderTadabburNuzul(s, a);
+    renderTadabburRelated(s, a);
+    renderTadabburNote(s, a);
+  }
+
+  function tadabburGo(s, a) {
+    s = clamp(Number(s) || 1, 1, 114);
+    const count = Number((SURAH_META[s - 1] || {}).count) || 1;
+    a = clamp(Number(a) || 1, 1, count);
+    tadabburPos = { surah: s, ayah: a };
+    renderTadabbur();
+  }
+
+  function tadabburStep(delta) {
+    if (!window.QURAN_TEXT) return;
+    let s = tadabburPos.surah;
+    let a = tadabburPos.ayah;
+    if (delta < 0) {
+      if (a > 1) a--;
+      else if (s > 1) {
+        s--;
+        a = Number((SURAH_META[s - 1] || {}).count) || 1;
+      }
+    } else {
+      const count = Number((SURAH_META[s - 1] || {}).count) || 1;
+      if (a < count) a++;
+      else if (s < 114) {
+        s++;
+        a = 1;
+      }
+    }
+    tadabburGo(s, a);
+  }
+
+  function enterTadabburMode() {
+    if (listenMode) exitListenMode();
+    if (hifzActive) exitHifzMode(true);
+    if (radioSyncOn) radioSyncStop();
+    if (surahAudio && !surahAudio.paused) surahAudio.pause();
+    stopAyahPlayback();
+    tadabburActive = true;
+    const startA = state.lastRead && state.lastRead.surah === state.surah ? state.lastRead.ayah : 1;
+    tadabburPos = { surah: state.surah, ayah: startA };
+    const section = $('#quran');
+    if (section) section.classList.add('is-tadabbur');
+    const card = $('#mushafView');
+    if (card) card.classList.add('is-tadabbur');
+    const panel = $('#tadabburMode');
+    if (panel) panel.hidden = false;
+    const btn = $('#modeTadabbur');
+    if (btn) btn.setAttribute('aria-pressed', 'true');
+    fillTadabburControls();
+    renderTadabbur();
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function exitTadabburMode(skipRender) {
+    if (!tadabburActive) return;
+    tadabburActive = false;
+    tadabburRequest++;
+    const section = $('#quran');
+    if (section) section.classList.remove('is-tadabbur');
+    const card = $('#mushafView');
+    if (card) card.classList.remove('is-tadabbur');
+    const panel = $('#tadabburMode');
+    if (panel) panel.hidden = true;
+    const btn = $('#modeTadabbur');
+    if (btn) btn.setAttribute('aria-pressed', 'false');
+    if (skipRender) return;
+    state.surah = tadabburPos.surah;
+    Store.set('lastSurah', state.surah);
+    syncSurahHeader(state.surah);
+    if (state.quranMode === 'pages' && window.QURAN_PAGES) {
+      state.quranPageSurah = state.surah;
+      state.quranPage = pageOfAyah(state.surah, tadabburPos.ayah);
+      renderQuranPage(state.quranPage, { keepSurah: true });
+    } else {
+      renderVerses();
+    }
+  }
+
+  function initStudyModes() {
+    const hifzBtn = $('#modeHifz');
+    if (hifzBtn) hifzBtn.addEventListener('click', () => { if (hifzActive) exitHifzMode(false); else enterHifzMode(); });
+    const tadaBtn = $('#modeTadabbur');
+    if (tadaBtn) tadaBtn.addEventListener('click', () => { if (tadabburActive) exitTadabburMode(false); else enterTadabburMode(); });
+    const hifzExit = $('#hifzExit');
+    if (hifzExit) hifzExit.addEventListener('click', () => exitHifzMode(false));
+    const tadaExit = $('#tadabburExit');
+    if (tadaExit) tadaExit.addEventListener('click', () => exitTadabburMode(false));
+
+    const hs = $('#hifzSurah');
+    if (hs) hs.addEventListener('change', () => {
+      const cfg = hifzCfg();
+      cfg.surah = clamp(Number(hs.value) || 1, 1, 114);
+      const count = Number((SURAH_META[cfg.surah - 1] || {}).count) || 1;
+      cfg.juz = 0;
+      cfg.from = 1;
+      cfg.to = count;
+      cfg.idx = 0;
+      hifzSave(cfg);
+      stopAyahPlayback();
+      hifzSyncControls(cfg);
+      renderHifzExercise();
+    });
+    const hj = $('#hifzJuz');
+    if (hj) hj.addEventListener('change', () => {
+      const cfg = hifzCfg();
+      cfg.juz = clamp(Number(hj.value) || 0, 0, 30);
+      cfg.idx = 0;
+      hifzSave(cfg);
+      stopAyahPlayback();
+      hifzSyncControls(cfg);
+      renderHifzExercise();
+    });
+    const applyRange = () => {
+      const cfg = hifzCfg();
+      const count = Number((SURAH_META[cfg.surah - 1] || {}).count) || 1;
+      const fromEl = $('#hifzFrom');
+      const toEl = $('#hifzTo');
+      let from = clamp(parseInt(latinDigits((fromEl && fromEl.value) || ''), 10) || cfg.from, 1, count);
+      let to = clamp(parseInt(latinDigits((toEl && toEl.value) || ''), 10) || cfg.to, 1, count);
+      if (from > to) {
+        const t = from;
+        from = to;
+        to = t;
+      }
+      cfg.from = from;
+      cfg.to = to;
+      cfg.juz = 0;
+      cfg.idx = 0;
+      hifzSave(cfg);
+      stopAyahPlayback();
+      hifzSyncControls(cfg);
+      renderHifzExercise();
+    };
+    ['#hifzFrom', '#hifzTo'].forEach((sel) => {
+      const el = $(sel);
+      if (el) el.addEventListener('change', applyRange);
+    });
+    const hk = $('#hifzKind');
+    if (hk) hk.addEventListener('change', () => {
+      const cfg = hifzCfg();
+      cfg.kind = HIFZ_KINDS.indexOf(hk.value) > -1 ? hk.value : 'hide-ayah';
+      hifzSave(cfg);
+      stopAyahPlayback();
+      renderHifzExercise();
+    });
+    const hl = $('#hifzLevel');
+    if (hl) hl.addEventListener('change', () => {
+      const cfg = hifzCfg();
+      cfg.level = HIFZ_LEVELS[hl.value] ? hl.value : 'medium';
+      hifzSave(cfg);
+      stopAyahPlayback();
+      renderHifzExercise();
+    });
+    const hRestart = $('#hifzRestart');
+    if (hRestart) hRestart.addEventListener('click', () => {
+      const cfg = hifzCfg();
+      cfg.idx = 0;
+      hifzSave(cfg);
+      hifzSession = { right: 0, wrong: 0 };
+      stopAyahPlayback();
+      renderHifzExercise();
+      toast('بدأنا النطاق من أول آية');
+    });
+    const hPrev = $('#hifzPrev');
+    if (hPrev) hPrev.addEventListener('click', () => hifzStep(-1));
+    const hNext = $('#hifzNext');
+    if (hNext) hNext.addEventListener('click', () => hifzStep(1));
+    const hStage = $('#hifzStage');
+    if (hStage) hStage.addEventListener('click', (e) => {
+      const t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('#hifzReplay')) {
+        const it = hifzCurrentItem();
+        if (it) playAyah(it.surah, it.ayah, null, true);
+        return;
+      }
+      if (t.closest('#hifzReveal')) {
+        hifzRevealed = true;
+        renderHifzExercise(true);
+        return;
+      }
+      if (t.closest('#hifzRight')) { hifzAssess(true); return; }
+      if (t.closest('#hifzWrong')) { hifzAssess(false); return; }
+      if (t.closest('#hifzNextBtn')) { hifzStep(1); return; }
+      const opt = t.closest('.hifz-option');
+      if (opt) hifzChooseOption(opt);
+    });
+    const hMistakes = $('#hifzMistakes');
+    if (hMistakes) hMistakes.addEventListener('click', (e) => {
+      const t = e.target;
+      if (!t || !t.closest) return;
+      const drill = t.closest('[data-hifz-drill]');
+      if (drill) {
+        const parts = String(drill.dataset.hifzDrill || '').split(':');
+        const s = clamp(Number(parts[0]) || 1, 1, 114);
+        const a = Math.max(1, Number(parts[1]) || 1);
+        const cfg = hifzCfg();
+        cfg.juz = 0;
+        cfg.surah = s;
+        cfg.from = a;
+        cfg.to = a;
+        cfg.idx = 0;
+        hifzSave(cfg);
+        stopAyahPlayback();
+        hifzSyncControls(cfg);
+        renderHifzExercise();
+        return;
+      }
+      const rm = t.closest('[data-hifz-mistake-remove]');
+      if (rm) {
+        const parts = String(rm.dataset.hifzMistakeRemove || '').split(':');
+        const s = Number(parts[0]);
+        const a = Number(parts[1]);
+        let mistakes = Store.get('hifzMistakes', []);
+        if (!Array.isArray(mistakes)) mistakes = [];
+        Store.set('hifzMistakes', mistakes.filter((m) => !(m && Number(m.s) === s && Number(m.a) === a)));
+        hifzRenderMistakes();
+        toast('أُزيلت الآية من قائمة المراجعة');
+      }
+    });
+
+    const ts = $('#tadabburSurah');
+    if (ts) ts.addEventListener('change', () => tadabburGo(Number(ts.value), 1));
+    const tb = $('#tadabburTafsirBook');
+    if (tb) tb.addEventListener('change', () => {
+      if (!tafsirBySlug(tb.value)) return;
+      state.tafsir = tb.value;
+      persistSetting('tafsir', state.tafsir);
+      const mainSel = $('#tafsirSelect');
+      if (mainSel) mainSel.value = state.tafsir;
+      renderTadabburTafsir();
+    });
+    const tPrev = $('#tadabburPrev');
+    if (tPrev) tPrev.addEventListener('click', () => tadabburStep(-1));
+    const tNext = $('#tadabburNext');
+    if (tNext) tNext.addEventListener('click', () => tadabburStep(1));
+    const tFull = $('#tadabburOpenFull');
+    if (tFull) tFull.addEventListener('click', () => openTafsir(tadabburPos.surah, tadabburPos.ayah));
+    const tBox = $('#tadabburTafsir');
+    if (tBox) tBox.addEventListener('click', (e) => {
+      if (e.target && e.target.closest && e.target.closest('#tadabburTafsirRetry')) renderTadabburTafsir();
+    });
+    const tRel = $('#tadabburRelated');
+    if (tRel) tRel.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-tadabbur-go]') : null;
+      if (!btn) return;
+      const parts = String(btn.dataset.tadabburGo || '').split(':');
+      tadabburGo(Number(parts[0]), Number(parts[1]));
+    });
+    const tSave = $('#tadabburNoteSave');
+    if (tSave) tSave.addEventListener('click', saveTadabburNote);
+    const tDel = $('#tadabburNoteDelete');
+    if (tDel) {
+      tDel.addEventListener('click', () => {
+        const s = tadabburPos.surah;
+        const a = tadabburPos.ayah;
+        if (!noteFor(s, a)) {
+          toast('لا توجد ملاحظة محفوظة لهذه الآية');
+          return;
+        }
+        deleteQuranNote(s, a);
+        renderTadabburNote(s, a);
+        toast('حُذفت الملاحظة');
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('dialog[open]')) return;
+      if (hifzActive) exitHifzMode(false);
+      else if (tadabburActive) exitTadabburMode(false);
+    });
   }
 
   /* ------------------------- متابعة الآيات مع الإذاعة ------------------------- */
@@ -5012,7 +5941,7 @@
     let swipeStart = null;
     if (mushafEl) {
       mushafEl.addEventListener('touchstart', (e) => {
-        if (state.page !== 'quran' || state.quranMode !== 'pages' || listenMode || e.touches.length !== 1) {
+        if (state.page !== 'quran' || state.quranMode !== 'pages' || listenMode || hifzActive || tadabburActive || e.touches.length !== 1) {
           swipeStart = null;
           return;
         }
@@ -5283,6 +6212,7 @@
       });
     });
     syncListenExtraUI();
+    initStudyModes();
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && listenMode) exitListenMode();
     });
