@@ -7299,7 +7299,7 @@
     const since = $('#acctSince');
     if (since) {
       const stamp = p && p.createdAt ? p.createdAt : user && profile && profile.created_at ? profile.created_at : 0;
-      since.textContent = stamp ? 'عضو منذ ' + formatProfileDate(stamp) : 'جهاز جديد';
+      since.textContent = stamp ? 'عضو منذ ' + formatProfileDate(stamp) : 'زائر جديد';
       since.classList.toggle('is-muted', !stamp);
     }
     const provider = $('#acctProvider');
