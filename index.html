@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=87" />
+  <link rel="stylesheet" href="css/style.css?v=88" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -318,6 +318,7 @@
         <div class="dash-tools reveal" aria-label="أدوات سريعة">
           <a class="tool-link" href="#quran"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span><strong>المصحف</strong><small>قراءة واستماع</small></a>
           <a class="tool-link" href="#wird"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-timer"></use></svg></span><strong>الورد</strong><small>خطة ختمة</small></a>
+          <a class="tool-link" href="#dashboard"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-monitor"></use></svg></span><strong>لوحتي</strong><small>تقدمك وإنجازاتك</small></a>
           <a class="tool-link" href="#prayer"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-compass"></use></svg></span><strong>القبلة</strong><small>مواقيت دقيقة</small></a>
           <a class="tool-link" href="#azkar"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-beads"></use></svg></span><strong>الأذكار</strong><small>صباح ومساء</small></a>
           <a class="tool-link" href="#tasbih"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star"></use></svg></span><strong>السبحة</strong><small>عدّاد محفوظ</small></a>
@@ -2230,6 +2231,114 @@
       </div>
     </section>
 
+    <!-- ================= لوحتي ================= -->
+    <section class="page" id="dashboard" data-page="dashboard" hidden>
+      <div class="container">
+        <div class="page-head reveal">
+          <div>
+            <span class="overline">لوحة المستخدم</span>
+            <h1>لوحتي وتقارير تقدمي</h1>
+            <p>سجل قراءتك اليومي، وختمات القرآن، ومتابعة الأذكار والصلوات، وأهدافك الأسبوعية والشهرية، وإنجازاتك في مكان واحد. تُحفظ بياناتك على جهازك، وتتزامن مع حسابك عند تسجيل الدخول.</p>
+          </div>
+          <div class="dash-actions">
+            <a class="btn btn-gold" href="#quran">افتح المصحف</a>
+            <a class="btn btn-ghost" href="#account">الحساب والمزامنة</a>
+          </div>
+        </div>
+
+        <div class="prog-stats" id="progStats" aria-live="polite"></div>
+
+        <div class="prog-grid">
+          <section class="card prog-card" aria-labelledby="progGoalsTitle">
+            <header class="dash-card-head">
+              <div><span class="overline">أهدافك</span><h2 id="progGoalsTitle">أهداف أسبوعية وشهرية</h2></div>
+              <span class="dash-badge" id="progGoalBadge">—</span>
+            </header>
+            <div class="prog-goals-form">
+              <label class="field"><span>صفحات القرآن أسبوعيًا</span><input id="goalWeekPages" type="number" min="1" max="604" inputmode="numeric" /></label>
+              <label class="field"><span>أيام صلاة مكتملة أسبوعيًا</span><input id="goalWeekPrayer" type="number" min="1" max="7" inputmode="numeric" /></label>
+              <label class="field"><span>أيام أذكار مكتملة أسبوعيًا</span><input id="goalWeekAzkar" type="number" min="1" max="7" inputmode="numeric" /></label>
+              <label class="field"><span>صفحات القرآن شهريًا</span><input id="goalMonthPages" type="number" min="1" max="2000" inputmode="numeric" /></label>
+              <label class="field"><span>ختمات مكتملة شهريًا</span><input id="goalMonthKhatmas" type="number" min="0" max="31" inputmode="numeric" /></label>
+            </div>
+            <div class="dash-card-actions">
+              <button class="btn btn-gold" id="progGoalsSave" type="button">حفظ الأهداف</button>
+              <span class="source-note" id="progGoalsNote"></span>
+            </div>
+            <div id="progGoalsProgress" class="prog-goal-list"></div>
+          </section>
+
+          <section class="card prog-card" aria-labelledby="progReportTitle">
+            <header class="dash-card-head">
+              <div><span class="overline">تقرير التقدم</span><h2 id="progReportTitle">آخر ٣٠ يومًا</h2></div>
+              <div class="tabs prog-range" id="progRange" role="tablist" aria-label="مدة التقرير">
+                <button class="tab active" type="button" data-range="7" role="tab" aria-selected="true">٧ أيام</button>
+                <button class="tab" type="button" data-range="30" role="tab" aria-selected="false">٣٠ يومًا</button>
+                <button class="tab" type="button" data-range="90" role="tab" aria-selected="false">٩٠ يومًا</button>
+              </div>
+            </header>
+            <div class="prog-bars" id="progBars" role="img" aria-label="مخطط النشاط اليومي"></div>
+            <dl class="prog-report" id="progReport"></dl>
+          </section>
+        </div>
+
+        <div class="prog-grid">
+          <section class="card prog-card" aria-labelledby="progKhatmaTitle">
+            <header class="dash-card-head">
+              <div><span class="overline">ختمات القرآن</span><h2 id="progKhatmaTitle">سجل الختمات</h2></div>
+              <span class="dash-badge" id="progKhatmaCount">٠</span>
+            </header>
+            <div id="progKhatmaActive" class="prog-active-khatma"></div>
+            <div class="dash-card-actions">
+              <button class="btn btn-ghost" id="progKhatmaNew" type="button">بدء ختمة جديدة</button>
+              <button class="btn btn-gold" id="progKhatmaDone" type="button">تسجيل إتمام الختمة</button>
+            </div>
+            <ul class="prog-khatma-list" id="progKhatmaList"></ul>
+          </section>
+
+          <section class="card prog-card" aria-labelledby="progPrayerTitle">
+            <header class="dash-card-head">
+              <div><span class="overline">سجل الصلوات</span><h2 id="progPrayerTitle">آخر ٧ أيام</h2></div>
+              <span class="dash-badge" id="progPrayerStreak">٠ يوم</span>
+            </header>
+            <div class="prog-prayer-grid" id="progPrayerGrid"></div>
+            <p class="source-note">علّم كل صلاة من لوحة «يومي» بعد أدائها ليُسجَّل يومك هنا.</p>
+          </section>
+        </div>
+
+        <div class="prog-grid">
+          <section class="card prog-card" aria-labelledby="progAzkarTitle">
+            <header class="dash-card-head">
+              <div><span class="overline">متابعة الأذكار</span><h2 id="progAzkarTitle">الأذكار اليومية</h2></div>
+              <span class="dash-badge" id="progAzkarBadge">—</span>
+            </header>
+            <div id="progAzkarToday" class="prog-azkar-today"></div>
+            <div id="progAzkarDays" class="prog-azkar-days"></div>
+            <div class="dash-card-actions">
+              <a class="text-btn" href="#azkar">افتح الأذكار <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg></a>
+            </div>
+          </section>
+
+          <section class="card prog-card" aria-labelledby="progReadLogTitle">
+            <header class="dash-card-head">
+              <div><span class="overline">سجل القراءة اليومي</span><h2 id="progReadLogTitle">آخر ٧ أيام</h2></div>
+              <span class="dash-badge" id="progReadStreak">٠ يوم</span>
+            </header>
+            <div id="progReadLog" class="prog-readlog"></div>
+            <p class="source-note" id="progReadNote">تُسجَّل الآيات تلقائيًا أثناء تنقلك في المصحف، وتُسجَّل الصفحات عند تسجيل وردك اليومي.</p>
+          </section>
+        </div>
+
+        <section class="card prog-card" aria-labelledby="progAchTitle">
+          <header class="dash-card-head">
+            <div><span class="overline">الإنجازات والشارات</span><h2 id="progAchTitle">شاراتك</h2></div>
+            <span class="dash-badge" id="progAchCount">—</span>
+          </header>
+          <div class="prog-ach-grid" id="progAchGrid"></div>
+        </section>
+      </div>
+    </section>
+
     <!-- ================= المزيد ================= -->
     <section class="page" id="more" data-page="more" hidden>
       <div class="container">
@@ -2248,6 +2357,7 @@
         </a>
 
         <div class="more-grid">
+          <a class="more-card card reveal" href="#dashboard"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-monitor"></use></svg></span><strong>لوحتي</strong><small>سجل القراءة والختمات والأهداف والإنجازات</small></a>
           <a class="more-card card reveal" href="#home"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-clock"></use></svg></span><strong>يومي</strong><small>لوحة الصلاة والورد والأذكار</small></a>
           <a class="more-card card reveal" href="#quran"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span><strong>المصحف</strong><small>الرسم العثماني والتفسير والاستماع</small></a>
           <a class="more-card card reveal" href="#sunnah"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span><strong>السنة النبوية</strong><small>بحث في الصحيحين والسنن بتخريج وروابط</small></a>
@@ -2319,6 +2429,7 @@
       <div class="footer-links">
         <h3>أقسام الموقع</h3>
         <a href="#home">يومي</a>
+        <a href="#dashboard">لوحتي وتقارير تقدمي</a>
         <a href="#quran">المصحف</a>
         <a href="#radio">الإذاعات</a>
         <a href="#prayer">مواقيت الصلاة</a>
@@ -2735,6 +2846,6 @@
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=87" defer></script>
+  <script src="js/app.js?v=88" defer></script>
 </body>
 </html>

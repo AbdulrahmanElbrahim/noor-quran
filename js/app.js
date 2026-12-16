@@ -388,6 +388,7 @@
     ruqyah: 'الرقية الشرعية بالقرآن والأدعية الثابتة — نور الإسلام',
     tasbih: 'السبحة الإلكترونية — نور الإسلام',
     wird: 'الورد وخطة الختمة — نور الإسلام',
+    dashboard: 'لوحتي وتقارير تقدمي — نور الإسلام',
     quiz: 'اختبار القرآن الكريم — نور الإسلام',
     zakat: 'حاسبة الزكاة والصدقات — نور الإسلام',
     ramadan: 'رمضان والصيام — نور الإسلام',
@@ -780,7 +781,7 @@
 
   /* ------------------------- التنقل ------------------------- */
 
-  const PAGES = ['home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'challenges', 'content', 'more', 'account', 'profile', 'settings', 'admin', 'download'];
+  const PAGES = ['home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'dashboard', 'quiz', 'zakat', 'ramadan', 'challenges', 'content', 'more', 'account', 'profile', 'settings', 'admin', 'download'];
 
   function showPage(page) {
     if (PAGES.indexOf(page) === -1) page = 'home';
@@ -838,6 +839,7 @@
     }
     if (page === 'tasbih') renderTasbih();
     if (page === 'wird') renderWird();
+    if (page === 'dashboard') renderProgressPage();
     if (page === 'quiz') renderQuizPage();
     if (page === 'zakat') renderZakat(true);
     if (page === 'ramadan') {
@@ -2771,6 +2773,7 @@
     if (prev && prev.surah === surah && prev.ayah === ayah && prev.page === page && prev.juz === juz) return;
     const next = { surah: surah, ayah: ayah, page: page, juz: juz, at: Date.now() };
     state.lastRead = next;
+    logReading({ ayahs: !prev || prev.surah !== surah || prev.ayah !== ayah ? 1 : 0 });
     Store.set('lastSurah', surah);
     if (activeProfileId()) updateActiveProfile((p) => { p.lastRead = next; });
     else Store.set('lastRead', next);
@@ -7032,9 +7035,10 @@
 
   /* ------------------------- لوحة إدارة الزيارات ------------------------- */
 
-  const ADMIN_PAGES = ['home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'challenges', 'content', 'more', 'account', 'profile', 'settings', 'download'];
+  const ADMIN_PAGES = ['home', 'dashboard', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'challenges', 'content', 'more', 'account', 'profile', 'settings', 'download'];
   const ADMIN_PAGE_AR = {
     home: 'يومي',
+    dashboard: 'لوحتي',
     radio: 'الإذاعات',
     quran: 'المصحف',
     sunnah: 'السنة النبوية',
@@ -9015,6 +9019,8 @@
     plan.currentPage = clamp(plan.currentPage + pages, 1, QURAN_PAGES_TOTAL);
     if (plan.currentPage < plan.startPage) plan.currentPage = plan.startPage;
     saveWirdPlan(plan);
+    logReading({ pages: pages });
+    if (plan.currentPage >= QURAN_PAGES_TOTAL) completeActiveKhatma(true);
     Store.set('lastRead', {
       surah: state.lastRead && state.lastRead.surah ? state.lastRead.surah : 1,
       ayah: state.lastRead && state.lastRead.ayah ? state.lastRead.ayah : 1,
@@ -9614,6 +9620,626 @@
     renderRamadan();
   }
 
+  /* ------------------------- لوحة المستخدم: سجل القراءة والختمات والأهداف والإنجازات ------------------------- */
+
+  const READ_LOG_KEY = 'readLog';
+  const KHATMAS_KEY = 'khatmas';
+  const GOALS_KEY = 'goals';
+  let progRangeDays = 30;
+
+  function readLogAll() {
+    const raw = Store.get(READ_LOG_KEY, {});
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  }
+
+  function readLogDay(day) {
+    const row = readLogAll()[day];
+    return {
+      ayahs: Math.max(0, Number(row && row.ayahs) || 0),
+      pages: Math.max(0, Number(row && row.pages) || 0)
+    };
+  }
+
+  function logReading(delta) {
+    if (!delta) return;
+    const da = Math.max(0, Math.floor(Number(delta.ayahs) || 0));
+    const dp = Math.max(0, Math.floor(Number(delta.pages) || 0));
+    if (!da && !dp) return;
+    const day = dayKeyOf(new Date());
+    const log = readLogAll();
+    const row = log[day] && typeof log[day] === 'object' ? log[day] : {};
+    log[day] = {
+      ayahs: Math.max(0, Number(row.ayahs) || 0) + da,
+      pages: Math.max(0, Number(row.pages) || 0) + dp,
+      at: Date.now()
+    };
+    const keys = Object.keys(log).sort();
+    while (keys.length > 400) delete log[keys.shift()];
+    Store.set(READ_LOG_KEY, log);
+    if (state.page === 'dashboard') renderProgressPage();
+  }
+
+  function mergeReadLog(local, remote) {
+    const out = {};
+    const a = local && typeof local === 'object' ? local : {};
+    const b = remote && typeof remote === 'object' ? remote : {};
+    Object.keys(a).concat(Object.keys(b)).forEach((day) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+      const x = a[day] && typeof a[day] === 'object' ? a[day] : {};
+      const y = b[day] && typeof b[day] === 'object' ? b[day] : {};
+      const ayahs = Math.max(Math.max(0, Number(x.ayahs) || 0), Math.max(0, Number(y.ayahs) || 0));
+      const pages = Math.max(Math.max(0, Number(x.pages) || 0), Math.max(0, Number(y.pages) || 0));
+      if (!ayahs && !pages) return;
+      out[day] = { ayahs: ayahs, pages: pages, at: Math.max(Number(x.at) || 0, Number(y.at) || 0) };
+    });
+    const keys = Object.keys(out).sort();
+    while (keys.length > 400) delete out[keys.shift()];
+    return out;
+  }
+
+  function khatmasAll() {
+    const raw = Store.get(KHATMAS_KEY, []);
+    return Array.isArray(raw) ? raw.filter((k) => k && typeof k === 'object' && k.id) : [];
+  }
+
+  function saveKhatmas(list) {
+    Store.set(KHATMAS_KEY, list.slice(0, 100));
+  }
+
+  function khatmaId() {
+    return 'kh-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function activeKhatma() {
+    const active = khatmasAll()
+      .filter((k) => k.status === 'active')
+      .sort((a, b) => String(b.startedAt || '').localeCompare(String(a.startedAt || '')));
+    return active[0] || null;
+  }
+
+  function ensureActiveKhatma() {
+    const active = activeKhatma();
+    if (active) return active;
+    const plan = Store.get(WIRD_KEY, null);
+    if (!plan || !plan.startedAt) return null;
+    const wp = wirdPlan();
+    // لا نُنشئ سجلًا تلقائيًا لخطة مكتملة أو من دون تقدّم، ولا إن كان لهذه الخطة سجل سابق.
+    if (wp.currentPage >= QURAN_PAGES_TOTAL || wp.currentPage <= wp.startPage) return null;
+    if (khatmasAll().some((k) => k.startedAt === wp.startedAt)) return null;
+    const rec = {
+      id: khatmaId(),
+      startedAt: wp.startedAt || todayKey(),
+      startPage: wp.startPage,
+      dailyTarget: wp.daily,
+      status: 'active',
+      finishedAt: null
+    };
+    const list = khatmasAll();
+    list.push(rec);
+    saveKhatmas(list);
+    return rec;
+  }
+
+  function completeActiveKhatma(auto) {
+    const list = khatmasAll();
+    let changed = false;
+    list.forEach((k) => {
+      if (k.status === 'active') {
+        k.status = 'done';
+        k.finishedAt = todayKey();
+        k.auto = !!auto;
+        changed = true;
+      }
+    });
+    // خطة ورد مكتملة من دون سجل ختمة جارٍ (مثل الترقية من نسخة سابقة): سجّلها ختمة مكتملة.
+    if (!list.some((k) => k.status === 'done' && k.finishedAt)) {
+      const wp = wirdPlan();
+      if (wp.currentPage >= QURAN_PAGES_TOTAL && wp.startedAt && !list.some((k) => k.startedAt === wp.startedAt)) {
+        list.push({
+          id: khatmaId(),
+          startedAt: wp.startedAt,
+          startPage: wp.startPage,
+          dailyTarget: wp.daily,
+          status: 'done',
+          finishedAt: todayKey(),
+          auto: !!auto
+        });
+        changed = true;
+      }
+    }
+    if (changed) {
+      saveKhatmas(list);
+      if (state.page === 'dashboard') renderProgressPage();
+    }
+    return changed;
+  }
+
+  function startNewKhatma() {
+    const list = khatmasAll();
+    let stopped = false;
+    list.forEach((k) => {
+      if (k.status === 'active') {
+        k.status = 'stopped';
+        k.finishedAt = todayKey();
+        stopped = true;
+      }
+    });
+    const plan = { startPage: 1, currentPage: 1, daily: wirdPlan().daily || 4, startedAt: todayKey(), history: {} };
+    saveWirdPlan(plan);
+    list.push({ id: khatmaId(), startedAt: todayKey(), startPage: 1, dailyTarget: plan.daily, status: 'active', finishedAt: null });
+    saveKhatmas(list);
+    renderWird();
+    renderDashboard();
+    renderProgressPage();
+    toast(stopped ? 'بدأت ختمة جديدة وأُوقفت السابقة في السجل' : 'بدأت ختمة جديدة من أول المصحف');
+  }
+
+  function mergeKhatmas(local, remote) {
+    const map = {};
+    (Array.isArray(local) ? local : []).concat(Array.isArray(remote) ? remote : []).forEach((k) => {
+      if (!k || typeof k !== 'object' || typeof k.id !== 'string') return;
+      const prev = map[k.id];
+      if (!prev) {
+        map[k.id] = Object.assign({}, k);
+        return;
+      }
+      let status = k.status || prev.status;
+      if (prev.status === 'done' || k.status === 'done') status = 'done';
+      else if (prev.status === 'active' || k.status === 'active') status = 'active';
+      map[k.id] = Object.assign({}, prev, k, {
+        status: status,
+        finishedAt: k.finishedAt || prev.finishedAt || null,
+        startedAt: k.startedAt || prev.startedAt || ''
+      });
+    });
+    return Object.values(map)
+      .sort((x, y) => String(y.startedAt || '').localeCompare(String(x.startedAt || '')))
+      .slice(0, 100);
+  }
+
+  function goalsData() {
+    const raw = Store.get(GOALS_KEY, null);
+    const w = raw && raw.weekly && typeof raw.weekly === 'object' ? raw.weekly : {};
+    const m = raw && raw.monthly && typeof raw.monthly === 'object' ? raw.monthly : {};
+    const int = (v, def, min, max) => {
+      const n = Math.round(Number(v));
+      return isFinite(n) && v !== null && v !== '' ? clamp(n, min, max) : def;
+    };
+    return {
+      weekly: { pages: int(w.pages, 28, 1, 604), prayerDays: int(w.prayerDays, 7, 1, 7), azkarDays: int(w.azkarDays, 7, 1, 7) },
+      monthly: { pages: int(m.pages, 120, 1, 2000), khatmas: int(m.khatmas, 1, 0, 31) },
+      saved: !!(raw && raw.updatedAt),
+      updatedAt: raw && raw.updatedAt ? String(raw.updatedAt) : ''
+    };
+  }
+
+  function mergeGoals(local, remote) {
+    const pick = (g) => {
+      if (!g || typeof g !== 'object' || !g.updatedAt) return null;
+      const w = g.weekly && typeof g.weekly === 'object' ? g.weekly : {};
+      const m = g.monthly && typeof g.monthly === 'object' ? g.monthly : {};
+      const int = (v, def, min, max) => {
+        const n = Math.round(Number(v));
+        return isFinite(n) && v !== null && v !== '' ? clamp(n, min, max) : def;
+      };
+      return {
+        weekly: { pages: int(w.pages, 28, 1, 604), prayerDays: int(w.prayerDays, 7, 1, 7), azkarDays: int(w.azkarDays, 7, 1, 7) },
+        monthly: { pages: int(m.pages, 120, 1, 2000), khatmas: int(m.khatmas, 1, 0, 31) },
+        updatedAt: String(g.updatedAt)
+      };
+    };
+    const a = pick(local);
+    const b = pick(remote);
+    if (!a) return b;
+    if (!b) return a;
+    return syncTs(b.updatedAt) > syncTs(a.updatedAt) ? b : a;
+  }
+
+  function rangeKeys(days) {
+    const out = [];
+    for (let i = days - 1; i >= 0; i--) out.push(dateKeyOffset(-i));
+    return out;
+  }
+
+  function rangeStats(days) {
+    const keys = rangeKeys(days);
+    const log = readLogAll();
+    const prayers = prayerLog();
+    const azRaw = azkarRaw();
+    const azHist = (azRaw && azRaw.history) || {};
+    const fromKey = keys[0];
+    let ayahs = 0, pages = 0, readDays = 0, prayerLogged = 0, prayerDays = 0, azkarDays = 0, khatmasDone = 0;
+    keys.forEach((day) => {
+      const row = log[day] && typeof log[day] === 'object' ? log[day] : {};
+      const a = Math.max(0, Number(row.ayahs) || 0);
+      const p = Math.max(0, Number(row.pages) || 0);
+      ayahs += a;
+      pages += p;
+      if (a > 0 || p > 0) readDays++;
+      const pr = prayers[day] && typeof prayers[day] === 'object' ? prayers[day] : {};
+      const done = PRAYER_ORDER.filter((x) => pr[x[0]] === true).length;
+      prayerLogged += done;
+      if (done === 5) prayerDays++;
+      if (Array.isArray(azHist[day]) && azHist[day].length) azkarDays++;
+    });
+    khatmasAll().forEach((k) => {
+      if (k.status === 'done' && k.finishedAt && String(k.finishedAt) >= fromKey) khatmasDone++;
+    });
+    return { days: days, ayahs: ayahs, pages: pages, readDays: readDays, prayerLogged: prayerLogged, prayerDays: prayerDays, azkarDays: azkarDays, khatmasDone: khatmasDone, keys: keys };
+  }
+
+  function readStreak() {
+    const log = readLogAll();
+    const has = (day) => {
+      const r = log[day];
+      return !!r && ((Number(r.ayahs) || 0) > 0 || (Number(r.pages) || 0) > 0);
+    };
+    let offset = has(dayKeyOf(new Date())) ? 0 : -1;
+    let count = 0;
+    for (let i = 0; i < 1000; i++) {
+      if (!has(dateKeyOffset(offset - i))) break;
+      count++;
+    }
+    return count;
+  }
+
+  function allTotals() {
+    const log = readLogAll();
+    let ayahs = 0, pages = 0, days = 0;
+    Object.keys(log).forEach((d) => {
+      const r = log[d] && typeof log[d] === 'object' ? log[d] : {};
+      const a = Math.max(0, Number(r.ayahs) || 0);
+      const p = Math.max(0, Number(r.pages) || 0);
+      ayahs += a;
+      pages += p;
+      if (a > 0 || p > 0) days++;
+    });
+    const prayers = prayerLog();
+    let prayerDays = 0;
+    Object.keys(prayers).forEach((d) => {
+      const r = prayers[d] && typeof prayers[d] === 'object' ? prayers[d] : {};
+      if (PRAYER_ORDER.every((x) => r[x[0]] === true)) prayerDays++;
+    });
+    const azRaw = azkarRaw();
+    const azHist = (azRaw && azRaw.history) || {};
+    const azkarDays = Object.keys(azHist).filter((d) => Array.isArray(azHist[d]) && azHist[d].length).length;
+    const khatmasDone = khatmasAll().filter((k) => k.status === 'done').length;
+    let challengesDone = 0;
+    try {
+      const cs = challengeState();
+      Object.keys(cs.items || {}).forEach((id) => {
+        if (cs.items[id] && cs.items[id].completedAt) challengesDone++;
+      });
+    } catch (e) { /* تجاهل */ }
+    return {
+      ayahs: ayahs, pages: pages, days: days, prayerDays: prayerDays,
+      azkarDays: azkarDays, khatmasDone: khatmasDone, challengesDone: challengesDone,
+      readStreak: readStreak(), prayerStreak: prayerStreak()
+    };
+  }
+
+  function achievementList() {
+    const t = allTotals();
+    const defs = [
+      { id: 'read1', icon: 'i-book', title: 'أول قراءة', desc: 'سُجّلت أول قراءة لك في المصحف', have: t.days, need: 1 },
+      { id: 'ayah100', icon: 'i-book', title: 'مئة آية', desc: 'قراءة ١٠٠ آية في المصحف', have: t.ayahs, need: 100 },
+      { id: 'ayah1000', icon: 'i-book', title: 'ألف آية', desc: 'قراءة ١٠٠٠ آية في المصحف', have: t.ayahs, need: 1000 },
+      { id: 'read7', icon: 'i-star', title: 'أسبوع متواصل', desc: 'القراءة ٧ أيام متتالية', have: t.readStreak, need: 7 },
+      { id: 'read30', icon: 'i-star', title: 'شهر من النور', desc: 'القراءة ٣٠ يومًا متتالية', have: t.readStreak, need: 30 },
+      { id: 'pages40', icon: 'i-timer', title: '٤٠ صفحة', desc: 'تسجيل ٤٠ صفحة في الورد اليومي', have: t.pages, need: 40 },
+      { id: 'pages100', icon: 'i-timer', title: '١٠٠ صفحة', desc: 'تسجيل ١٠٠ صفحة في الورد اليومي', have: t.pages, need: 100 },
+      { id: 'khatma1', icon: 'i-mosque', title: 'أول ختمة', desc: 'إتمام ختمة كاملة من القرآن', have: t.khatmasDone, need: 1 },
+      { id: 'khatma3', icon: 'i-mosque', title: 'ثلاث ختمات', desc: 'إتمام ثلاث ختمات كاملة', have: t.khatmasDone, need: 3 },
+      { id: 'prayer1', icon: 'i-clock', title: 'صلوات اليوم', desc: 'تسجيل الصلوات الخمس في يوم واحد', have: t.prayerDays, need: 1 },
+      { id: 'prayer7', icon: 'i-clock', title: 'أسبوع من الصلاة', desc: 'إتمام الصلوات الخمس في ٧ أيام', have: t.prayerDays, need: 7 },
+      { id: 'prayer30', icon: 'i-clock', title: 'شهر من الصلاة', desc: 'إتمام الصلوات الخمس في ٣٠ يومًا', have: t.prayerDays, need: 30 },
+      { id: 'azkar1', icon: 'i-beads', title: 'ورد الأذكار', desc: 'إكمال أول قسم من الأذكار', have: t.azkarDays, need: 1 },
+      { id: 'azkar7', icon: 'i-beads', title: 'أسبوع من الأذكار', desc: 'إكمال الأذكار في ٧ أيام', have: t.azkarDays, need: 7 },
+      { id: 'azkar30', icon: 'i-beads', title: 'حصن الشهر', desc: 'إكمال الأذكار في ٣٠ يومًا', have: t.azkarDays, need: 30 },
+      { id: 'challenge1', icon: 'i-check', title: 'تحدٍّ مكتمل', desc: 'إتمام أول تحدٍّ إسلامي', have: t.challengesDone, need: 1 },
+      { id: 'challenge3', icon: 'i-check', title: 'ثلاثة تحديات', desc: 'إتمام ثلاثة تحديات إسلامية', have: t.challengesDone, need: 3 }
+    ];
+    return defs.map((d) => {
+      const have = Math.max(0, Number(d.have) || 0);
+      const pct = d.need ? clamp(Math.round((have / d.need) * 100), 0, 100) : 0;
+      return Object.assign({}, d, { have: have, pct: pct, unlocked: have >= d.need });
+    }).sort((a, b) => (Number(b.unlocked) - Number(a.unlocked)) || (b.pct - a.pct));
+  }
+
+  function progFmtDate(key) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ''));
+    if (!m) return '—';
+    try {
+      return new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    } catch (e) {
+      return key;
+    }
+  }
+
+  function progBar(label, value, max, hint) {
+    const pct = max > 0 ? clamp(Math.round((value / max) * 100), 0, 100) : 0;
+    return (
+      '<div class="prog-goal" title="' + esc(hint || '') + '">' +
+        '<div class="prog-goal-head"><span>' + esc(label) + '</span><small>' + arNum(value) + ' / ' + arNum(max) + ' — ' + arNum(pct) + '٪</small></div>' +
+        '<div class="progress-track" aria-hidden="true"><span style="width:' + Math.max(pct, value > 0 ? 3 : 0) + '%"></span></div>' +
+      '</div>'
+    );
+  }
+
+  function renderProgressPage() {
+    const statsBox = $('#progStats');
+    if (!statsBox) return;
+    ensureActiveKhatma();
+    const t = allTotals();
+    const week = rangeStats(7);
+    const month = rangeStats(30);
+    const goals = goalsData();
+
+    statsBox.innerHTML = [
+      ['أيام القراءة', t.days],
+      ['الآيات المقروءة', t.ayahs],
+      ['الصفحات المسجلة', t.pages],
+      ['أيام الصلاة المكتملة', t.prayerDays],
+      ['أيام الأذكار', t.azkarDays],
+      ['الختمات المكتملة', t.khatmasDone]
+    ].map(([label, val]) => '<div class="prog-stat"><b>' + arNum(val) + '</b><span>' + label + '</span></div>').join('');
+
+    /* الأهداف */
+    const setInput = (sel, val) => {
+      const el = $(sel);
+      if (el && document.activeElement !== el) el.value = String(val);
+    };
+    setInput('#goalWeekPages', goals.weekly.pages);
+    setInput('#goalWeekPrayer', goals.weekly.prayerDays);
+    setInput('#goalWeekAzkar', goals.weekly.azkarDays);
+    setInput('#goalMonthPages', goals.monthly.pages);
+    setInput('#goalMonthKhatmas', goals.monthly.khatmas);
+    const goalRows = [
+      { label: 'صفحات القرآن هذا الأسبوع', val: week.pages, target: goals.weekly.pages },
+      { label: 'أيام صلاة مكتملة هذا الأسبوع', val: week.prayerDays, target: goals.weekly.prayerDays },
+      { label: 'أيام أذكار مكتملة هذا الأسبوع', val: week.azkarDays, target: goals.weekly.azkarDays },
+      { label: 'صفحات القرآن آخر ٣٠ يومًا', val: month.pages, target: goals.monthly.pages },
+      { label: 'ختمات مكتملة آخر ٣٠ يومًا', val: month.khatmasDone, target: goals.monthly.khatmas }
+    ];
+    const achieved = goalRows.filter((r) => r.target <= 0 || r.val >= r.target).length;
+    const goalProgress = $('#progGoalsProgress');
+    if (goalProgress) goalProgress.innerHTML = goalRows.map((r) => progBar(r.label, r.val, r.target === 0 ? 1 : r.target, r.val + ' / ' + r.target)).join('');
+    const goalBadge = $('#progGoalBadge');
+    if (goalBadge) goalBadge.textContent = arNum(achieved) + ' من ' + arNum(goalRows.length);
+    const goalNote = $('#progGoalsNote');
+    if (goalNote) {
+      goalNote.textContent = goals.saved
+        ? 'آخر حفظ للأهداف: ' + progFmtDate(goals.updatedAt.slice(0, 10))
+        : 'أهداف مقترحة — عدّلها ثم اضغط «حفظ الأهداف».';
+    }
+
+    /* التقرير */
+    const rs = progRangeDays === 7 ? week : progRangeDays === 30 ? month : rangeStats(progRangeDays);
+    const rangeTitle = $('#progReportTitle');
+    if (rangeTitle) rangeTitle.textContent = 'آخر ' + arNum(progRangeDays) + ' يومًا';
+    $$('#progRange [data-range]').forEach((btn) => {
+      const on = Number(btn.getAttribute('data-range')) === progRangeDays;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    const barsEl = $('#progBars');
+    if (barsEl) {
+      const buckets = [];
+      if (progRangeDays <= 31) {
+        rs.keys.forEach((day, idx) => {
+          const row = readLogDay(day);
+          buckets.push({
+            label: idx === rs.keys.length - 1 ? 'اليوم' : arNum(Number(day.slice(8, 10))),
+            value: row.ayahs + row.pages,
+            hint: day + ': ' + row.ayahs + ' آية، ' + row.pages + ' صفحة'
+          });
+        });
+      } else {
+        for (let i = 0; i < rs.keys.length; i += 7) {
+          const chunk = rs.keys.slice(i, i + 7);
+          let value = 0, ay = 0, pg = 0;
+          chunk.forEach((day) => { const row = readLogDay(day); ay += row.ayahs; pg += row.pages; value += row.ayahs + row.pages; });
+          buckets.push({ label: arNum(chunk[0].slice(5).replace('-', '/')), value: value, hint: 'أسبوع يبدأ ' + chunk[0] + ': ' + ay + ' آية، ' + pg + ' صفحة' });
+        }
+      }
+      const maxVal = Math.max.apply(null, buckets.map((b) => b.value).concat([1]));
+      barsEl.innerHTML = buckets.map((b) =>
+        '<span class="prog-bar' + (b.value ? '' : ' is-zero') + '" title="' + esc(b.hint) + '">' +
+          '<i style="height:' + (b.value ? Math.max(6, Math.round((b.value / maxVal) * 100)) : 2) + '%"></i>' +
+          '<small>' + esc(b.label) + '</small>' +
+        '</span>'
+      ).join('');
+      barsEl.setAttribute('aria-label', 'مخطط النشاط اليومي: الآيات المقروءة والصفحات المسجلة خلال آخر ' + arNum(progRangeDays) + ' يومًا');
+    }
+    const reportEl = $('#progReport');
+    if (reportEl) {
+      const avg = rs.days ? (rs.pages / rs.days).toFixed(1) : '0';
+      const rows = [
+        ['أيام القراءة', arNum(rs.readDays) + ' من ' + arNum(rs.days)],
+        ['الآيات المقروءة', arNum(rs.ayahs)],
+        ['الصفحات المسجلة', arNum(rs.pages)],
+        ['متوسط الصفحات يوميًا', arNum(avg)],
+        ['أيام صلاة مكتملة', arNum(rs.prayerDays)],
+        ['صلوات مسجلة', arNum(rs.prayerLogged) + ' من ' + arNum(rs.days * 5)],
+        ['أيام أذكار مكتملة', arNum(rs.azkarDays)],
+        ['ختمات مكتملة', arNum(rs.khatmasDone)]
+      ];
+      reportEl.innerHTML = rows.map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('');
+    }
+
+    /* الختمات */
+    const plan = wirdPlan();
+    const activeEl = $('#progKhatmaActive');
+    const active = activeKhatma();
+    const khatmas = khatmasAll();
+    const doneCount = khatmas.filter((k) => k.status === 'done').length;
+    const khatmaCount = $('#progKhatmaCount');
+    if (khatmaCount) khatmaCount.textContent = arNum(doneCount) + ' مكتملة';
+    if (activeEl) {
+      if (active) {
+        const total = Math.max(1, QURAN_PAGES_TOTAL - (Number(active.startPage) || 1) + 1);
+        const read = clamp(plan.currentPage - (Number(active.startPage) || 1), 0, total);
+        const pct = plan.currentPage >= QURAN_PAGES_TOTAL ? 100 : Math.min(99, Math.round((read / total) * 100));
+        activeEl.innerHTML =
+          '<strong>الختمة الجارية</strong>' +
+          '<span>بدأت في ' + esc(progFmtDate(active.startedAt)) + ' — وصلت إلى صفحة ' + arNum(plan.currentPage) + ' من ' + arNum(QURAN_PAGES_TOTAL) + ' (' + arNum(pct) + '٪) — الورد اليومي ' + arNum(plan.daily) + ' صفحة.</span>' +
+          '<div class="progress-track" aria-hidden="true"><span style="width:' + Math.max(pct, 2) + '%"></span></div>' +
+          '<span>لتسجيل قراءتك اليومية انتقل إلى <a href="#wird">الورد والختمة</a>.</span>';
+      } else {
+        activeEl.innerHTML = '<strong>لا توجد ختمة جارية</strong><span>اضغط «بدء ختمة جديدة» لتبدأ خطة ختمة من أول المصحف.</span>';
+      }
+    }
+    const doneBtn = $('#progKhatmaDone');
+    if (doneBtn) doneBtn.disabled = !active;
+    const listEl = $('#progKhatmaList');
+    if (listEl) {
+      const finished = khatmas.filter((k) => k.status !== 'active').sort((a, b) => String(b.finishedAt || '').localeCompare(String(a.finishedAt || '')));
+      if (!finished.length) {
+        listEl.innerHTML = '<li><span class="muted">لا توجد ختمات مسجّلة بعد — عند إتمام الختمة ستظهر هنا.</span></li>';
+      } else {
+        listEl.innerHTML = finished.map((k) => {
+          const tag = k.status === 'done' ? 'مكتملة' : 'متوقفة';
+          return (
+            '<li><span>بدأت ' + esc(progFmtDate(k.startedAt)) + ' <small>• ' + esc(k.status === 'done' ? 'أُتمّت ' : 'توقفت ') + esc(progFmtDate(k.finishedAt)) + '</small></span>' +
+            '<span class="prog-tag">' + tag + '</span></li>'
+          );
+        }).join('');
+      }
+    }
+
+    /* سجل الصلوات */
+    const prayerGrid = $('#progPrayerGrid');
+    if (prayerGrid) {
+      const log = prayerLog();
+      const keys = rangeKeys(7).reverse();
+      let html = '<div class="prog-prayer-row"><strong>اليوم</strong>' + PRAYER_ORDER.map((p) => '<span>' + p[1] + '</span>').join('') + '</div>';
+      keys.forEach((day) => {
+        const row = log[day] && typeof log[day] === 'object' ? log[day] : {};
+        const all = PRAYER_ORDER.every((p) => row[p[0]] === true);
+        html +=
+          '<div class="prog-prayer-row"><strong>' + (day === dayKeyOf(new Date()) ? 'اليوم' : arabicDay(day)) + '</strong>' +
+          PRAYER_ORDER.map((p) => {
+            const on = row[p[0]] === true;
+            return '<span class="prog-prayer-cell' + (on ? ' is-on' : '') + (all ? ' is-day-all' : '') + '" title="' + p[1] + ' — ' + day + '">' + (on ? '✓' : '·') + '</span>';
+          }).join('') + '</div>';
+      });
+      prayerGrid.innerHTML = html;
+    }
+    const prayerStreakEl = $('#progPrayerStreak');
+    if (prayerStreakEl) prayerStreakEl.textContent = dayWord(prayerStreak());
+
+    /* الأذكار */
+    const azBadge = $('#progAzkarBadge');
+    const doneToday = AZKAR.filter((cat) => cat.items.every((item, i) => (state.azkarCounts[zikrKey(cat.id, i)] || 0) >= item.repeat)).length;
+    if (azBadge) azBadge.textContent = arNum(doneToday) + ' من ' + arNum(AZKAR.length) + ' اليوم';
+    const azToday = $('#progAzkarToday');
+    if (azToday) {
+      azToday.innerHTML = 'أقسام اليوم: ' + AZKAR.map((cat) => {
+        const done = cat.items.every((item, i) => (state.azkarCounts[zikrKey(cat.id, i)] || 0) >= item.repeat);
+        return '<span class="chip' + (done ? ' is-on' : '') + '">' + (done ? '✓ ' : '') + esc(cat.name) + '</span>';
+      }).join('');
+    }
+    const azDays = $('#progAzkarDays');
+    if (azDays) {
+      const rawAz = azkarRaw();
+      const hist = (rawAz && rawAz.history) || {};
+      azDays.innerHTML = rangeKeys(7).map((day) => {
+        const list = Array.isArray(hist[day]) ? hist[day] : [];
+        return '<span class="prog-azkar-day"><b>' + (list.length ? arNum(list.length) : '—') + '</b><span>' + (day === dayKeyOf(new Date()) ? 'اليوم' : arabicDay(day)) + '</span></span>';
+      }).join('');
+    }
+
+    /* سجل القراءة */
+    const readLogEl = $('#progReadLog');
+    if (readLogEl) {
+      readLogEl.innerHTML = rangeKeys(7).reverse().map((day) => {
+        const row = readLogDay(day);
+        const txt = row.ayahs || row.pages
+          ? arNum(row.ayahs) + ' آية · ' + arNum(row.pages) + ' صفحة'
+          : 'لا تسجيل';
+        return '<div class="prog-readlog-row"><span>' + (day === dayKeyOf(new Date()) ? 'اليوم' : arabicDay(day)) + ' <small>' + esc(progFmtDate(day)) + '</small></span><small>' + txt + '</small></div>';
+      }).join('');
+    }
+    const readStreakEl = $('#progReadStreak');
+    if (readStreakEl) readStreakEl.textContent = dayWord(readStreak());
+
+    /* الإنجازات */
+    const ach = achievementList();
+    const unlocked = ach.filter((a) => a.unlocked).length;
+    const achCount = $('#progAchCount');
+    if (achCount) achCount.textContent = arNum(unlocked) + ' من ' + arNum(ach.length);
+    const achGrid = $('#progAchGrid');
+    if (achGrid) {
+      achGrid.innerHTML = ach.map((a) =>
+        '<div class="prog-ach ' + (a.unlocked ? 'is-unlocked' : 'is-locked') + '">' +
+          '<span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#' + a.icon + '"></use></svg></span>' +
+          '<div><strong>' + (a.unlocked ? '🏅 ' : '') + esc(a.title) + '</strong><small>' + esc(a.desc) + '</small>' +
+          (a.unlocked ? '' : '<div class="prog-ach-bar" aria-hidden="true"><span style="width:' + a.pct + '%"></span></div><small>' + arNum(Math.min(a.have, a.need)) + ' / ' + arNum(a.need) + '</small>') +
+          '</div>' +
+        '</div>'
+      ).join('');
+    }
+  }
+
+  function initDashboard() {
+    const range = $('#progRange');
+    if (range) {
+      range.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-range]');
+        if (!btn) return;
+        const val = Number(btn.getAttribute('data-range'));
+        if ([7, 30, 90].indexOf(val) === -1) return;
+        progRangeDays = val;
+        renderProgressPage();
+      });
+    }
+    const saveGoals = $('#progGoalsSave');
+    if (saveGoals) {
+      saveGoals.addEventListener('click', () => {
+        const val = (sel, def, min, max) => {
+          const n = Math.round(Number(($(sel) || {}).value));
+          return isFinite(n) && ($(sel) || {}).value !== '' ? clamp(n, min, max) : def;
+        };
+        const g = {
+          weekly: {
+            pages: val('#goalWeekPages', 28, 1, 604),
+            prayerDays: val('#goalWeekPrayer', 7, 1, 7),
+            azkarDays: val('#goalWeekAzkar', 7, 1, 7)
+          },
+          monthly: {
+            pages: val('#goalMonthPages', 120, 1, 2000),
+            khatmas: val('#goalMonthKhatmas', 1, 0, 31)
+          },
+          updatedAt: new Date().toISOString()
+        };
+        Store.set(GOALS_KEY, g);
+        renderProgressPage();
+        toast('تم حفظ أهدافك');
+        if (typeof syncRun === 'function') syncRun(false).catch(() => {});
+      });
+    }
+    const kNew = $('#progKhatmaNew');
+    if (kNew) {
+      kNew.addEventListener('click', () => {
+        if (!window.confirm('بدء ختمة جديدة من أول المصحف؟ إن كانت هناك ختمة جارية ستُسجَّل كمتوقفة.')) return;
+        startNewKhatma();
+        if (typeof syncRun === 'function') syncRun(false).catch(() => {});
+      });
+    }
+    const kDone = $('#progKhatmaDone');
+    if (kDone) {
+      kDone.addEventListener('click', () => {
+        if (!activeKhatma()) { toast('لا توجد ختمة جارية لتسجيل إتمامها'); return; }
+        if (!window.confirm('هل أتممت الختمة كاملة؟')) return;
+        if (completeActiveKhatma(false)) {
+          toast('مبروك! سُجّلت الختمة في سجلك');
+          if (typeof syncRun === 'function') syncRun(false).catch(() => {});
+        }
+        renderProgressPage();
+      });
+    }
+  }
+
   /* ------------------------- المزامنة السحابية (Supabase) ------------------------- */
 
   const SYNC_SETTING_KEYS = [
@@ -10210,6 +10836,9 @@
       fastingLog: Store.get('fastingLog', null),
       zakat: Store.get('zakatData', null),
       friday: Store.get('fridaySalawat', null),
+      readLog: readLogAll(),
+      khatmas: khatmasAll(),
+      goals: (() => { const g = goalsData(); return g.saved ? { weekly: g.weekly, monthly: g.monthly, updatedAt: g.updatedAt } : null; })(),
       updatedAt: new Date().toISOString()
     };
   }
@@ -10362,6 +10991,9 @@
       fastingLog: mergeDayFlags(local.fastingLog, remote.fastingLog),
       zakat: syncPickNewer(local.zakat, remote.zakat, 'savedAt'),
       friday: mergeFridayData(local.friday, remote.friday),
+      readLog: mergeReadLog(local.readLog, remote.readLog),
+      khatmas: mergeKhatmas(local.khatmas, remote.khatmas),
+      goals: mergeGoals(local.goals, remote.goals),
       updatedAt: new Date().toISOString()
     };
   }
@@ -10485,6 +11117,27 @@
         result.changed = true;
       }
     }
+    if (data.readLog && typeof data.readLog === 'object') {
+      const next = mergeReadLog(readLogAll(), data.readLog);
+      if (JSON.stringify(next) !== JSON.stringify(readLogAll())) {
+        Store.set(READ_LOG_KEY, next);
+        result.changed = true;
+      }
+    }
+    if (Array.isArray(data.khatmas)) {
+      const next = mergeKhatmas(khatmasAll(), data.khatmas);
+      if (JSON.stringify(next) !== JSON.stringify(khatmasAll())) {
+        Store.set(KHATMAS_KEY, next);
+        result.changed = true;
+      }
+    }
+    if (data.goals && typeof data.goals === 'object' && data.goals.updatedAt) {
+      const current = goalsData();
+      if (syncTs(data.goals.updatedAt) > syncTs(current.updatedAt)) {
+        Store.set(GOALS_KEY, data.goals);
+        result.changed = true;
+      }
+    }
     if (data.settings) {
       Object.keys(data.settings).forEach((key) => {
         if (SYNC_SETTING_KEYS.indexOf(key) === -1) return;
@@ -10504,6 +11157,7 @@
     renderZakat(true);
     renderRamadan();
     renderDashboard();
+    renderProgressPage();
     renderNotifySetting();
     renderAccount();
     renderCloudProfile();
@@ -14845,6 +15499,7 @@
     renderTasbih();
     initHome();
     initDaily();
+    initDashboard();
     initAccount();
     initSync();
     initCloudUI();
