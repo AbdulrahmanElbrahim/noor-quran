@@ -463,6 +463,8 @@
     heading: null,
     compassHandler: null,
     azkarCat: (AZKAR[0] && AZKAR[0].id) || '',
+    azkarFilter: 'all',
+    azkarFav: [],
     azkarCounts: {},
     azkarCompleted: {},
     azkarHistory: {},
@@ -831,9 +833,13 @@
     if (page === 'azkar') {
       const tabs = $('#azkarTabs');
       const box = $('#azkarList');
-      const cat = activeAzkarCat();
-      if (!tabs || tabs.dataset.cat !== state.azkarCat) renderAzkarTabs();
-      if (!box || (cat && box.dataset.cat !== cat.id)) renderAzkar();
+      const sig = state.azkarCat + '|' + (state.azkarFilter || 'all');
+      renderAzkarSuggest();
+      if (!tabs || tabs.dataset.cat !== sig) renderAzkarTabs();
+      if (!box || box.dataset.cat !== sig || box.dataset.fav !== String(state.azkarFav.length)) {
+        renderAzkarFilters();
+        renderAzkar();
+      }
     }
     if (page === 'ruqyah') renderRuqyah();
     if (page === 'sunnah') {
@@ -5428,6 +5434,49 @@
 
   /* ------------------------- الأذكار ------------------------- */
 
+  const AZKAR_FILTERS = [
+    { key: 'all', label: 'الكل' },
+    { key: 'fav', label: 'المفضلة' },
+    { key: 'morning', label: 'الصباح' },
+    { key: 'evening', label: 'المساء' },
+    { key: 'sleep', label: 'النوم' },
+    { key: 'after-prayer', label: 'بعد الصلاة' },
+    { key: 'wake', label: 'الاستيقاظ' },
+    { key: 'dress', label: 'اللباس' },
+    { key: 'home', label: 'المنزل' },
+    { key: 'mosque', label: 'المسجد' },
+    { key: 'food', label: 'الطعام' },
+    { key: 'travel', label: 'السفر' },
+    { key: 'market', label: 'السوق' },
+    { key: 'khalaa', label: 'الخلاء' },
+    { key: 'istikhara', label: 'الاستخارة' },
+    { key: 'distress', label: 'الهم والكرب' },
+    { key: 'istighfar', label: 'الاستغفار' },
+    { key: 'general', label: 'عامة' }
+  ];
+  const AZKAR_TAG_LABELS = {
+    wake: 'الاستيقاظ', dress: 'اللباس', home: 'المنزل', mosque: 'المسجد', food: 'الطعام',
+    travel: 'السفر', market: 'السوق', khalaa: 'الخلاء', istikhara: 'الاستخارة',
+    distress: 'الهم والكرب', istighfar: 'الاستغفار', general: 'عامة'
+  };
+
+  function azkarFavs() {
+    const raw = Store.get('azkarFav', []);
+    return Array.isArray(raw) ? raw.filter((k) => typeof k === 'string' && /^[a-z-]+:\d+$/.test(k)).slice(0, 400) : [];
+  }
+
+  function azkarFavHas(key) {
+    return state.azkarFav.indexOf(key) > -1;
+  }
+
+  function toggleAzkarFav(key) {
+    const i = state.azkarFav.indexOf(key);
+    if (i > -1) state.azkarFav.splice(i, 1);
+    else state.azkarFav.push(key);
+    Store.set('azkarFav', state.azkarFav.slice(0, 400));
+    return i === -1;
+  }
+
   function azkarRaw() {
     const saved = Store.get('azkar', null);
     return saved && typeof saved === 'object' ? saved : null;
@@ -5435,6 +5484,8 @@
 
   function initAzkarState() {
     const saved = azkarRaw();
+    state.azkarFav = azkarFavs();
+    state.azkarFilter = 'all';
     state.azkarHistory = saved && saved.history && typeof saved.history === 'object' ? saved.history : {};
     if (saved && saved.date === todayKey() && saved.counts) {
       state.azkarCounts = saved.counts;
@@ -5480,99 +5531,191 @@
     return AZKAR.find((c) => c.id === state.azkarCat) || AZKAR[0] || null;
   }
 
+  function zikrKey(catId, index) {
+    return catId + ':' + index;
+  }
+
+  function azkarEntries() {
+    const f = state.azkarFilter || 'all';
+    const out = [];
+    AZKAR.forEach((cat) => {
+      cat.items.forEach((item, index) => {
+        const key = zikrKey(cat.id, index);
+        let match = false;
+        if (f === 'all') match = cat.id === state.azkarCat;
+        else if (f === 'fav') match = azkarFavHas(key);
+        else match = cat.id === f || item.tag === f;
+        if (match) out.push({ cat: cat, index: index, item: item, key: key });
+      });
+    });
+    return out;
+  }
+
+  function renderAzkarSuggest() {
+    const box = $('#azkarSuggest');
+    if (!box) return;
+    const h = new Date().getHours();
+    let s;
+    if (h >= 4 && h < 12) s = { cat: 'morning', title: 'وقت الصباح', msg: 'أذكار الصباح تُقال بعد الفجر إلى الضحى، وهي حصن للمسلم في يومه.' };
+    else if (h >= 17 && h < 20) s = { cat: 'evening', title: 'وقت المساء', msg: 'أذكار المساء تُقال بعد العصر إلى المغرب، وهي حصن للمسلم في ليلته.' };
+    else if (h >= 20 || h < 4) s = { cat: 'sleep', title: 'وقت الليل', msg: 'قبل النوم يُستحب الوضوء وقراءة أذكار النوم.' };
+    else s = { cat: 'after-prayer', title: 'وقت الظهيرة', msg: 'أذكار ما بعد الصلاة تُقال عقب الصلوات المفروضة، ويمكنك تصفح أذكار اليوم لمناسباتك.' };
+    const cat = AZKAR.find((c) => c.id === s.cat);
+    if (!cat) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML =
+      '<span class="azkar-suggest-badge">اقتراح حسب وقتك</span>' +
+      '<div class="azkar-suggest-copy"><strong>' + esc(s.title) + '</strong><span>' + esc(s.msg) + '</span></div>' +
+      '<button class="btn btn-ghost" type="button" data-azkar-goto="' + esc(cat.id) + '">افتح ' + esc(cat.name) + '</button>';
+  }
+
   function renderAzkarTabs() {
     const tabs = $('#azkarTabs');
     if (!tabs) return;
+    const favMode = (state.azkarFilter || 'all') !== 'all';
     tabs.innerHTML = AZKAR.map((c) => {
-      const active = c.id === state.azkarCat;
+      const active = !favMode && c.id === state.azkarCat;
       return (
         '<button class="tab' + (active ? ' active' : '') + '" type="button" role="tab" aria-selected="' + active + '" aria-controls="azkarList" tabindex="' + (active ? 0 : -1) + '" data-id="' + esc(c.id) + '">' +
           esc(c.name) +
         '</button>'
       );
     }).join('');
-    tabs.dataset.cat = state.azkarCat;
+    tabs.dataset.cat = state.azkarCat + '|' + (state.azkarFilter || 'all');
   }
 
-  function zikrKey(catId, index) {
-    return catId + ':' + index;
+  function renderAzkarFilters() {
+    const box = $('#azkarFilters');
+    if (!box) return;
+    const cur = state.azkarFilter || 'all';
+    box.innerHTML = AZKAR_FILTERS.map((f) => {
+      const on = cur === f.key;
+      const extra = f.key === 'fav' ? ' <b>' + arNum(state.azkarFav.length) + '</b>' : '';
+      return '<button class="azkar-filter' + (on ? ' is-active' : '') + '" type="button" data-af="' + f.key + '" aria-pressed="' + on + '">' + esc(f.label) + extra + '</button>';
+    }).join('');
+  }
+
+  function zikrCardHtml(entry) {
+    const item = entry.item;
+    const key = entry.key;
+    const count = state.azkarCounts[key] || 0;
+    const pct = Math.min(100, Math.round((count / item.repeat) * 100));
+    const done = count >= item.repeat;
+    const fav = azkarFavHas(key);
+    const tagTxt = entry.cat.id === 'daily' || entry.cat.id === 'general'
+      ? (AZKAR_TAG_LABELS[item.tag] || '')
+      : entry.cat.name;
+    const sourceTxt = item.source || 'لم يُخرَّج بعد — راجع كتب الأذكار المعتمدة';
+    return (
+      '<article class="zikr-card card' + (done ? ' done' : '') + '" data-key="' + esc(key) + '" data-repeat="' + item.repeat + '">' +
+        '<div class="zikr-top">' +
+          (tagTxt ? '<span class="zikr-tag">' + esc(tagTxt) + '</span>' : '') +
+          '<button class="fav-btn zikr-fav' + (fav ? ' is-fav' : '') + '" type="button" data-zfav aria-pressed="' + (fav ? 'true' : 'false') + '" aria-label="' + (fav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة') + '" title="المفضلة">' +
+            '<svg aria-hidden="true" focusable="false" class="icon heart-outline"><use href="#i-heart"></use></svg>' +
+            '<svg aria-hidden="true" focusable="false" class="icon heart-fill"><use href="#i-heart-fill"></use></svg>' +
+          '</button>' +
+        '</div>' +
+        '<p class="zikr-text">' + esc(item.text) + '</p>' +
+        (item.fadl ? '<p class="zikr-fadl">' + esc(item.fadl) + '</p>' : '') +
+        '<p class="zikr-source"><span>المصدر:</span> ' + esc(sourceTxt) + '</p>' +
+        '<div class="zikr-foot">' +
+          '<span class="zikr-repeat">التكرار <b>' + arNum(item.repeat) + '</b></span>' +
+          '<div class="zikr-bar"><i style="width:' + pct + '%"></i></div>' +
+          '<span class="zikr-count">' + arNum(count) + ' / ' + arNum(item.repeat) + '</span>' +
+          '<button class="zikr-reset" type="button" data-zreset title="إعادة عدّاد هذا الذكر" aria-label="إعادة عدّاد هذا الذكر"' + (count > 0 ? '' : ' hidden') + '>↺</button>' +
+          '<button class="zikr-btn" type="button">' + (done ? 'تم ✓' : 'سبّح') + '</button>' +
+        '</div>' +
+      '</article>'
+    );
   }
 
   function renderAzkar() {
     const box = $('#azkarList');
     if (!box) return;
-    const cat = activeAzkarCat();
-    if (!cat) {
-      box.innerHTML = '<p class="panel-hint">لا توجد أذكار.</p>';
-      box.dataset.cat = '';
+    const entries = azkarEntries();
+    const f = state.azkarFilter || 'all';
+    box.dataset.cat = state.azkarCat + '|' + f;
+    box.dataset.fav = String(state.azkarFav.length);
+    if (!entries.length) {
+      const msg = f === 'fav'
+        ? 'لا توجد أذكار في المفضلة بعد — اضغط على قلب أي ذكر لإضافته هنا.'
+        : (f === 'all' ? 'لا توجد أذكار.' : 'لا توجد أذكار مصنّفة تحت هذا الوقت أو المناسبة.');
+      box.innerHTML = '<p class="panel-hint azkar-empty">' + esc(msg) + '</p>';
+      updateAzkarProgress();
       return;
     }
-    box.innerHTML = cat.items
-      .map((item, i) => {
-        const key = zikrKey(cat.id, i);
-        const count = state.azkarCounts[key] || 0;
-        const pct = Math.min(100, Math.round((count / item.repeat) * 100));
-        const done = count >= item.repeat;
-        return (
-          '<article class="zikr-card card' + (done ? ' done' : '') + '" data-key="' + esc(key) + '" data-repeat="' + item.repeat + '">' +
-            '<p class="zikr-text">' + esc(item.text) + '</p>' +
-            (item.fadl ? '<p class="zikr-fadl">' + esc(item.fadl) + '</p>' : '') +
-            '<div class="zikr-foot">' +
-              '<span class="zikr-repeat">التكرار <b>' + arNum(item.repeat) + '</b></span>' +
-              '<div class="zikr-bar"><i style="width:' + pct + '%"></i></div>' +
-              '<span class="zikr-count">' + arNum(count) + ' / ' + arNum(item.repeat) + '</span>' +
-              '<button class="zikr-btn" type="button">' + (done ? 'تم ✓' : 'سبّح') + '</button>' +
-            '</div>' +
-          '</article>'
-        );
-      })
-      .join('');
-    box.dataset.cat = cat.id;
+    box.innerHTML = entries.map(zikrCardHtml).join('');
     updateAzkarProgress();
   }
 
   function updateAzkarProgress() {
     const el = $('#azkarProgress');
     if (!el) return;
-    const cat = activeAzkarCat();
-    if (!cat) {
-      el.innerHTML = '';
-      return;
-    }
+    const entries = azkarEntries();
+    const f = state.azkarFilter || 'all';
     let done = 0;
-    cat.items.forEach((item, i) => {
-      if ((state.azkarCounts[zikrKey(cat.id, i)] || 0) >= item.repeat) done++;
+    entries.forEach((en) => {
+      if ((state.azkarCounts[en.key] || 0) >= en.item.repeat) done++;
     });
-    const total = cat.items.length;
-    el.innerHTML =
-      done >= total
-        ? 'تم بحمد الله — أكملت ' + esc(cat.name)
+    const total = entries.length;
+    let allTotal = 0;
+    AZKAR.forEach((cat) => cat.items.forEach((item, i) => { allTotal += state.azkarCounts[cat.id + ':' + i] || 0; }));
+    let head;
+    if (f === 'all') {
+      const cat = activeAzkarCat();
+      head = total > 0 && done >= total
+        ? 'تم بحمد الله — أكملت ' + esc(cat ? cat.name : '')
         : 'أكملت <b>' + arNum(done) + '</b> من <b>' + arNum(total) + '</b>';
+    } else {
+      const label = (AZKAR_FILTERS.find((x) => x.key === f) || {}).label || '';
+      head = 'أكملت <b>' + arNum(done) + '</b> من <b>' + arNum(total) + '</b> — ' + esc(label);
+    }
+    el.innerHTML = head + ' <span class="azkar-total">· إجمالي التسبيحات اليوم: <b>' + arNum(allTotal) + '</b></span>';
   }
 
   function initAzkar() {
     initAzkarState();
     AZKAR.forEach((cat) => azkarMarkDone(cat.id));
+    renderAzkarSuggest();
     renderAzkarTabs();
+    renderAzkarFilters();
     renderAzkar();
     const tabs = $('#azkarTabs');
+    const openCat = (id) => {
+      if (!AZKAR.some((c) => c.id === id)) return;
+      state.azkarCat = id;
+      state.azkarFilter = 'all';
+      renderAzkarTabs();
+      renderAzkarFilters();
+      renderAzkar();
+    };
     if (tabs) {
       tabs.addEventListener('click', (e) => {
         const btn = e.target.closest('.tab');
+        if (btn) openCat(btn.dataset.id);
+      });
+      tabKeyNav(tabs, (btn) => openCat(btn.dataset.id), '.tab.active');
+    }
+    const filters = $('#azkarFilters');
+    if (filters) {
+      filters.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-af]');
         if (!btn) return;
-        state.azkarCat = btn.dataset.id;
+        state.azkarFilter = btn.dataset.af || 'all';
         renderAzkarTabs();
+        renderAzkarFilters();
         renderAzkar();
       });
-      tabKeyNav(
-        tabs,
-        (btn) => {
-          state.azkarCat = btn.dataset.id;
-          renderAzkarTabs();
-          renderAzkar();
-        },
-        '.tab.active'
-      );
+    }
+    const suggest = $('#azkarSuggest');
+    if (suggest) {
+      suggest.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-azkar-goto]');
+        if (btn) openCat(btn.dataset.azkarGoto);
+      });
     }
     const list = $('#azkarList');
     if (list) {
@@ -5587,6 +5730,24 @@
         if (!cat) return;
         const item = cat.items[index];
         if (!item) return;
+        const favBtn = e.target.closest('[data-zfav]');
+        if (favBtn) {
+          const on = toggleAzkarFav(key);
+          favBtn.classList.toggle('is-fav', on);
+          favBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          favBtn.setAttribute('aria-label', on ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة');
+          renderAzkarFilters();
+          toast(on ? 'أُضيف الذكر إلى المفضلة' : 'أُزيل الذكر من المفضلة');
+          if (state.azkarFilter === 'fav') renderAzkar();
+          return;
+        }
+        if (e.target.closest('[data-zreset]')) {
+          state.azkarCounts[key] = 0;
+          saveAzkarProgress();
+          renderAzkar();
+          toast('أُعيد عدّاد الذكر');
+          return;
+        }
         const current = state.azkarCounts[key] || 0;
         if (current >= repeat) return;
         const next = current + 1;
@@ -5601,14 +5762,17 @@
         if (countEl) countEl.textContent = arNum(next) + ' / ' + arNum(repeat);
         const btn = card.querySelector('.zikr-btn');
         if (btn) btn.textContent = done ? 'تم ✓' : 'سبّح';
+        const resetBtn = card.querySelector('[data-zreset]');
+        if (resetBtn) resetBtn.hidden = false;
 
-        const before = $('#azkarProgress').textContent;
         updateAzkarProgress();
-        const after = $('#azkarProgress').textContent;
-        if (before !== after && after.indexOf('تم بحمد الله') > -1) {
+        if (done && azkarCategoryDone(cat.id) && !state.azkarCompleted[cat.id]) {
           azkarMarkDone(cat.id);
           renderCloudProfile();
           toast('تقبّل الله — أكملت ' + cat.name);
+          if (navigator.vibrate) {
+            try { navigator.vibrate(30); } catch (err) { /* تجاهل */ }
+          }
         }
       });
     }
@@ -9816,8 +9980,10 @@
       const cat = quick.getAttribute('data-azkar-quick');
       if (cat && AZKAR.some((a) => a.id === cat)) {
         state.azkarCat = cat;
+        state.azkarFilter = 'all';
         if (state.page === 'azkar') {
           renderAzkarTabs();
+          renderAzkarFilters();
           renderAzkar();
         }
       }
@@ -15770,6 +15936,7 @@
 
   const RUQYAH_REC_TAGS = [
     { key: 'all', label: 'الكل' },
+    { key: 'fav', label: 'المفضلة' },
     { key: 'عين', label: 'للعين' },
     { key: 'حسد', label: 'للحسد' },
     { key: 'سحر', label: 'للسحر' },
@@ -15785,6 +15952,38 @@
   let ruqyahRecSeekTarget = null;
   let ruqyahRecSeekFrac = null;
   let ruqyahRecSeekRetry = 0;
+  let ruqyahRecErrRetry = 0;
+  let ruqyahRecErrTimer = null;
+
+  function ruqyahRecFavs() {
+    const raw = Store.get('ruqyahFav', []);
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === 'string' && x.length <= 60).slice(0, 200) : [];
+  }
+
+  function ruqyahRecFavHas(id) {
+    return ruqyahRecFavs().indexOf(id) > -1;
+  }
+
+  function toggleRuqyahRecFav(id) {
+    const list = ruqyahRecFavs();
+    const i = list.indexOf(id);
+    if (i > -1) list.splice(i, 1);
+    else list.push(id);
+    Store.set('ruqyahFav', list.slice(0, 200));
+    return i === -1;
+  }
+
+  function ruqyahRecSubText(ra, extra) {
+    return ruqyahRecSheikh(ra) + ' • ' + ra.tags.join('، ') + ' • ' + ruqyahRecDur(ra.sec) + (extra ? ' • ' + extra : '');
+  }
+
+  function ruqyahRecBuffering(on) {
+    if (!ruqyahRecCurrent) return;
+    const player = $('#ruqyahRecPlayer');
+    const sub = $('#ruqyahRecNowSub');
+    if (player) player.classList.toggle('is-buffering', !!on);
+    if (sub) sub.textContent = ruqyahRecSubText(ruqyahRecCurrent, on ? 'جارٍ التحميل…' : '');
+  }
 
   function ruqyahRecList() {
     return Array.isArray(window.RUQYAH_AUDIO) ? window.RUQYAH_AUDIO : [];
@@ -15815,7 +16014,9 @@
   }
 
   function ruqyahRecMatches(ra) {
-    if (ruqyahRecTag !== 'all' && ra.tags.indexOf(ruqyahRecTag) < 0) return false;
+    if (ruqyahRecTag === 'fav') {
+      if (!ruqyahRecFavHas(ra.id)) return false;
+    } else if (ruqyahRecTag !== 'all' && ra.tags.indexOf(ruqyahRecTag) < 0) return false;
     if (!ruqyahRecQuery) return true;
     const q = normalizeArabicName(ruqyahRecQuery);
     if (!q) return true;
@@ -15897,9 +16098,30 @@
     ruqyahRecAudio.addEventListener('play', ruqyahRecSyncUI);
     ruqyahRecAudio.addEventListener('pause', ruqyahRecSyncUI);
     ruqyahRecAudio.addEventListener('ended', () => ruqyahRecStop());
+    ruqyahRecAudio.addEventListener('waiting', () => ruqyahRecBuffering(true));
+    ruqyahRecAudio.addEventListener('stalled', () => ruqyahRecBuffering(true));
+    ruqyahRecAudio.addEventListener('playing', () => ruqyahRecBuffering(false));
+    ruqyahRecAudio.addEventListener('canplay', () => ruqyahRecBuffering(false));
     ruqyahRecAudio.addEventListener('error', () => {
-      if (!ruqyahRecCurrent) return;
-      toast('تعذر تشغيل التسجيل — تحقق من اتصالك بالإنترنت');
+      const cur = ruqyahRecCurrent;
+      if (!cur) return;
+      if (ruqyahRecErrRetry < 1 && navigator.onLine) {
+        ruqyahRecErrRetry++;
+        ruqyahRecBuffering(true);
+        toast('تعذر الاتصال بالبث — جارٍ إعادة المحاولة…');
+        if (ruqyahRecErrTimer) clearTimeout(ruqyahRecErrTimer);
+        ruqyahRecErrTimer = setTimeout(() => {
+          ruqyahRecErrTimer = null;
+          if (ruqyahRecCurrent !== cur) return;
+          try {
+            ruqyahRecAudio.src = ruqyahRecUrl(cur) + '?r=' + Date.now();
+            const retry = ruqyahRecAudio.play();
+            if (retry && retry.catch) retry.catch(() => {});
+          } catch (e) { /* تجاهل */ }
+        }, 1200);
+        return;
+      }
+      toast('تعذر تشغيل التسجيل — تحقق من اتصالك بالإنترنت أو اختر تسجيلًا آخر');
       ruqyahRecStop();
     });
     return ruqyahRecAudio;
@@ -15907,11 +16129,18 @@
 
   function ruqyahRecStop() {
     const audio = ruqyahRecAudio;
+    if (ruqyahRecErrTimer) {
+      clearTimeout(ruqyahRecErrTimer);
+      ruqyahRecErrTimer = null;
+    }
+    ruqyahRecErrRetry = 0;
     ruqyahRecCurrent = null;
     ruqyahRecSeekTarget = null;
     ruqyahRecSeekFrac = null;
     ruqyahRecSeekRetry = 0;
     ruqyahRecSeeking = false;
+    const nowPlayer = $('#ruqyahRecPlayer');
+    if (nowPlayer) nowPlayer.classList.remove('is-buffering');
     if (audio) {
       try {
         audio.pause();
@@ -15941,6 +16170,11 @@
       return;
     }
     if (same && audio.getAttribute('src')) {
+      ruqyahRecErrRetry = 0;
+      if (ruqyahRecErrTimer) {
+        clearTimeout(ruqyahRecErrTimer);
+        ruqyahRecErrTimer = null;
+      }
       const resume = audio.play();
       if (resume && resume.catch) resume.catch(() => toast('تعذر متابعة التشغيل'));
       return;
@@ -15955,6 +16189,11 @@
     if (ruqyahPlaying) ruqyahStop(false);
     quizStopAudio();
     ruqyahRecCurrent = ra;
+    ruqyahRecErrRetry = 0;
+    if (ruqyahRecErrTimer) {
+      clearTimeout(ruqyahRecErrTimer);
+      ruqyahRecErrTimer = null;
+    }
     ruqyahRecSeeking = false;
     ruqyahRecSeekTarget = null;
     ruqyahRecSeekFrac = null;
@@ -15965,7 +16204,8 @@
     const time = $('#ruqyahRecTime');
     const seek = $('#ruqyahRecSeek');
     if (now) now.textContent = ra.title;
-    if (sub) sub.textContent = ruqyahRecSheikh(ra) + ' • ' + ra.tags.join('، ') + ' • ' + ruqyahRecDur(ra.sec);
+    if (sub) sub.textContent = ruqyahRecSubText(ra, '');
+    if (player) player.classList.remove('is-buffering');
     if (time) time.textContent = '٠:٠٠ / ' + ruqyahRecClock(ra.sec);
     if (seek) {
       seek.value = '0';
@@ -15974,7 +16214,10 @@
     if (player) player.hidden = false;
     audio.src = ruqyahRecUrl(ra);
     const p = audio.play();
-    if (p && p.catch) p.catch(() => {
+    if (p && p.catch) p.catch((err) => {
+      if (!ruqyahRecCurrent || ruqyahRecCurrent.id !== ra.id) return;
+      if (err && err.name === 'AbortError') return;
+      if (audio.error || ruqyahRecErrTimer || ruqyahRecErrRetry > 0) return;
       toast('تعذر تشغيل التسجيل — جرّب مرة أخرى');
       ruqyahRecStop();
     });
@@ -15983,10 +16226,13 @@
 
   function renderRuqyahRecChips() {
     const box = $('#ruqyahRecChips');
-    if (!box || box.childElementCount) return;
-    box.innerHTML = RUQYAH_REC_TAGS.map((t) =>
-      '<button class="rr-chip' + (t.key === 'all' ? ' is-active' : '') + '" type="button" data-tag="' + t.key + '" aria-pressed="' + (t.key === 'all') + '">' + t.label + '</button>'
-    ).join('');
+    if (!box) return;
+    const favN = ruqyahRecFavs().length;
+    box.innerHTML = RUQYAH_REC_TAGS.map((t) => {
+      const on = t.key === ruqyahRecTag;
+      const extra = t.key === 'fav' ? ' <b>' + arNum(favN) + '</b>' : '';
+      return '<button class="rr-chip' + (on ? ' is-active' : '') + '" type="button" data-tag="' + t.key + '" aria-pressed="' + on + '">' + t.label + extra + '</button>';
+    }).join('');
   }
 
   function renderRuqyahRec() {
@@ -15997,10 +16243,13 @@
     const count = $('#ruqyahRecCount');
     if (count) count.textContent = 'المعروض: ' + arNum(shown.length) + ' من ' + arNum(all.length);
     if (!shown.length) {
-      list.innerHTML = '<li class="rr-empty card">لا توجد تسجيلات مطابقة — جرّب غرضًا آخر أو امسح البحث.</li>';
+      list.innerHTML = '<li class="rr-empty card">' + (ruqyahRecTag === 'fav' && !ruqyahRecQuery
+        ? 'لا توجد تسجيلات في المفضلة بعد — اضغط على القلب بجانب أي تسجيل لإضافته هنا.'
+        : 'لا توجد تسجيلات مطابقة — جرّب غرضًا آخر أو امسح البحث.') + '</li>';
     } else {
       list.innerHTML = shown.map((ra) => {
         const tags = ra.tags.map((t) => '<span class="rr-tag">' + esc(t) + '</span>').join('');
+        const fav = ruqyahRecFavHas(ra.id);
         return '<li class="rr-item card">' +
           '<button class="rr-play" type="button" data-ra="' + esc(ra.id) + '" data-title="' + esc(ra.title) + '" aria-label="تشغيل: ' + esc(ra.title) + '">' +
             '<svg aria-hidden="true" focusable="false" class="icon"><use href="#i-play"></use></svg>' +
@@ -16011,6 +16260,10 @@
               '<span class="rr-tags">' + tags + '</span>' +
               '<span class="rr-dur">' + ruqyahRecDur(ra.sec) + '</span></div>' +
           '</div>' +
+          '<button class="fav-btn rr-fav' + (fav ? ' is-fav' : '') + '" type="button" data-rfav="' + esc(ra.id) + '" aria-pressed="' + (fav ? 'true' : 'false') + '" aria-label="' + (fav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة') + '" title="المفضلة">' +
+            '<svg aria-hidden="true" focusable="false" class="icon heart-outline"><use href="#i-heart"></use></svg>' +
+            '<svg aria-hidden="true" focusable="false" class="icon heart-fill"><use href="#i-heart-fill"></use></svg>' +
+          '</button>' +
           '<a class="rr-src" href="https://archive.org/details/' + encodeURIComponent(ra.archiveId) + '" target="_blank" rel="noopener noreferrer">المصدر</a>' +
         '</li>';
       }).join('');
@@ -16027,11 +16280,7 @@
         const btn = e.target.closest('.rr-chip');
         if (!btn) return;
         ruqyahRecTag = btn.dataset.tag || 'all';
-        $$('.rr-chip', chips).forEach((c) => {
-          const on = c === btn;
-          c.classList.toggle('is-active', on);
-          c.setAttribute('aria-pressed', on ? 'true' : 'false');
-        });
+        renderRuqyahRecChips();
         renderRuqyahRec();
       });
     }
@@ -16045,6 +16294,14 @@
     const list = $('#ruqyahRecList');
     if (list) {
       list.addEventListener('click', (e) => {
+        const favBtn = e.target.closest('[data-rfav]');
+        if (favBtn) {
+          const on = toggleRuqyahRecFav(favBtn.dataset.rfav);
+          toast(on ? 'أُضيف التسجيل إلى المفضلة' : 'أُزيل التسجيل من المفضلة');
+          renderRuqyahRecChips();
+          renderRuqyahRec();
+          return;
+        }
         const btn = e.target.closest('[data-ra]');
         if (!btn) return;
         const ra = ruqyahRecList().find((x) => x.id === btn.dataset.ra);
@@ -16086,6 +16343,12 @@
     if (back) back.addEventListener('click', () => ruqyahRecNudge(-10));
     const fwd = $('#ruqyahRecFwd');
     if (fwd) fwd.addEventListener('click', () => ruqyahRecNudge(10));
+    window.addEventListener('offline', () => {
+      if (ruqyahRecAudio && ruqyahRecCurrent) {
+        ruqyahRecStop();
+        setTimeout(() => toast('انقطع الاتصال بالإنترنت — أُوقف تشغيل التسجيل'), 0);
+      }
+    });
   }
 
   /* ================= السنة النبوية ================= */

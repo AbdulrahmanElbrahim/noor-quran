@@ -9085,3 +9085,236 @@ mark.uni-hl {
     max-width: 120px;
   }
 }
+
+/* ---------- v92: الأذكار والرقية ---------- */
+.fav-btn {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--gold-line);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+.fav-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold-text);
+}
+.fav-btn .icon {
+  width: 16px;
+  height: 16px;
+}
+.fav-btn:focus-visible,
+.azkar-filter:focus-visible,
+.zikr-reset:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.azkar-suggest {
+  display: flex;
+  align-items: center;
+  gap: 12px 14px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--gold-line);
+  border-radius: 14px;
+  background: var(--gold-soft);
+}
+.azkar-suggest[hidden] {
+  display: none;
+}
+.azkar-suggest-badge {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gold);
+  background: var(--surface);
+  color: var(--gold-text-strong);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.azkar-suggest-copy {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.azkar-suggest-copy strong {
+  font-size: 13.5px;
+  color: var(--text-strong);
+}
+.azkar-suggest-copy span {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.azkar-suggest .btn {
+  flex: 0 0 auto;
+  padding: 7px 14px;
+  font-size: 12px;
+}
+
+.azkar-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 0 12px;
+}
+.azkar-filter {
+  border: 1px solid var(--gold-line);
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 7px 13px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.azkar-filter b {
+  color: var(--gold-text);
+  font-variant-numeric: tabular-nums;
+}
+.azkar-filter:hover {
+  border-color: var(--gold);
+  color: var(--text);
+}
+.azkar-filter.is-active {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  color: var(--gold-text-strong);
+}
+.azkar-total {
+  display: inline-block;
+  margin-inline-start: 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.azkar-total b {
+  color: var(--green);
+}
+.azkar-empty {
+  grid-column: 1 / -1;
+  padding: 18px;
+  text-align: center;
+  border: 1px dashed var(--gold-line);
+  border-radius: 14px;
+}
+
+.zikr-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
+}
+.zikr-tag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-line);
+  background: var(--surface-2);
+  color: var(--gold-text);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.zikr-source {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.8;
+  border-top: 1px dashed var(--gold-line);
+  padding-top: 8px;
+}
+.zikr-source span {
+  color: var(--gold-text);
+  font-weight: 700;
+}
+.zikr-reset {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--gold-line);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+.zikr-reset[hidden] {
+  display: none;
+}
+.zikr-reset:hover {
+  color: var(--gold-text);
+  border-color: var(--gold);
+}
+
+.rr-fav {
+  width: 34px;
+  height: 34px;
+}
+.rr-now.is-buffering .rr-now-copy small {
+  color: var(--gold-text-strong);
+}
+.rr-now.is-buffering .rr-seek {
+  opacity: 0.65;
+}
+
+@media (max-width: 640px) {
+  .azkar-suggest {
+    padding: 11px 12px;
+  }
+  .azkar-suggest .btn {
+    width: 100%;
+  }
+  .azkar-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .azkar-filters::-webkit-scrollbar {
+    display: none;
+  }
+  .azkar-filter {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .zikr-card {
+    padding: 18px 16px;
+  }
+  .zikr-foot {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+  }
+  .zikr-bar {
+    min-width: 60px;
+  }
+  .azkar-total {
+    display: block;
+    margin: 4px 0 0;
+  }
+  .rr-item {
+    flex-wrap: wrap;
+  }
+  .rr-fav {
+    order: 2;
+  }
+}

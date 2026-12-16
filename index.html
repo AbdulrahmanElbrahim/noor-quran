@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=91" />
+  <link rel="stylesheet" href="css/style.css?v=92" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -907,12 +907,15 @@
           <div>
             <span class="overline">حصن المسلم</span>
             <h1>الأذكار والأدعية اليومية</h1>
-            <p>أذكار الصباح والمساء والنوم وبعد الصلاة، وأدعية اليوم للطعام والسفر والمنزل والهم والكرب، مع عدّاد لكل ذكر وفضل مختصر.</p>
+            <p>أذكار الصباح والمساء والنوم وبعد الصلاة، وأدعية اليوم للطعام والسفر والمنزل والهم والكرب، مصنّفة حسب الوقت والمناسبة، مع عدّاد لكل ذكر وتوثيق مصدره.</p>
           </div>
           <div class="azkar-progress" id="azkarProgress"></div>
         </div>
 
+        <div class="azkar-suggest reveal" id="azkarSuggest" hidden></div>
+
         <h2 class="sr-only">قائمة الأذكار والأدعية</h2>
+        <div class="azkar-filters reveal" id="azkarFilters" role="group" aria-label="تصفية الأذكار حسب الوقت أو المناسبة"></div>
         <div class="tabs azkar-tabs reveal" id="azkarTabs" role="tablist" aria-label="أقسام الأذكار والأدعية"></div>
         <div class="azkar-grid notranslate" id="azkarList" translate="no"></div>
       </div>
@@ -986,7 +989,7 @@
             </div>
           </div>
           <ul class="rr-list" id="ruqyahRecList"></ul>
-          <p class="rr-note">التسجيلات من أرشيف الإنترنت (archive.org)، ولكل تسجيل رابط مصدره. الاستماع يحتاج اتصالًا بالإنترنت، والتسجيلات بجودة المصدر نفسه.</p>
+          <p class="rr-note">التسجيلات من أرشيف الإنترنت (archive.org)، ولكل تسجيل رابط مصدره ويمكن حفظه في المفضلة. الاستماع يحتاج اتصالًا بالإنترنت، وعند انقطاع البث يُعاد الاتصال تلقائيًا قبل إظهار رسالة الخطأ.</p>
         </section>
 
         <p class="source-note">نصوص الآيات من مصحف حفص عن عاصم، والأدعية من الصحيحين والسنن مع ذكر مصدرها حيث توفّر. الرقية سبب، والشفاء من الله وحده، ولا تُغني عن مراجعة الطبيب عند الحاجة.</p>
@@ -2964,7 +2967,7 @@
   <script src="js/data/reciters.js" defer></script>
   <script src="js/data/cities.js" defer></script>
   <script src="js/data/ayahs.js" defer></script>
-  <script src="js/data/azkar.js" defer></script>
+  <script src="js/data/azkar.js?v=92" defer></script>
   <script src="js/data/duas.js" defer></script>
   <script src="js/data/ruqyah.js" defer></script>
   <script src="js/data/ruqyah-audio.js" defer></script>
@@ -2972,10 +2975,10 @@
   <script src="js/data/tafsirs.js" defer></script>
   <script src="js/data/languages.js" defer></script>
   <script src="js/data/sunnah/catalog.js" defer></script>
-  <script src="js/data/library.js?v=91" defer></script>
+  <script src="js/data/library.js?v=92" defer></script>
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=91" defer></script>
+  <script src="js/app.js?v=92" defer></script>
 </body>
 </html>
