@@ -8561,3 +8561,252 @@ kbd {
   .prog-card { padding: 16px; }
   .prog-stat b { font-size: 21px; }
 }
+
+/* ================= المكتبة الإسلامية (v89) ================= */
+.lib-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+  margin-bottom: 12px;
+}
+.lib-toolbar .search-box { min-width: 0; width: 100%; }
+.lib-toolbar .panel-hint { margin: 0; }
+.lib-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.lib-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-line);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+.lib-tab:hover { border-color: var(--gold); }
+.lib-tab.is-active {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  color: var(--gold-text-strong);
+}
+.lib-tab-count {
+  font-size: 11px;
+  opacity: 0.75;
+  background: var(--surface-2);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+.lib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.lib-book {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 18px;
+}
+.lib-book-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lib-tag {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--gold-text-strong);
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-line);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.lib-book-count { font-size: 11.5px; color: var(--muted); }
+.lib-book-title {
+  margin: 2px 0 0;
+  font-size: 18px;
+  line-height: 1.5;
+}
+.lib-book-title a { color: var(--text-strong); text-decoration: none; }
+.lib-book-title a:hover { color: var(--gold-text-strong); }
+.lib-book-author { margin: 0; font-size: 12.5px; color: var(--gold-text); font-weight: 700; }
+.lib-book-desc { margin: 0; font-size: 13px; line-height: 1.8; color: var(--muted); flex: 1; }
+.lib-book-source { margin: 0; font-size: 11.5px; }
+.lib-book-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.lib-book-actions .btn { padding: 8px 14px; font-size: 12.5px; }
+
+.lib-reader { padding: 20px 22px; }
+.lib-reader-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.lib-reader-title { flex: 1 1 220px; min-width: 0; }
+.lib-reader-title h2 { margin: 2px 0 4px; font-size: 22px; line-height: 1.5; }
+.lib-book-meta { margin: 0; font-size: 12.5px; color: var(--muted); }
+.lib-back { flex: 0 0 auto; }
+.lib-reader .source-note { margin: 6px 0 12px; }
+.lib-reader-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.lib-book-search { flex: 1 1 220px; margin-bottom: 0 !important; }
+.lib-chapter-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.lib-chapter-pick select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gold-line);
+  background: var(--field);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+}
+.lib-reader-body { min-height: 80px; }
+.lib-ayah {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--gold-line);
+}
+.lib-ayah:last-child { border-bottom: 0; }
+.lib-ayah-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.lib-ayah-num {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-line);
+  color: var(--gold-text-strong);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.lib-ayah-text {
+  margin: 0;
+  font-family: var(--font-uthmani);
+  font-size: 20px;
+  line-height: 2;
+  color: var(--text-strong);
+}
+.lib-ayah-tafsir p {
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 2;
+  color: var(--text);
+}
+.lib-ayah-tafsir p:last-child { margin-bottom: 0; }
+.lib-hadith { margin-bottom: 12px; }
+.lib-hadith-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 8px;
+}
+.lib-chapter-title {
+  margin: 18px 0 10px;
+  font-size: 17px;
+  color: var(--gold-text-strong);
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--gold);
+}
+.lib-seerah-chapter:first-of-type .lib-chapter-title { margin-top: 6px; }
+.lib-article {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--gold-line);
+}
+.lib-article:last-child { border-bottom: 0; }
+.lib-article-title { margin: 0 0 8px; font-size: 17px; color: var(--gold-text-strong); }
+.lib-article p { margin: 0 0 8px; font-size: 14.5px; line-height: 2; color: var(--text); }
+.lib-article .source-note { margin: 6px 0 0; font-size: 12px; }
+.lib-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border: 1px dashed var(--gold-line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.lib-jump-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+  flex: 1 1 200px;
+}
+.lib-jump-label input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--gold-line);
+  background: var(--field);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+}
+.lib-jump .btn { padding: 8px 16px; font-size: 12.5px; }
+.lib-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+.lib-pager .btn { padding: 8px 16px; font-size: 13px; }
+.lib-pager-info { font-size: 13px; font-weight: 700; color: var(--muted); text-align: center; }
+@media (max-width: 640px) {
+  .lib-reader { padding: 16px; }
+  .lib-reader-head { flex-direction: column; align-items: stretch; }
+  .lib-reader-head .btn { width: 100%; justify-content: center; }
+  .lib-reader-title h2 { font-size: 19px; }
+  .lib-ayah-text { font-size: 18px; }
+  .lib-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  .lib-tab { flex: 0 0 auto; }
+}

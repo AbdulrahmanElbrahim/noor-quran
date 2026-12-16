@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=88" />
+  <link rel="stylesheet" href="css/style.css?v=89" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -1617,7 +1617,9 @@
                   <span>القسم</span>
                   <select id="adminContentSection">
                     <option value="fiqh">الفقه وأحكام العبادات</option>
+                    <option value="aqeedah">العقيدة</option>
                     <option value="names">أسماء الله الحسنى</option>
+                    <option value="seerah">السيرة النبوية</option>
                     <option value="library">المكتبة الإسلامية</option>
                   </select>
                 </label>
@@ -2223,11 +2225,66 @@
           <div>
             <span class="overline">محتوى موثّق المصدر</span>
             <h1>المحتوى الإسلامي</h1>
-            <p>مواد تحريرية في الفقه وأسماء الله الحسنى والمكتبة الإسلامية، ينشرها فريق التحرير مع ذكر المصدر مع كل مادة. ما لا يُتحقق من مصدره لا يُنشر.</p>
+            <p>مواد تحريرية في الفقه والعقيدة وأسماء الله الحسنى والسيرة النبوية والمكتبة الإسلامية، ينشرها فريق التحرير مع ذكر المصدر مع كل مادة. ما لا يُتحقق من مصدره لا يُنشر.</p>
           </div>
         </div>
         <div class="tabs content-tabs" id="contentTabs" role="tablist" aria-label="أقسام المحتوى الإسلامي"></div>
         <div class="content-list" id="contentList" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- ================= المكتبة الإسلامية ================= -->
+    <section class="page" id="library" data-page="library" hidden>
+      <div class="container">
+        <div class="page-head reveal">
+          <div>
+            <span class="overline">مكتبة موثّقة المصدر</span>
+            <h1>المكتبة الإسلامية</h1>
+            <p>كتب التفسير والحديث والفقه والسيرة والعقيدة في مكان واحد: لكل كتاب صفحة مستقلة وفهرس وأبواب وبحث داخلي، مع ذكر مصدر كل نص، ولا يُعرض فيها إلا ما ثبت مصدره.</p>
+          </div>
+          <div class="page-head-actions">
+            <a class="btn btn-ghost" href="#content">المحتوى الإسلامي</a>
+          </div>
+        </div>
+
+        <div id="libraryCatalog">
+          <div class="lib-toolbar card reveal">
+            <label class="search-box">
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
+              <input type="search" id="libSearch" placeholder="ابحث عن كتاب أو مؤلف أو موضوع…" aria-label="ابحث في فهرس المكتبة" autocomplete="off" spellcheck="false" />
+            </label>
+            <p class="panel-hint" id="libHint" role="status" aria-live="polite"></p>
+          </div>
+          <div class="lib-tabs" id="libTabs" role="tablist" aria-label="أقسام المكتبة"></div>
+          <div class="lib-grid" id="libGrid" aria-live="polite"></div>
+          <div class="card content-empty" id="libEmpty" hidden></div>
+          <p class="source-note">كل كتاب في المكتبة معلن المصدر: كتب التفسير من tafsir_api بأسماء مؤلفيها، وكتب الحديث من hadith-api عن sunnah.com بترقيمها ودرجاتها، والسيرة مقتطفة من الصحيحين، ومواد الفقه والعقيدة والمختارات منشورة من لوحة الإدارة بمصادرها. لا تُضاف نصوص أو أحكام بلا مصدر يمكن الرجوع إليه.</p>
+        </div>
+
+        <div class="lib-reader card" id="libraryReader" hidden>
+          <div class="lib-reader-head">
+            <button class="btn btn-ghost lib-back" id="libBack" type="button">→ المكتبة</button>
+            <div class="lib-reader-title">
+              <span class="overline" id="libBookSection"></span>
+              <h2 id="libBookTitle"></h2>
+              <p class="lib-book-meta" id="libBookMeta"></p>
+            </div>
+            <a class="btn btn-ghost" id="libStandalone" href="#">صفحة مستقلة</a>
+          </div>
+          <p class="source-note" id="libBookSource"></p>
+          <div class="lib-reader-tools">
+            <label class="search-box small lib-book-search">
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
+              <input type="search" id="libBookSearch" placeholder="ابحث داخل الكتاب…" aria-label="ابحث داخل الكتاب" autocomplete="off" spellcheck="false" />
+            </label>
+            <label class="lib-chapter-pick">
+              <span>الفهرس</span>
+              <select id="libBookChapter" aria-label="فهرس الكتاب والأبواب"></select>
+            </label>
+          </div>
+          <div class="lib-reader-body" id="libReaderBody" aria-live="polite"></div>
+          <div class="lib-pager" id="libPager" hidden></div>
+        </div>
       </div>
     </section>
 
@@ -2366,6 +2423,7 @@
           <a class="more-card card reveal" href="#azkar"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-beads"></use></svg></span><strong>الأذكار والأدعية</strong><small>الصباح والمساء والنوم</small></a>
           <a class="more-card card reveal" href="#ruqyah"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg></span><strong>الرقية الشرعية</strong><small>آيات وأدعية بالقراءة والاستماع</small></a>
           <a class="more-card card reveal" href="#content"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span><strong>المحتوى الإسلامي</strong><small>الفقه وأسماء الله الحسنى والمكتبة بمصادرها</small></a>
+          <a class="more-card card reveal" href="#library"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg></span><strong>المكتبة الإسلامية</strong><small>تفسير وحديث وفقه وسيرة وعقيدة بمصادرها</small></a>
           <a class="more-card card reveal" href="#tasbih"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star"></use></svg></span><strong>السبحة</strong><small>عدّاد إلكتروني محفوظ</small></a>
           <a class="more-card card reveal" href="#radio"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-radio"></use></svg></span><strong>الإذاعات</strong><small id="moreStationsCount">149 إذاعة قرآنية مباشرة</small></a>
           <a class="more-card card reveal" href="#zakat"><span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg></span><strong>الزكاة</strong><small>حساب النصاب والزكاة</small></a>
@@ -2431,6 +2489,7 @@
         <a href="#home">يومي</a>
         <a href="#dashboard">لوحتي وتقارير تقدمي</a>
         <a href="#quran">المصحف</a>
+        <a href="#library">المكتبة الإسلامية</a>
         <a href="#radio">الإذاعات</a>
         <a href="#prayer">مواقيت الصلاة</a>
         <a href="#azkar">الأذكار</a>
@@ -2446,6 +2505,7 @@
       </div>
       <div class="footer-links">
         <h3>أدلة ومصادر</h3>
+        <a href="library/">فهرس مكتبة الكتب</a>
         <a href="islamic-library/">المكتبة الإسلامية</a>
         <a href="quran/">دليل المصحف</a>
         <a href="quran-tafsir/">تفسير القرآن</a>
@@ -2843,9 +2903,10 @@
   <script src="js/data/tafsirs.js" defer></script>
   <script src="js/data/languages.js" defer></script>
   <script src="js/data/sunnah/catalog.js" defer></script>
+  <script src="js/data/library.js?v=89" defer></script>
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=88" defer></script>
+  <script src="js/app.js?v=89" defer></script>
 </body>
 </html>

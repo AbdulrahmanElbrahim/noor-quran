@@ -389,6 +389,7 @@
     tasbih: 'السبحة الإلكترونية — نور الإسلام',
     wird: 'الورد وخطة الختمة — نور الإسلام',
     dashboard: 'لوحتي وتقارير تقدمي — نور الإسلام',
+    library: 'المكتبة الإسلامية — تفسير وحديث وفقه وسيرة وعقيدة — نور الإسلام',
     quiz: 'اختبار القرآن الكريم — نور الإسلام',
     zakat: 'حاسبة الزكاة والصدقات — نور الإسلام',
     ramadan: 'رمضان والصيام — نور الإسلام',
@@ -781,7 +782,7 @@
 
   /* ------------------------- التنقل ------------------------- */
 
-  const PAGES = ['home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'dashboard', 'quiz', 'zakat', 'ramadan', 'challenges', 'content', 'more', 'account', 'profile', 'settings', 'admin', 'download'];
+  const PAGES = ['home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'dashboard', 'library', 'quiz', 'zakat', 'ramadan', 'challenges', 'content', 'more', 'account', 'profile', 'settings', 'admin', 'download'];
 
   function showPage(page) {
     if (PAGES.indexOf(page) === -1) page = 'home';
@@ -840,6 +841,7 @@
     if (page === 'tasbih') renderTasbih();
     if (page === 'wird') renderWird();
     if (page === 'dashboard') renderProgressPage();
+    if (page === 'library') renderLibraryPage();
     if (page === 'quiz') renderQuizPage();
     if (page === 'zakat') renderZakat(true);
     if (page === 'ramadan') {
@@ -949,7 +951,9 @@
      القراءة العامة لا تُرجع إلا المنشور/المفعّل، وتعطّل الميزة بهدوء عند غياب الإعداد. */
   const CONTENT_SECTIONS = {
     fiqh: 'الفقه وأحكام العبادات',
+    aqeedah: 'العقيدة',
     names: 'أسماء الله الحسنى',
+    seerah: 'السيرة النبوية',
     library: 'المكتبة الإسلامية'
   };
   const ADMIN_EXTRAS = { promise: null, loaded: false, content: [], radios: [], hadithCats: [] };
@@ -1002,6 +1006,7 @@
         renderHomeFeatured();
       }
       if (state.page === 'content') renderContentPage();
+      if (state.page === 'library') renderLibraryPage();
       if (SUNNAH.booted) sunnahRenderTopics();
       return ADMIN_EXTRAS;
     });
@@ -7035,10 +7040,11 @@
 
   /* ------------------------- لوحة إدارة الزيارات ------------------------- */
 
-  const ADMIN_PAGES = ['home', 'dashboard', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'challenges', 'content', 'more', 'account', 'profile', 'settings', 'download'];
+  const ADMIN_PAGES = ['home', 'dashboard', 'library', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'quiz', 'zakat', 'ramadan', 'challenges', 'content', 'more', 'account', 'profile', 'settings', 'download'];
   const ADMIN_PAGE_AR = {
     home: 'يومي',
     dashboard: 'لوحتي',
+    library: 'المكتبة',
     radio: 'الإذاعات',
     quran: 'المصحف',
     sunnah: 'السنة النبوية',
@@ -10240,6 +10246,588 @@
     }
   }
 
+  /* ------------------------- المكتبة الإسلامية (v89) ------------------------- */
+
+  const LIB_SECTIONS = [
+    { id: 'all', name: 'كل الكتب' },
+    { id: 'tafsir', name: 'التفسير', desc: 'كتب التفسير المسندة إلى مؤلفيها' },
+    { id: 'hadith', name: 'الحديث', desc: 'كتب السنة المعتمدة بنصوصها ودرجاتها' },
+    { id: 'fiqh', name: 'الفقه', desc: 'مواد فقهية منشورة بمصادرها' },
+    { id: 'seerah', name: 'السيرة', desc: 'السيرة النبوية من الصحيحين' },
+    { id: 'aqeedah', name: 'العقيدة', desc: 'العقيدة وأسماء الله الحسنى بأدلتها' },
+    { id: 'library', name: 'مختارات', desc: 'مختارات إيمانية من الكتاب والسنة' }
+  ];
+  const LIB_HADITH_AUTHORS = {
+    bukhari: 'الإمام محمد بن إسماعيل البخاري',
+    muslim: 'الإمام مسلم بن الحجاج النيسابوري',
+    abudawud: 'الإمام أبو داود السجستاني',
+    tirmidhi: 'الإمام محمد بن عيسى الترمذي',
+    nasai: 'الإمام أحمد بن شعيب النسائي',
+    ibnmajah: 'الإمام محمد بن يزيد ابن ماجه القزويني',
+    malik: 'الإمام مالك بن أنس',
+    nawawi: 'الإمام يحيى بن شرف النووي',
+    dehlawi: 'الشاه ولي الله الدهلوي'
+  };
+  const LIB_STATE = { section: 'all', q: '' };
+  const LIB_READER = { bookId: '', q: '', surah: 1, hadithPage: 1, topic: 'all', chapter: 'all', reqSeq: 0 };
+  let libTafsirData = null;
+  let LIB_HADITH = null;
+  let LIB_SEERAH = null;
+
+  function libSection(id) {
+    return LIB_SECTIONS.find((s) => s.id === id) || null;
+  }
+  function libSectionName(id) {
+    const s = libSection(id);
+    return s ? s.name : '';
+  }
+  function libSectionDesc(id) {
+    const s = libSection(id);
+    return s && s.desc ? s.desc : '';
+  }
+  function libSeerahDef() {
+    const extra = window.LIBRARY_EXTRA;
+    return extra && extra.seerah && Array.isArray(extra.seerah.chapters) ? extra.seerah : null;
+  }
+  function libDigits(s) {
+    return String(s || '')
+      .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+      .replace(/\D/g, '');
+  }
+
+  function libCatalog() {
+    const out = [];
+    (window.TAFSIRS || []).forEach((t) => {
+      out.push({
+        id: 'tafsir-' + t.slug,
+        section: 'tafsir',
+        type: 'tafsir',
+        edition: t.slug,
+        title: t.name,
+        author: t.author || '',
+        desc: 'تفسير ' + t.name + ' كاملًا على مدار سور القرآن الكريم، يُعرض آيةً آية مع نص الآية ويمكن البحث داخل كل سورة.',
+        source: 'tafsir_api (spa5k) — ' + t.name + (t.author ? ' — ' + t.author : ''),
+        countLabel: '١١٤ سورة',
+        keywords: 'تفسير ' + t.name + ' ' + (t.author || '')
+      });
+    });
+    const cat = window.SUNNAH_CATALOG;
+    if (cat && Array.isArray(cat.books)) {
+      cat.books.forEach((b) => {
+        out.push({
+          id: 'hadith-' + b.key,
+          section: 'hadith',
+          type: 'hadith',
+          bookKey: b.key,
+          title: b.name,
+          author: LIB_HADITH_AUTHORS[b.key] || '',
+          desc: 'نصوص ' + b.name + ' كاملة مع أرقام الأحاديث ودرجاتها كما وردت في المصدر، وفهرس موضوعي للأبواب وبحث داخلي والانتقال إلى أي حديث برقمه.',
+          source: 'hadith-api (fawazahmed0) عن sunnah.com — ' + b.name,
+          countLabel: arNum(b.count || 0) + ' حديثًا',
+          keywords: b.name + ' ' + (b.short || '') + ' ' + (LIB_HADITH_AUTHORS[b.key] || '')
+        });
+      });
+    }
+    const seerah = libSeerahDef();
+    if (seerah) {
+      const total = seerah.chapters.reduce((a, c) => a + ((c.items && c.items.length) || 0), 0);
+      out.push({
+        id: seerah.id || 'seerah-sahihayn',
+        section: 'seerah',
+        type: 'seerah',
+        title: seerah.title,
+        author: seerah.author || '',
+        desc: seerah.desc || '',
+        source: seerah.source || '',
+        countLabel: arNum(total) + ' حديثًا في ' + arNum(seerah.chapters.length) + ' أبواب',
+        keywords: seerah.title + ' ' + (seerah.author || '') + ' السيرة النبوية'
+      });
+    }
+    const dbDefs = [
+      { id: 'db-fiqh', section: 'fiqh', dbSection: 'fiqh', title: 'الفقه وأحكام العبادات', desc: 'مواد منشورة بعد التحقق من مصادرها في الطهارة والصلاة والصيام والزكاة والحج وأركان الإسلام.', keywords: 'الفقه العبادات الطهاره الصلاه الصيام الزكاه الحج' },
+      { id: 'db-aqeedah', section: 'aqeedah', dbSection: 'aqeedah', title: 'العقيدة — مواد محررة', desc: 'مواد منشورة في العقيدة بعد التحقق من مصادرها.', keywords: 'العقيده الايمان التوحيد' },
+      { id: 'db-names', section: 'aqeedah', dbSection: 'names', title: 'أسماء الله الحسنى', desc: 'أسماء الله الحسنى الواردة في القرآن الكريم بأدلتها من آياتها، منشورة بمصادرها.', keywords: 'اسماء الله الحسنى العقيده التوحيد' },
+      { id: 'db-seerah', section: 'seerah', dbSection: 'seerah', title: 'السيرة النبوية — مواد محررة', desc: 'مواد منشورة في السيرة النبوية بعد التحقق من مصادرها.', keywords: 'السيره النبويه' },
+      { id: 'db-library', section: 'library', dbSection: 'library', title: 'مختارات إيمانية من الكتاب والسنة', desc: 'مختارات من الآيات والأحاديث في التلاوة والإخلاص والذكر وحسن الخلق وبر الوالدين، بمصادرها.', keywords: 'مختارات ايمانيات الوالدين الاخلاص الذكر' }
+    ];
+    dbDefs.forEach((d) => {
+      const items = (ADMIN_EXTRAS.content || []).filter((c) => c.section === d.dbSection);
+      if (!items.length) return;
+      out.push({
+        id: d.id,
+        section: d.section,
+        type: 'db',
+        dbSection: d.dbSection,
+        title: d.title,
+        author: 'فريق تحرير نور الإسلام',
+        desc: d.desc,
+        source: 'مواد منشورة من لوحة الإدارة بمصادرها — مجموعة «' + (CONTENT_SECTIONS[d.dbSection] || d.dbSection) + '»',
+        countLabel: arNum(items.length) + ' مادة',
+        keywords: d.keywords,
+        items: items
+      });
+    });
+    return out;
+  }
+
+  function libraryBookFromHash() {
+    const raw = decodeURIComponent((location.hash || '').replace(/^#/, ''));
+    const parts = raw.split('/');
+    return parts[0] === 'library' && parts[1] ? parts[1] : '';
+  }
+
+  function libraryBookCard(b) {
+    return '<article class="card lib-book" data-book="' + esc(b.id) + '">' +
+      '<div class="lib-book-top"><span class="lib-tag">' + esc(libSectionName(b.section)) + '</span><span class="lib-book-count">' + esc(b.countLabel || '') + '</span></div>' +
+      '<h2 class="lib-book-title"><a href="#library/' + esc(b.id) + '">' + esc(b.title) + '</a></h2>' +
+      (b.author ? '<p class="lib-book-author">' + esc(b.author) + '</p>' : '') +
+      '<p class="lib-book-desc">' + esc(b.desc || '') + '</p>' +
+      '<p class="source-note lib-book-source">المصدر: ' + esc(b.source || '') + '</p>' +
+      '<div class="lib-book-actions">' +
+        '<a class="btn btn-gold lib-read-btn" href="#library/' + esc(b.id) + '">اقرأ الكتاب</a>' +
+        '<a class="btn btn-ghost" href="library/' + esc(b.id) + '/">صفحة مستقلة</a>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function renderLibraryCatalog(books) {
+    const tabs = $('#libTabs');
+    const grid = $('#libGrid');
+    const empty = $('#libEmpty');
+    const hint = $('#libHint');
+    if (!tabs || !grid) return;
+    const sec = LIB_SECTIONS.some((s) => s.id === LIB_STATE.section) ? LIB_STATE.section : 'all';
+    LIB_STATE.section = sec;
+    tabs.innerHTML = LIB_SECTIONS.map((s) => {
+      const n = s.id === 'all' ? books.length : books.filter((b) => b.section === s.id).length;
+      return '<button class="lib-tab' + (s.id === sec ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + (s.id === sec ? 'true' : 'false') + '" data-lib-sec="' + esc(s.id) + '">' + esc(s.name) + '<span class="lib-tab-count">' + arNum(n) + '</span></button>';
+    }).join('');
+    const q = sunnahNorm(LIB_STATE.q || '');
+    const list = books.filter((b) => {
+      if (sec !== 'all' && b.section !== sec) return false;
+      if (!q) return true;
+      return sunnahNorm([b.title, b.author, b.desc, b.keywords, libSectionName(b.section), b.source].join(' ')).indexOf(q) > -1;
+    });
+    if (hint) {
+      let h = 'معروض: ' + arNum(list.length) + ' من ' + arNum(books.length) + ' كتابًا ومادة.';
+      if (syncConfig() && !ADMIN_EXTRAS.loaded) h += ' جارٍ تحميل المحتوى المنشور…';
+      hint.textContent = h;
+    }
+    if (!list.length) {
+      grid.innerHTML = '';
+      if (empty) {
+        empty.hidden = false;
+        empty.innerHTML = '<strong>' + (q ? 'لا توجد كتب تطابق بحثك.' : 'لا توجد كتب في هذا القسم بعد.') + '</strong><p>' + (q ? 'جرّب كلمة أخرى أو اختر «كل الكتب».' : 'أقسام التفسير والحديث تعمل دائمًا، وأقسام الفقه والعقيدة تظهر فيها المواد المنشورة بمصادرها من لوحة الإدارة.') + '</p>';
+      }
+    } else {
+      if (empty) empty.hidden = true;
+      grid.innerHTML = list.map(libraryBookCard).join('');
+    }
+  }
+
+  function renderLibraryPage() {
+    const page = $('#library');
+    if (!page) return;
+    const catalogBox = $('#libraryCatalog');
+    const reader = $('#libraryReader');
+    if (!catalogBox || !reader) return;
+    const books = libCatalog();
+    const id = libraryBookFromHash();
+    const book = id ? books.find((b) => b.id === id) : null;
+    if (book) {
+      catalogBox.hidden = true;
+      reader.hidden = false;
+      openLibraryBook(book);
+      return;
+    }
+    reader.hidden = true;
+    catalogBox.hidden = false;
+    renderLibraryCatalog(books);
+  }
+
+  function openLibraryBook(book) {
+    if (LIB_READER.bookId !== book.id) {
+      LIB_READER.bookId = book.id;
+      LIB_READER.q = '';
+      LIB_READER.surah = 1;
+      LIB_READER.hadithPage = 1;
+      LIB_READER.topic = 'all';
+      LIB_READER.chapter = 'all';
+      const bs = $('#libBookSearch');
+      if (bs) bs.value = '';
+    }
+    const sec = $('#libBookSection'); if (sec) sec.textContent = 'المكتبة الإسلامية — ' + libSectionName(book.section);
+    const title = $('#libBookTitle'); if (title) title.textContent = book.title;
+    const meta = $('#libBookMeta'); if (meta) meta.textContent = [book.author, book.countLabel].filter(Boolean).join(' • ');
+    const src = $('#libBookSource'); if (src) src.textContent = 'المصدر: ' + (book.source || 'غير محدد');
+    const stand = $('#libStandalone'); if (stand) stand.setAttribute('href', 'library/' + book.id + '/');
+    if (book.type === 'tafsir') renderTafsirReader(book);
+    else if (book.type === 'hadith') renderHadithReader(book);
+    else if (book.type === 'seerah') renderSeerahReader(book);
+    else renderDbReader(book);
+  }
+
+  function renderLibraryChapterSelect(options, value) {
+    const sel = $('#libBookChapter');
+    if (!sel) return;
+    sel.innerHTML = options.map((o) => '<option value="' + esc(String(o.value)) + '"' + (String(o.value) === String(value) ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('');
+  }
+
+  function libraryErrorHTML(title, text) {
+    return '<div class="card content-empty"><strong>' + esc(title) + '</strong><p>' + esc(text) + '</p><button class="btn btn-gold" type="button" id="libRetry">إعادة المحاولة</button></div>';
+  }
+
+  function renderTafsirReader(book) {
+    const surah = clamp(Number(LIB_READER.surah) || 1, 1, 114);
+    LIB_READER.surah = surah;
+    renderLibraryChapterSelect(SURAH_META.map((s, i) => ({ value: i + 1, label: 'سورة ' + s.name + ' — ' + arNum(s.count) + ' آية' })), surah);
+    const body = $('#libReaderBody');
+    const pager = $('#libPager');
+    if (pager) {
+      pager.hidden = false;
+      pager.innerHTML = '<button class="btn btn-ghost" type="button" id="libPrevSurah"' + (surah <= 1 ? ' disabled' : '') + '>السورة السابقة</button>' +
+        '<span class="lib-pager-info">سورة ' + esc(SURAH_META[surah - 1].name) + ' — ' + esc(book.title) + '</span>' +
+        '<button class="btn btn-ghost" type="button" id="libNextSurah"' + (surah >= 114 ? ' disabled' : '') + '>السورة التالية</button>';
+    }
+    if (!body) return;
+    body.innerHTML = '<p class="panel-hint">جارٍ تحميل التفسير…</p>';
+    libTafsirData = null;
+    const seq = ++LIB_READER.reqSeq;
+    Promise.all([
+      ensureQuran().catch(() => null),
+      fetchTafsirEdition(book.edition, surah)
+    ]).then(([quran, map]) => {
+      if (seq !== LIB_READER.reqSeq || LIB_READER.bookId !== book.id) return;
+      libTafsirData = { bookId: book.id, surah: surah, map: map, quran: quran || window.QURAN_TEXT || null };
+      renderTafsirBody(book);
+    }).catch(() => {
+      if (seq !== LIB_READER.reqSeq || LIB_READER.bookId !== book.id) return;
+      body.innerHTML = libraryErrorHTML('تعذر تحميل التفسير الآن.', 'نص التفسير يُجلب من خدمة tafsir_api الخارجية ويحتاج إلى اتصال بالإنترنت. تحقق من الاتصال ثم أعد المحاولة.');
+    });
+  }
+
+  function renderTafsirBody(book) {
+    const body = $('#libReaderBody');
+    if (!body || !libTafsirData || libTafsirData.bookId !== book.id) return;
+    const surah = libTafsirData.surah;
+    const map = libTafsirData.map;
+    const quran = libTafsirData.quran;
+    const meta = SURAH_META[surah - 1] || { name: '', count: 0 };
+    const q = sunnahNorm(LIB_READER.q || '');
+    const verses = (quran && quran[surah - 1]) || [];
+    const rows = [];
+    for (let n = 1; n <= (meta.count || verses.length); n++) {
+      const ayah = verses[n - 1] || '';
+      const text = plainTafsir(map[n] || '');
+      if (!text) continue;
+      if (q && sunnahNorm(ayah + ' ' + text).indexOf(q) === -1) continue;
+      rows.push({ n: n, ayah: ayah, text: text });
+    }
+    if (!rows.length) {
+      body.innerHTML = '<div class="card content-empty"><strong>' + (q ? 'لا نتائج داخل هذه السورة.' : 'لا يتوفر تفسير هذه السورة في هذه النسخة.') + '</strong><p>' + (q ? 'جرّب كلمة أخرى أو امسح البحث لعرض السورة كاملة.' : 'اختر سورة أخرى من الفهرس.') + '</p></div>';
+      return;
+    }
+    body.innerHTML = '<p class="panel-hint">' + (q ? 'نتائج البحث داخل سورة ' + esc(meta.name) + ': ' + arNum(rows.length) + ' آية' : 'سورة ' + esc(meta.name) + ' — ' + arNum(rows.length) + ' آية') + '</p>' +
+      rows.map((r) =>
+        '<article class="lib-ayah">' +
+          '<div class="lib-ayah-head">' +
+            '<span class="lib-ayah-num">' + arNum(r.n) + '</span>' +
+            (r.ayah ? '<p class="lib-ayah-text">' + esc(r.ayah) + '</p>' : '') +
+          '</div>' +
+          '<div class="lib-ayah-tafsir">' + r.text.split(/\n+/).filter((p) => p.trim()).map((p) => '<p>' + esc(p.trim()) + '</p>').join('') + '</div>' +
+        '</article>'
+      ).join('');
+  }
+
+  function libraryHadithCard(key, item) {
+    const b = sunnahBook(key);
+    const name = (b && b.name) || key;
+    return '<article class="card sunnah-card lib-hadith" data-hadith="' + esc(key + ':' + item.n) + '">' +
+      '<div class="sunnah-card-top"><span class="sunnah-card-book">' + sunnahEsc(name) + '</span>' +
+      '<span class="sunnah-card-num">الحديث ' + sunnahNum(item.n) + '</span></div>' +
+      '<p class="sunnah-card-text">' + sunnahEsc(item.t) + '</p>' +
+      '<div class="sunnah-card-grade">' + sunnahGradeHTML(key, item.g) + '</div>' +
+      '<div class="lib-hadith-actions">' +
+        '<a class="text-btn" href="#sunnah/' + esc(key) + '/' + item.n + '">فتح في صفحة السنة</a>' +
+        '<a class="text-btn" href="' + sunnahShaLink(key, item.n) + '" target="_blank" rel="noopener">المصدر على sunnah.com</a>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function renderHadithReader(book) {
+    const body = $('#libReaderBody');
+    const pager = $('#libPager');
+    if (pager) pager.hidden = true;
+    if (body) body.innerHTML = '<p class="panel-hint">جارٍ تحميل كتاب ' + esc(book.title) + '…</p>';
+    const seq = ++LIB_READER.reqSeq;
+    sunnahLoadBook(book.bookKey).then((bk) => {
+      if (seq !== LIB_READER.reqSeq || LIB_READER.bookId !== book.id) return;
+      const cat = window.SUNNAH_CATALOG;
+      const topics = (cat && Array.isArray(cat.topics)) ? cat.topics : [];
+      const counts = {};
+      topics.forEach((t) => {
+        let c = 0;
+        const kws = (t.kw || []).map((k) => sunnahNorm(k)).filter(Boolean);
+        bk.items.forEach((it) => { if (kws.some((k) => it.nt.indexOf(k) > -1)) c++; });
+        counts[t.id] = c;
+      });
+      LIB_HADITH = { bookId: book.id, items: bk.items, topics: topics, counts: counts };
+      const opts = [{ value: 'all', label: 'كل الأحاديث (' + arNum(bk.items.length) + ')' }].concat(topics.map((t) => ({ value: 'topic:' + t.id, label: 'موضوع: ' + t.name + ' — ' + arNum(counts[t.id] || 0) + ' نتيجة' })));
+      renderLibraryChapterSelect(opts, LIB_READER.topic === 'all' ? 'all' : 'topic:' + LIB_READER.topic);
+      renderHadithBody(book);
+    }).catch(() => {
+      if (seq !== LIB_READER.reqSeq || LIB_READER.bookId !== book.id) return;
+      if (body) body.innerHTML = libraryErrorHTML('تعذر تحميل نص الكتاب الآن.', 'ملف الكتاب المحلي غير متاح، وتحتاج النسخة الأولى منه إلى اتصال بالإنترنت ثم يُخزَّن للعمل دون إنترنت.');
+    });
+  }
+
+  function renderHadithBody(book) {
+    const body = $('#libReaderBody');
+    const pager = $('#libPager');
+    if (!body || !LIB_HADITH || LIB_HADITH.bookId !== book.id) return;
+    const pageSize = 20;
+    const q = sunnahNorm(LIB_READER.q || '');
+    let kw = null;
+    if (LIB_READER.topic !== 'all') {
+      const t = LIB_HADITH.topics.find((x) => x.id === LIB_READER.topic);
+      if (t) kw = (t.kw || []).map((k) => sunnahNorm(k)).filter(Boolean);
+    }
+    const list = LIB_HADITH.items.filter((it) => {
+      if (kw && kw.length && !kw.some((k) => it.nt.indexOf(k) > -1)) return false;
+      if (q && it.nt.indexOf(q) === -1) return false;
+      return true;
+    });
+    const pages = Math.max(1, Math.ceil(list.length / pageSize));
+    LIB_READER.hadithPage = clamp(Number(LIB_READER.hadithPage) || 1, 1, pages);
+    const page = LIB_READER.hadithPage;
+    const slice = list.slice((page - 1) * pageSize, page * pageSize);
+    if (!list.length) {
+      body.innerHTML = '<div class="card content-empty"><strong>لا نتائج داخل هذا الكتاب.</strong><p>جرّب كلمة أخرى أو اختر «كل الأحاديث» من الفهرس.</p></div>';
+      if (pager) pager.hidden = true;
+      return;
+    }
+    body.innerHTML = '<p class="panel-hint">' + (q || LIB_READER.topic !== 'all' ? 'نتائج داخل الكتاب: ' + arNum(list.length) + ' حديثًا' : 'إجمالي أحاديث الكتاب: ' + arNum(list.length)) + (pages > 1 ? ' — الصفحة ' + arNum(page) + ' من ' + arNum(pages) : '') + '</p>' +
+      '<div class="lib-jump">' +
+        '<label class="lib-jump-label"><span>انتقل إلى حديث رقم</span><input type="search" id="libJumpNum" inputmode="numeric" placeholder="اكتب رقم الحديث" aria-label="انتقل إلى حديث رقم" autocomplete="off" /></label>' +
+        '<button class="btn btn-ghost" type="button" id="libJumpGo">انتقال</button>' +
+      '</div>' +
+      slice.map((it) => libraryHadithCard(book.bookKey, it)).join('');
+    if (pager) {
+      pager.hidden = false;
+      pager.innerHTML = '<button class="btn btn-ghost" type="button" data-lib-hpage="' + (page - 1) + '"' + (page <= 1 ? ' disabled' : '') + '>السابق</button>' +
+        '<span class="lib-pager-info">صفحة ' + arNum(page) + ' من ' + arNum(pages) + '</span>' +
+        '<button class="btn btn-ghost" type="button" data-lib-hpage="' + (page + 1) + '"' + (page >= pages ? ' disabled' : '') + '>التالي</button>';
+    }
+  }
+
+  function libJumpToHadith(book) {
+    if (!LIB_HADITH || LIB_HADITH.bookId !== book.id) return;
+    const inp = $('#libJumpNum');
+    const num = Number(libDigits(inp && inp.value));
+    if (!num) { toast('اكتب رقم الحديث أولًا'); return; }
+    const idx = LIB_HADITH.items.findIndex((it) => it.n === num);
+    if (idx === -1) { toast('رقم الحديث ' + arNum(num) + ' غير موجود في ' + book.title); return; }
+    LIB_READER.topic = 'all';
+    LIB_READER.q = '';
+    LIB_READER.hadithPage = Math.floor(idx / 20) + 1;
+    const bs = $('#libBookSearch'); if (bs) bs.value = '';
+    const sel = $('#libBookChapter'); if (sel) sel.value = 'all';
+    renderHadithBody(book);
+    const el = document.querySelector('#libReaderBody [data-hadith="' + book.bookKey + ':' + num + '"]');
+    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    toast('الحديث ' + arNum(num) + ' — ' + book.title);
+  }
+
+  function renderSeerahReader(book) {
+    const body = $('#libReaderBody');
+    const pager = $('#libPager');
+    if (pager) pager.hidden = true;
+    const def = libSeerahDef();
+    if (!def) {
+      renderLibraryChapterSelect([{ value: 'all', label: 'لا فهرس' }], 'all');
+      if (body) body.innerHTML = '<div class="card content-empty"><strong>بيانات الكتاب غير متاحة.</strong></div>';
+      return;
+    }
+    renderLibraryChapterSelect([{ value: 'all', label: 'كل الأبواب (' + arNum(def.chapters.length) + ')' }].concat(def.chapters.map((c) => ({ value: c.id, label: c.title }))), LIB_READER.chapter === 'all' ? 'all' : LIB_READER.chapter);
+    if (body) body.innerHTML = '<p class="panel-hint">جارٍ تحميل نصوص الصحيحين…</p>';
+    const seq = ++LIB_READER.reqSeq;
+    Promise.all([sunnahLoadBook('bukhari'), sunnahLoadBook('muslim')]).then(([b, m]) => {
+      if (seq !== LIB_READER.reqSeq || LIB_READER.bookId !== book.id) return;
+      const maps = { bukhari: new Map(b.items.map((x) => [x.n, x])), muslim: new Map(m.items.map((x) => [x.n, x])) };
+      const chapters = def.chapters.map((ch) => ({
+        id: ch.id,
+        title: ch.title,
+        hadiths: (ch.items || []).map((ref) => ({ key: ref.b, item: maps[ref.b] ? maps[ref.b].get(ref.n) : null })).filter((x) => x.item)
+      }));
+      LIB_SEERAH = { bookId: book.id, chapters: chapters };
+      renderSeerahBody(book);
+    }).catch(() => {
+      if (seq !== LIB_READER.reqSeq || LIB_READER.bookId !== book.id) return;
+      if (body) body.innerHTML = libraryErrorHTML('تعذر تحميل نصوص الصحيحين الآن.', 'ملفات السنة المحلية تحتاج إلى اتصال بالإنترنت في أول تحميل. تحقق من الاتصال ثم أعد المحاولة.');
+    });
+  }
+
+  function renderSeerahBody(book) {
+    const body = $('#libReaderBody');
+    if (!body || !LIB_SEERAH || LIB_SEERAH.bookId !== book.id) return;
+    const q = sunnahNorm(LIB_READER.q || '');
+    const chId = LIB_READER.chapter !== 'all' ? LIB_READER.chapter : '';
+    const chapters = LIB_SEERAH.chapters.filter((c) => !chId || c.id === chId);
+    let total = 0;
+    const html = chapters.map((ch) => {
+      const list = ch.hadiths.filter((h) => !q || h.item.nt.indexOf(q) > -1);
+      total += list.length;
+      if (!list.length) return '';
+      return '<section class="lib-seerah-chapter"><h3 class="lib-chapter-title">' + esc(ch.title) + '</h3>' + list.map((h) => libraryHadithCard(h.key, h.item)).join('') + '</section>';
+    }).join('');
+    body.innerHTML = total
+      ? '<p class="panel-hint">' + (q ? 'نتائج البحث في الكتاب: ' + arNum(total) + ' حديثًا' : 'أحاديث هذا العرض: ' + arNum(total)) + '</p>' + html
+      : '<div class="card content-empty"><strong>لا نتائج داخل الكتاب.</strong><p>جرّب كلمة أخرى أو امسح البحث.</p></div>';
+  }
+
+  function renderDbReader(book) {
+    const body = $('#libReaderBody');
+    const pager = $('#libPager');
+    if (pager) pager.hidden = true;
+    const items = Array.isArray(book.items) ? book.items : [];
+    if (!items.length) {
+      renderLibraryChapterSelect([{ value: 'all', label: 'لا مواد' }], 'all');
+      if (body) body.innerHTML = '<div class="card content-empty"><strong>لا توجد مواد منشورة في هذا القسم بعد.</strong><p>تظهر هنا فقط المواد المنشورة من لوحة الإدارة مع مصادرها.</p></div>';
+      return;
+    }
+    renderLibraryChapterSelect(
+      [{ value: 'all', label: 'كل المواد (' + arNum(items.length) + ')' }].concat(items.map((it, i) => ({ value: String(it.id), label: arNum(i + 1) + '. ' + it.title }))),
+      LIB_READER.chapter === 'all' ? 'all' : String(LIB_READER.chapter)
+    );
+    renderDbBody(book);
+  }
+
+  function renderDbBody(book) {
+    const body = $('#libReaderBody');
+    if (!body) return;
+    const items = Array.isArray(book.items) ? book.items : [];
+    const chId = LIB_READER.chapter !== 'all' ? String(LIB_READER.chapter) : '';
+    const q = sunnahNorm(LIB_READER.q || '');
+    const list = items.filter((it) => (!chId || String(it.id) === chId) && (!q || sunnahNorm([it.title || '', it.body || '', it.source || ''].join(' ')).indexOf(q) > -1));
+    if (!list.length) {
+      body.innerHTML = '<div class="card content-empty"><strong>لا نتائج.</strong><p>جرّب كلمة أخرى أو اختر «كل المواد».</p></div>';
+      return;
+    }
+    body.innerHTML = list.map((it) =>
+      '<article class="lib-article" data-content-id="' + esc(String(it.id)) + '">' +
+        '<h3 class="lib-article-title">' + esc(it.title || '') + '</h3>' +
+        String(it.body || '').split(/\n+/).filter((p) => p.trim()).map((p) => '<p>' + esc(p.trim()) + '</p>').join('') +
+        (it.source ? '<p class="source-note">المصدر: ' + esc(it.source) + '</p>' : '') +
+      '</article>'
+    ).join('');
+  }
+
+  function libReaderRefresh() {
+    const books = libCatalog();
+    const book = books.find((b) => b.id === LIB_READER.bookId);
+    if (!book) return;
+    if (book.type === 'tafsir') renderTafsirBody(book);
+    else if (book.type === 'hadith') { LIB_READER.hadithPage = 1; renderHadithBody(book); }
+    else if (book.type === 'seerah') renderSeerahBody(book);
+    else renderDbBody(book);
+  }
+
+  function initLibrary() {
+    const page = $('#library');
+    if (!page || page.dataset.libBound) return;
+    page.dataset.libBound = '1';
+    const libSearch = $('#libSearch');
+    if (libSearch) {
+      libSearch.addEventListener('input', () => {
+        LIB_STATE.q = libSearch.value || '';
+        renderLibraryCatalog(libCatalog());
+      });
+    }
+    const tabs = $('#libTabs');
+    if (tabs) {
+      tabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-lib-sec]');
+        if (!btn) return;
+        LIB_STATE.section = btn.getAttribute('data-lib-sec');
+        renderLibraryCatalog(libCatalog());
+      });
+    }
+    const back = $('#libBack');
+    if (back) back.addEventListener('click', () => { location.hash = '#library'; });
+    const bookSearch = $('#libBookSearch');
+    if (bookSearch) {
+      bookSearch.addEventListener('input', () => {
+        LIB_READER.q = bookSearch.value || '';
+        libReaderRefresh();
+      });
+    }
+    const chapter = $('#libBookChapter');
+    if (chapter) {
+      chapter.addEventListener('change', () => {
+        const book = libCatalog().find((b) => b.id === LIB_READER.bookId);
+        if (!book) return;
+        const v = chapter.value;
+        if (book.type === 'tafsir') {
+          LIB_READER.surah = clamp(Number(v) || 1, 1, 114);
+          renderTafsirReader(book);
+        } else if (book.type === 'hadith') {
+          LIB_READER.topic = v.indexOf('topic:') === 0 ? v.slice(6) : 'all';
+          LIB_READER.hadithPage = 1;
+          renderHadithBody(book);
+        } else if (book.type === 'seerah') {
+          LIB_READER.chapter = v || 'all';
+          renderSeerahBody(book);
+        } else if (book.type === 'db') {
+          LIB_READER.chapter = v || 'all';
+          renderDbBody(book);
+        }
+      });
+    }
+    const pager = $('#libPager');
+    if (pager) {
+      pager.addEventListener('click', (e) => {
+        const book = libCatalog().find((b) => b.id === LIB_READER.bookId);
+        if (!book) return;
+        const pageBtn = e.target.closest('[data-lib-hpage]');
+        if (pageBtn && book.type === 'hadith') {
+          LIB_READER.hadithPage = Number(pageBtn.getAttribute('data-lib-hpage')) || 1;
+          renderHadithBody(book);
+          const body = $('#libReaderBody');
+          if (body) body.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          return;
+        }
+        const surahBtn = e.target.closest('#libPrevSurah, #libNextSurah');
+        if (surahBtn && book.type === 'tafsir') {
+          LIB_READER.surah = clamp(LIB_READER.surah + (surahBtn.id === 'libNextSurah' ? 1 : -1), 1, 114);
+          renderTafsirReader(book);
+        }
+      });
+    }
+    const reader = $('#libraryReader');
+    if (reader) {
+      reader.addEventListener('click', (e) => {
+        const book = libCatalog().find((b) => b.id === LIB_READER.bookId);
+        if (!book) return;
+        if (e.target.closest('#libRetry')) {
+          if (book.type === 'tafsir') renderTafsirReader(book);
+          else if (book.type === 'hadith') renderHadithReader(book);
+          else if (book.type === 'seerah') renderSeerahReader(book);
+          return;
+        }
+        if (e.target.closest('#libJumpGo') && book.type === 'hadith') libJumpToHadith(book);
+      });
+      reader.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' || !e.target || e.target.id !== 'libJumpNum') return;
+        const book = libCatalog().find((b) => b.id === LIB_READER.bookId);
+        if (book && book.type === 'hadith') {
+          e.preventDefault();
+          libJumpToHadith(book);
+        }
+      });
+    }
+  }
+
   /* ------------------------- المزامنة السحابية (Supabase) ------------------------- */
 
   const SYNC_SETTING_KEYS = [
@@ -11158,6 +11746,7 @@
     renderRamadan();
     renderDashboard();
     renderProgressPage();
+    if (state.page === 'library') renderLibraryPage();
     renderNotifySetting();
     renderAccount();
     renderCloudProfile();
@@ -15500,6 +16089,7 @@
     initHome();
     initDaily();
     initDashboard();
+    initLibrary();
     initAccount();
     initSync();
     initCloudUI();
