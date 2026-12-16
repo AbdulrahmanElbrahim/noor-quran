@@ -10524,3 +10524,13 @@ mark.uni-hl {
   .lib-fav-btn, .lib-share-btn { width: 100%; justify-content: center; }
   .lib-book-actions .lib-fav-card { width: 100%; justify-content: center; }
 }
+
+/* ================= حاسبة الزكاة: شرط الحول (v101) ================= */
+.zakat-hawl {
+  margin: 2px 0 10px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text);
+  cursor: pointer;
+}
+.zakat-hawl input { width: 17px; height: 17px; accent-color: var(--gold-strong); flex: 0 0 auto; }

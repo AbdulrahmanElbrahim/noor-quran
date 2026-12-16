@@ -1135,9 +1135,18 @@
     box.textContent = 'القسم الحالي: ' + label;
   }
 
+  const PRIVATE_ROBOTS_PAGES = ['admin', 'account', 'profile', 'settings'];
+
+  function setRobotsMeta(page) {
+    const meta = document.querySelector('meta[name="robots"]');
+    if (!meta) return;
+    meta.setAttribute('content', PRIVATE_ROBOTS_PAGES.indexOf(page) > -1 ? 'noindex, nofollow' : 'index, follow');
+  }
+
   function showPage(page) {
     if (PAGES.indexOf(page) === -1) page = 'home';
     state.page = page;
+    setRobotsMeta(page);
     $$('.page').forEach((p) => {
       p.hidden = p.dataset.page !== page;
     });
@@ -11419,6 +11428,8 @@
       if (cur) cur.value = data.currency || 'جنيه مصري';
       const basis = $('#zakatBasis');
       if (basis) basis.value = data.basis === 'silver' ? 'silver' : 'gold';
+      const hawl = $('#zakatHawl');
+      if (hawl) hawl.checked = data.hawl !== false;
     }
     calcZakat();
   }
@@ -11433,6 +11444,8 @@
     data.currency = cur ? cur.value : 'جنيه مصري';
     const basis = $('#zakatBasis');
     data.basis = basis && basis.value === 'silver' ? 'silver' : 'gold';
+    const hawlEl = $('#zakatHawl');
+    data.hawl = hawlEl ? !!hawlEl.checked : true;
     data.savedAt = new Date().toISOString();
     Store.set(ZAKAT_KEY, data);
     return data;
@@ -11452,6 +11465,7 @@
     const silverValue = silver * silverPrice;
     const total = Math.max(0, cash + other + goldValue + silverValue - debts);
     const basis = data.basis === 'silver' ? 'silver' : 'gold';
+    const hawlDone = data.hawl !== false;
     const nisab = basis === 'gold' ? 85 * goldPrice : 595 * silverPrice;
     const due = nisab > 0 && total >= nisab ? total * 0.025 : 0;
 
@@ -11466,6 +11480,7 @@
     let status = '—';
     if (nisab <= 0) status = 'أدخل سعر جرام الذهب أو الفضة';
     else if (total < nisab) status = 'لم يبلغ النصاب';
+    else if (!hawlDone) status = 'بلغ النصاب — لم يحل الحول بعد، وتجب الزكاة عند تمام الحول';
     else status = 'بلغ النصاب — تجب الزكاة';
     set('#zakatStatus', status);
     const breakdown = $('#zakatBreakdown');
@@ -11939,6 +11954,13 @@
     const basis = $('#zakatBasis');
     if (basis) {
       basis.addEventListener('change', () => {
+        readZakatForm();
+        calcZakat();
+      });
+    }
+    const hawl = $('#zakatHawl');
+    if (hawl) {
+      hawl.addEventListener('change', () => {
         readZakatForm();
         calcZakat();
       });
@@ -15023,6 +15045,7 @@
       quranNotes: Object.assign({}, quranMarks.notes),
       sunnahFavs: sunnahFavs(),
       libFavs: libFavIds(),
+      libLast: libLastMap(),
       sunnahLast: sunnahLastRead(),
       sunnahLastSection: Store.get('sunnahLastSection', null),
       azkar: (() => {
@@ -15156,6 +15179,22 @@
     return out.slice(0, 200);
   }
 
+  function mergeLibLast(local, remote) {
+    const out = {};
+    const src = [remote, local];
+    src.forEach((m) => {
+      if (!m || typeof m !== 'object' || Array.isArray(m)) return;
+      Object.keys(m).forEach((id) => {
+        const rec = m[id];
+        if (!id || !rec || typeof rec !== 'object' || Array.isArray(rec)) return;
+        if (!out[id] || (Number(rec.at) || 0) > (Number(out[id].at) || 0)) out[id] = rec;
+      });
+    });
+    const sorted = {};
+    Object.keys(out).sort((a, b) => (Number(out[b] && out[b].at) || 0) - (Number(out[a] && out[a].at) || 0)).slice(0, 40).forEach((k) => { sorted[k] = out[k]; });
+    return sorted;
+  }
+
   function mergeSunnahFavs(local, remote) {
     const out = [];
     const seen = {};
@@ -15196,6 +15235,7 @@
       )).slice(0, 500),
       sunnahFavs: mergeSunnahFavs(local.sunnahFavs, remote.sunnahFavs),
       libFavs: mergeLibFavs(local.libFavs, remote.libFavs),
+      libLast: mergeLibLast(local.libLast, remote.libLast),
       sunnahLast: syncPickNewer(local.sunnahLast, remote.sunnahLast, 'at'),
       sunnahLastSection: syncPickNewer(local.sunnahLastSection, remote.sunnahLastSection, 'at'),
       azkar: mergeAzkarData(local.azkar, remote.azkar),
@@ -15303,6 +15343,15 @@
       const merged = mergeLibFavs(libFavIds(), data.libFavs);
       if (JSON.stringify(merged) !== current) {
         Store.set('libFavs', merged);
+        result.changed = true;
+      }
+    }
+    if (data.libLast && typeof data.libLast === 'object' && !Array.isArray(data.libLast)) {
+      const current = libLastMap();
+      const merged = mergeLibLast(current, data.libLast);
+      const canon = (m) => JSON.stringify(Object.keys(m).sort().map((k) => [k, m[k]]));
+      if (canon(merged) !== canon(current)) {
+        Store.set('libLast', merged);
         result.changed = true;
       }
     }
