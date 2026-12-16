@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=97" />
+  <link rel="stylesheet" href="css/style.css?v=98" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -626,6 +626,35 @@
                   <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-next"></use></svg>
                 </button>
               </div>
+              <div class="listen-extra" role="group" aria-label="تكرار الآية ومؤقت الإيقاف">
+                <label class="select-box listen-extra-field">
+                  <span>تكرار الآية</span>
+                  <select id="listenRepeat" aria-label="عدد مرات تكرار الآية">
+                    <option value="1">بدون تكرار</option>
+                    <option value="2">مرتان</option>
+                    <option value="3">٣ مرات</option>
+                    <option value="5">٥ مرات</option>
+                    <option value="10">١٠ مرات</option>
+                  </select>
+                </label>
+                <label class="select-box listen-extra-field">
+                  <span>مؤقت الإيقاف</span>
+                  <select id="listenSleep" aria-label="مؤقت إيقاف الاستماع">
+                    <option value="0">بدون مؤقت</option>
+                    <option value="5">٥ دقائق</option>
+                    <option value="10">١٠ دقائق</option>
+                    <option value="15">١٥ دقيقة</option>
+                    <option value="30">٣٠ دقيقة</option>
+                    <option value="60">٦٠ دقيقة</option>
+                  </select>
+                </label>
+              </div>
+              <div class="listen-range" role="group" aria-label="تكرار مقطع من الآيات">
+                <button class="mode-btn" id="listenRangeToggle" type="button" aria-pressed="false" title="إعادة المقطع من أول آية فيه بعد الوصول إلى آخره">تكرار مقطع</button>
+                <label class="listen-range-field"><span>من آية</span><input id="listenRangeFrom" type="number" min="1" inputmode="numeric" aria-label="أول آية في المقطع" /></label>
+                <label class="listen-range-field"><span>إلى آية</span><input id="listenRangeTo" type="number" min="1" inputmode="numeric" aria-label="آخر آية في المقطع" /></label>
+              </div>
+              <p class="listen-extra-status" id="listenExtraStatus" role="status" aria-live="polite"></p>
               <p class="listen-note">تستمر التلاوة تلقائيًا إلى الآية التالية، ثم إلى السورة التالية.</p>
               <button class="btn btn-ghost listen-exit" id="listenExit" type="button">
                 <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg>
@@ -650,6 +679,17 @@
                 <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-download"></use></svg>
                 <span class="btn-caption" aria-hidden="true">حفظ</span>
               </button>
+              <label class="surah-sleep-box" title="مؤقت إيقاف الاستماع">
+                <span class="sr-only">مؤقت إيقاف الاستماع</span>
+                <select id="surahSleep" aria-label="مؤقت إيقاف استماع السورة">
+                  <option value="0">بدون مؤقت</option>
+                  <option value="5">٥ دقائق</option>
+                  <option value="10">١٠ دقائق</option>
+                  <option value="15">١٥ دقيقة</option>
+                  <option value="30">٣٠ دقيقة</option>
+                  <option value="60">٦٠ دقيقة</option>
+                </select>
+              </label>
               <audio id="surahAudio" preload="none"></audio>
             </div>
 
@@ -670,6 +710,7 @@
                   <button class="btn btn-ghost" id="pageResumeBtn" type="button" title="العودة إلى آخر موضع قراءة محفوظ">آخر موضع</button>
                   <button class="btn btn-ghost" id="pageBookmarkSave" type="button" aria-pressed="false" title="حفظ موضع القراءة الحالي كعلامة مرجعية">حفظ علامة</button>
                   <button class="btn btn-ghost" id="pageBookmarkGo" type="button" hidden title="العودة إلى العلامة المحفوظة">العلامة</button>
+                  <button class="btn btn-ghost" id="pageBookmarksBtn" type="button" title="كل العلامات المرجعية والملاحظات الشخصية">علاماتي <span id="pageBookmarksCount"></span></button>
                 </div>
               </div>
               <div class="mushaf-frame notranslate" translate="no">
@@ -3023,15 +3064,43 @@
         </div>
       </div>
       <div class="tafsir-body notranslate" id="tafsirBody" translate="no" aria-live="polite" tabindex="0" aria-label="نص التفسير"></div>
+      <div class="tafsir-note" id="tafsirNotePanel" hidden>
+        <label class="tafsir-note-label" for="tafsirNoteText">ملاحظتك على هذه الآية (تُحفظ على جهازك وتزامن مع حسابك)</label>
+        <textarea id="tafsirNoteText" rows="3" maxlength="2000" placeholder="اكتب ملاحظتك هنا…" aria-label="ملاحظة شخصية على الآية"></textarea>
+        <div class="tafsir-note-actions">
+          <button class="btn btn-gold" id="tafsirNoteSave" type="button">حفظ الملاحظة</button>
+          <button class="btn btn-ghost" id="tafsirNoteDelete" type="button" hidden>حذف الملاحظة</button>
+          <span class="tafsir-note-msg" id="tafsirNoteMsg" role="status" aria-live="polite"></span>
+        </div>
+      </div>
       <div class="dialog-foot tafsir-foot">
         <span class="source-note">المصدر: مكتبة التفسير المفتوحة عبر jsDelivr — يلزم اتصال بالإنترنت.</span>
         <div class="tafsir-foot-actions">
           <button class="text-btn" id="tafsirFavAyah" type="button" aria-pressed="false">حفظ الآية في المفضلة</button>
+          <button class="text-btn" id="tafsirBookmarkBtn" type="button" aria-pressed="false">علامة مرجعية</button>
+          <button class="text-btn" id="tafsirNoteBtn" type="button" aria-expanded="false" aria-controls="tafsirNotePanel">ملاحظة شخصية</button>
+          <button class="text-btn" id="tafsirMarksBtn" type="button">علاماتي وملاحظاتي <b id="tafsirMarksCount"></b></button>
           <button class="text-btn" id="tafsirGotoPage" type="button">فتح صفحة المصحف</button>
           <button class="text-btn" id="tafsirCopyLink" type="button">نسخ رابط الآية</button>
           <button class="btn btn-gold" id="tafsirShareAyah" type="button">مشاركة الآية</button>
         </div>
       </div>
+    </div>
+  </dialog>
+
+  <!-- نافذة العلامات المرجعية والملاحظات الشخصية -->
+  <dialog class="app-dialog marks-dialog" id="marksDialog" aria-labelledby="marksTitle">
+    <div class="dialog-card">
+      <div class="dialog-head">
+        <div>
+          <span class="overline">المصحف</span>
+          <h2 id="marksTitle">علاماتي وملاحظاتي</h2>
+        </div>
+        <button class="dialog-x" type="button" data-close-dialog aria-label="إغلاق نافذة العلامات والملاحظات">
+          <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <div class="marks-body" id="marksBody"></div>
     </div>
   </dialog>
 
@@ -3211,7 +3280,7 @@
   <script src="js/data/reciters.js" defer></script>
   <script src="js/data/cities.js" defer></script>
   <script src="js/data/ayahs.js" defer></script>
-  <script src="js/data/azkar.js?v=97" defer></script>
+  <script src="js/data/azkar.js?v=98" defer></script>
   <script src="js/data/duas.js" defer></script>
   <script src="js/data/ruqyah.js" defer></script>
   <script src="js/data/ruqyah-audio.js" defer></script>
@@ -3219,10 +3288,10 @@
   <script src="js/data/tafsirs.js" defer></script>
   <script src="js/data/languages.js" defer></script>
   <script src="js/data/sunnah/catalog.js" defer></script>
-  <script src="js/data/library.js?v=97" defer></script>
+  <script src="js/data/library.js?v=98" defer></script>
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=97" defer></script>
+  <script src="js/app.js?v=98" defer></script>
 </body>
 </html>
