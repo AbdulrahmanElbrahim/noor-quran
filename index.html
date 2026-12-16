@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=98" />
+  <link rel="stylesheet" href="css/style.css?v=99" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -3053,6 +3053,13 @@
           <span>الكتاب</span>
           <select id="tafsirSelect" aria-label="اختيار كتاب التفسير"></select>
         </label>
+        <div class="tafsir-compare-box">
+          <label class="select-box">
+            <span>مقارنة مع</span>
+            <select id="tafsirCompare" aria-label="اختيار تفسير آخر للمقارنة مع الكتاب الحالي"></select>
+          </label>
+          <button class="btn btn-ghost tafsir-compare-add" id="tafsirCompareAdd" type="button">إضافة للمقارنة</button>
+        </div>
         <div class="tafsir-nav" role="group" aria-label="التنقل بين الآيات">
           <button class="page-btn flip" id="tafsirPrev" type="button" aria-label="الآية السابقة">
             <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
@@ -3062,6 +3069,16 @@
             <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow"></use></svg>
           </button>
         </div>
+      </div>
+      <div class="tafsir-compare-chips" id="tafsirCompareChips" hidden></div>
+      <div class="tafsir-search-panel" id="tafsirSearchPanel" hidden>
+        <div class="tafsir-search-row">
+          <label class="sr-only" for="tafsirSearchInput">بحث داخل التفسير</label>
+          <input id="tafsirSearchInput" type="search" placeholder="ابحث في نص التفسير داخل السورة الحالية…" autocomplete="off" />
+          <button class="btn btn-gold" id="tafsirSearchGo" type="button">بحث</button>
+        </div>
+        <p class="tafsir-search-status" id="tafsirSearchStatus" role="status" aria-live="polite"></p>
+        <div class="tafsir-search-results" id="tafsirSearchResults"></div>
       </div>
       <div class="tafsir-body notranslate" id="tafsirBody" translate="no" aria-live="polite" tabindex="0" aria-label="نص التفسير"></div>
       <div class="tafsir-note" id="tafsirNotePanel" hidden>
@@ -3079,6 +3096,7 @@
           <button class="text-btn" id="tafsirFavAyah" type="button" aria-pressed="false">حفظ الآية في المفضلة</button>
           <button class="text-btn" id="tafsirBookmarkBtn" type="button" aria-pressed="false">علامة مرجعية</button>
           <button class="text-btn" id="tafsirNoteBtn" type="button" aria-expanded="false" aria-controls="tafsirNotePanel">ملاحظة شخصية</button>
+          <button class="text-btn" id="tafsirSearchBtn" type="button" aria-expanded="false" aria-controls="tafsirSearchPanel">بحث في التفسير</button>
           <button class="text-btn" id="tafsirMarksBtn" type="button">علاماتي وملاحظاتي <b id="tafsirMarksCount"></b></button>
           <button class="text-btn" id="tafsirGotoPage" type="button">فتح صفحة المصحف</button>
           <button class="text-btn" id="tafsirCopyLink" type="button">نسخ رابط الآية</button>
@@ -3280,7 +3298,7 @@
   <script src="js/data/reciters.js" defer></script>
   <script src="js/data/cities.js" defer></script>
   <script src="js/data/ayahs.js" defer></script>
-  <script src="js/data/azkar.js?v=98" defer></script>
+  <script src="js/data/azkar.js?v=99" defer></script>
   <script src="js/data/duas.js" defer></script>
   <script src="js/data/ruqyah.js" defer></script>
   <script src="js/data/ruqyah-audio.js" defer></script>
@@ -3288,10 +3306,10 @@
   <script src="js/data/tafsirs.js" defer></script>
   <script src="js/data/languages.js" defer></script>
   <script src="js/data/sunnah/catalog.js" defer></script>
-  <script src="js/data/library.js?v=98" defer></script>
+  <script src="js/data/library.js?v=99" defer></script>
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=98" defer></script>
+  <script src="js/app.js?v=99" defer></script>
 </body>
 </html>

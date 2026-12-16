@@ -10339,3 +10339,160 @@ mark.uni-hl {
   .marks-body { padding: 14px 14px 18px; }
   .mark-date { margin-inline-start: 0; width: 100%; }
 }
+
+/* ---------- مقارنة التفاسير والبحث داخل التفسير (v99) ---------- */
+.tafsir-dialog.has-compare { max-width: min(1180px, calc(100vw - 24px)); }
+.tafsir-compare-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tafsir-compare-add { padding: 8px 14px; font-size: 12.5px; white-space: nowrap; }
+.tafsir-compare-add:disabled { opacity: 0.45; cursor: not-allowed; }
+.tafsir-compare-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--gold-line);
+  background: var(--surface-2);
+}
+.tafsir-compare-chips[hidden] { display: none; }
+.tafsir-chips-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+.tafsir-chips-count { font-size: 11.5px; font-weight: 700; color: var(--gold-text); }
+.tafsir-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border: 1px solid var(--gold-line);
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: var(--gold-text-strong);
+  font-size: 12px;
+  font-weight: 700;
+  max-width: 100%;
+}
+.tafsir-chip-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.tafsir-chip-x .icon { width: 12px; height: 12px; }
+.tafsir-chip-x:hover { background: rgba(230, 198, 124, 0.25); }
+.tafsir-chip-x:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+
+.tafsir-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.tafsir-compare-grid[data-count="2"] { --cols: 2; }
+.tafsir-compare-grid[data-count="3"] { --cols: 3; }
+.tafsir-compare-grid[data-count="4"] { --cols: 2; }
+.tafsir-col {
+  min-width: 0;
+  border: 1px solid var(--gold-line);
+  border-radius: var(--radius-sm);
+  background: var(--field);
+  padding: 12px 14px 14px;
+}
+.tafsir-col-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px dashed var(--gold-line);
+}
+.tafsir-col-head strong { font-size: 14px; color: var(--gold-text-strong); line-height: 1.5; }
+.tafsir-col-head small { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.tafsir-compare-grid .tafsir-text { font-size: 14.5px; line-height: 1.95; text-align: start; }
+.tafsir-compare-grid .tafsir-para { max-width: none; margin: 0 0 10px; }
+.tafsir-col .tafsir-empty,
+.tafsir-col .tafsir-loading { padding: 10px 4px; text-align: start; }
+.tafsir-col .btn { margin-top: 6px; padding: 7px 14px; font-size: 12.5px; }
+
+.tafsir-search-panel {
+  padding: 12px 20px 14px;
+  border-bottom: 1px solid var(--gold-line);
+  background: var(--surface-2);
+}
+.tafsir-search-panel[hidden] { display: none; }
+.tafsir-search-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tafsir-search-row input {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--gold-line);
+  border-radius: 12px;
+  background: var(--field);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+}
+.tafsir-search-row input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.tafsir-search-row .btn { padding: 8px 18px; font-size: 13px; white-space: nowrap; }
+.tafsir-search-status {
+  margin: 8px 0 0;
+  min-height: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold-text);
+  line-height: 1.7;
+}
+.tafsir-search-status:empty { display: none; }
+.tafsir-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  max-height: 230px;
+  overflow: auto;
+}
+.tafsir-search-results:empty { display: none; }
+.tafsir-hit {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--gold-line);
+  border-radius: 12px;
+  background: var(--field);
+  color: var(--text);
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.tafsir-hit:hover { border-color: var(--gold); background: var(--gold-soft); }
+.tafsir-hit:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.tafsir-hit-ref { font-size: 11.5px; font-weight: 700; color: var(--gold-text-strong); }
+.tafsir-hit-snip { font-size: 13px; line-height: 1.85; color: var(--text); word-break: break-word; }
+.tafsir-hit-snip mark.uni-hl { background: var(--gold-soft); color: var(--gold-text-strong); border-radius: 4px; padding: 0 2px; }
+
+@media (max-width: 860px) {
+  .tafsir-compare-grid[data-count="3"],
+  .tafsir-compare-grid[data-count="4"] { --cols: 2; }
+}
+@media (max-width: 680px) {
+  .tafsir-compare-grid { --cols: 1 !important; }
+  .tafsir-compare-box { width: 100%; }
+  .tafsir-compare-box .select-box { flex: 1 1 140px; min-width: 0; }
+  .tafsir-compare-add { flex: 0 1 auto; }
+  .tafsir-compare-chips { padding: 10px 14px; }
+  .tafsir-search-panel { padding: 10px 14px 12px; }
+  .tafsir-search-row .btn { flex: 0 0 auto; }
+}

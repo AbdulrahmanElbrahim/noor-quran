@@ -454,6 +454,7 @@
     tafsirView: null,
     tafsirCache: {},
     tafsirRequest: 0,
+    tafsirCompare: String(settingValue('tafsirCompare', '') || '').split(',').map((x) => x.trim()).filter(Boolean),
     pendingUnlock: null,
     cityIndex: 0,
     geo: savedGeo && isFinite(savedGeo.lat) && isFinite(savedGeo.lng)
@@ -6828,6 +6829,52 @@
     ).join('');
     if (!TAFSIRS.some((t) => t.slug === state.tafsir)) state.tafsir = TAFSIRS[0].slug;
     select.value = state.tafsir;
+    fillTafsirCompareSelect();
+    renderTafsirCompareChips();
+  }
+
+  function tafsirBySlug(slug) {
+    for (let i = 0; i < TAFSIRS.length; i++) if (TAFSIRS[i].slug === slug) return TAFSIRS[i];
+    return null;
+  }
+
+  function saveTafsirCompare() {
+    persistSetting('tafsirCompare', state.tafsirCompare.join(','));
+  }
+
+  function compareSlugs() {
+    const out = [];
+    (state.tafsirCompare || []).forEach((slug) => {
+      if (slug && slug !== state.tafsir && tafsirBySlug(slug) && out.indexOf(slug) === -1 && out.length < 3) out.push(slug);
+    });
+    return out;
+  }
+
+  function fillTafsirCompareSelect() {
+    const select = $('#tafsirCompare');
+    if (!select) return;
+    const used = compareSlugs();
+    const maxed = used.length >= 3;
+    const opts = maxed ? [] : TAFSIRS.filter((t) => t.slug !== state.tafsir && used.indexOf(t.slug) === -1);
+    select.innerHTML = opts.length
+      ? '<option value="">اختر كتابًا…</option>' + opts.map((t) => '<option value="' + esc(t.slug) + '">' + esc(t.name) + '</option>').join('')
+      : '<option value="">' + (maxed ? 'اكتمل الحد الأقصى للمقارنة (٤ كتب)' : 'لا توجد كتب أخرى متاحة') + '</option>';
+    select.value = '';
+    const addBtn = $('#tafsirCompareAdd');
+    if (addBtn) addBtn.disabled = !opts.length;
+  }
+
+  function renderTafsirCompareChips() {
+    const box = $('#tafsirCompareChips');
+    if (!box) return;
+    const slugs = compareSlugs();
+    box.hidden = !slugs.length;
+    if (!slugs.length) { box.innerHTML = ''; return; }
+    box.innerHTML = '<span class="tafsir-chips-label">المقارنة مع:</span>' + slugs.map((slug) => {
+      const t = tafsirBySlug(slug) || { name: slug, author: '' };
+      return '<span class="tafsir-chip">' + esc(t.name) +
+        '<button type="button" class="tafsir-chip-x" data-compare-remove="' + esc(slug) + '" aria-label="إزالة ' + esc(t.name) + ' من المقارنة" title="إزالة من المقارنة"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-close"></use></svg></button></span>';
+    }).join('') + '<span class="tafsir-chips-count">' + arNum(slugs.length + 1) + ' كتب</span>';
   }
 
   function plainTafsir(html) {
@@ -6885,7 +6932,20 @@
     const body = $('#tafsirBody');
     if (!body) return;
     const verse = (window.QURAN_TEXT && window.QURAN_TEXT[v.surah - 1] && window.QURAN_TEXT[v.surah - 1][v.ayah - 1]) || '';
-    body.innerHTML = '<p class="tafsir-verse"></p><div class="tafsir-text"><p class="tafsir-loading">جارٍ تحميل التفسير…</p></div>';
+    const compare = compareSlugs();
+    const tDialog = $('#tafsirDialog');
+    if (tDialog) tDialog.classList.toggle('has-compare', compare.length > 0);
+    if (!compare.length) {
+      body.innerHTML = '<p class="tafsir-verse"></p><div class="tafsir-text"><p class="tafsir-loading">جارٍ تحميل التفسير…</p></div>';
+    } else {
+      const cols = [state.tafsir].concat(compare).map((slug) => {
+        const t = tafsirBySlug(slug) || { name: slug, author: '' };
+        return '<section class="tafsir-col" data-tafsir-col="' + esc(slug) + '" aria-label="' + esc(t.name) + '">' +
+          '<header class="tafsir-col-head"><strong>' + esc(t.name) + '</strong><small>' + esc(t.author || '') + '</small></header>' +
+          '<div class="tafsir-text" data-tafsir-slug="' + esc(slug) + '"><p class="tafsir-loading">جارٍ تحميل التفسير…</p></div></section>';
+      }).join('');
+      body.innerHTML = '<p class="tafsir-verse"></p><div class="tafsir-compare-grid" data-count="' + (compare.length + 1) + '">' + cols + '</div>';
+    }
     const verseEl = $('.tafsir-verse', body);
     if (verseEl) verseEl.textContent = '﴿ ' + verse + ' ﴾';
     loadTafsirText();
@@ -6893,33 +6953,127 @@
 
   function loadTafsirText() {
     const v = state.tafsirView;
-    const slug = state.tafsir;
-    const holder = $('#tafsirBody .tafsir-text');
-    if (!v || !holder || !slug) return;
+    if (!v) return;
+    const holders = $$('#tafsirBody .tafsir-text');
+    if (!holders.length) return;
     const req = ++state.tafsirRequest;
-    holder.innerHTML = '<p class="tafsir-loading">جارٍ تحميل التفسير…</p>';
-    fetchTafsirEdition(slug, v.surah)
+    const single = holders.length === 1 && !holders[0].dataset.tafsirSlug;
+    holders.forEach((holder) => {
+      const slug = holder.dataset.tafsirSlug || state.tafsir;
+      if (!slug) return;
+      holder.innerHTML = '<p class="tafsir-loading">جارٍ تحميل التفسير…</p>';
+      fetchTafsirEdition(slug, v.surah)
+        .then((map) => {
+          if (req !== state.tafsirRequest) return;
+          const text = map[v.ayah] ? plainTafsir(map[v.ayah]) : '';
+          if (!text) {
+            holder.innerHTML = '<p class="tafsir-empty">هذا الكتاب لا يتضمن تفسيرًا لهذه الآية. جرّب اختيار كتاب آخر من القائمة.</p>';
+            return;
+          }
+          holder.innerHTML = '';
+          text.split(/\n{2,}/).forEach((part) => {
+            if (!part.trim()) return;
+            const p = document.createElement('p');
+            p.className = 'tafsir-para';
+            p.textContent = part.trim();
+            holder.appendChild(p);
+          });
+        })
+        .catch(() => {
+          if (req !== state.tafsirRequest) return;
+          holder.innerHTML =
+            '<p class="tafsir-empty">تعذر تحميل التفسير. تأكد من اتصال الإنترنت ثم أعد المحاولة.</p>' +
+            '<button class="btn btn-ghost" type="button"' + (single ? ' id="tafsirRetry"' : '') + ' data-tafsir-retry="' + esc(slug) + '">إعادة المحاولة</button>';
+        });
+    });
+  }
+
+  let tafsirSearchSeq = 0;
+
+  function clearTafsirSearchState(hint) {
+    const results = $('#tafsirSearchResults');
+    const status = $('#tafsirSearchStatus');
+    if (results) { results.innerHTML = ''; delete results.dataset.surah; }
+    if (status) status.textContent = hint || '';
+  }
+
+  function tafsirTermVariants(t) {
+    const out = [t];
+    const add = (x) => {
+      if (x && x.length >= 2 && out.indexOf(x) === -1) out.push(x);
+    };
+    if ((t.indexOf('و') === 0 || t.indexOf('ف') === 0) && t.length >= 5) add(t.slice(1));
+    if ((t.indexOf('ب') === 0 || t.indexOf('ك') === 0 || t.indexOf('ل') === 0) && t.length >= 5) add(t.slice(1));
+    if (t.indexOf('لل') === 0 && t.length >= 5) add(t.slice(2));
+    out.slice().forEach((x) => {
+      if (x.indexOf('ال') === 0 && x.length >= 4) add(x.slice(2));
+    });
+    return out;
+  }
+
+  function tafsirSearchTerms(tokens) {
+    const out = [];
+    tokens.forEach((t) => {
+      tafsirTermVariants(t).forEach((x) => {
+        if (out.indexOf(x) === -1) out.push(x);
+      });
+    });
+    return out;
+  }
+
+  function runTafsirSearch() {
+    const v = state.tafsirView;
+    const input = $('#tafsirSearchInput');
+    const status = $('#tafsirSearchStatus');
+    const results = $('#tafsirSearchResults');
+    if (!v || !input || !status || !results) return;
+    const q = input.value.trim();
+    const seq = ++tafsirSearchSeq;
+    const book = tafsirBySlug(state.tafsir);
+    const bookName = (book && book.name) || 'التفسير';
+    const sname = (SURAH_META[v.surah - 1] || {}).name || '';
+    if (!q) {
+      clearTafsirSearchState('اكتب كلمة أو جملة للبحث داخل التفسير.');
+      return;
+    }
+    const tokens = uniNormMap(q).norm.split(' ').filter((t) => t.length > 0);
+    if (!tokens.length) {
+      clearTafsirSearchState('اكتب كلمة صحيحة للبحث.');
+      return;
+    }
+    const slug = state.tafsir;
+    const surah = v.surah;
+    const terms = tafsirSearchTerms(tokens);
+    results.innerHTML = '';
+    delete results.dataset.surah;
+    status.textContent = 'جارٍ البحث في ' + bookName + ' داخل سورة ' + sname + '…';
+    fetchTafsirEdition(slug, surah)
       .then((map) => {
-        if (req !== state.tafsirRequest) return;
-        const text = map[v.ayah] ? plainTafsir(map[v.ayah]) : '';
-        if (!text) {
-          holder.innerHTML = '<p class="tafsir-empty">هذا الكتاب لا يتضمن تفسيرًا لهذه الآية. جرّب اختيار كتاب آخر من القائمة.</p>';
+        if (seq !== tafsirSearchSeq) return;
+        const hits = [];
+        Object.keys(map).map((n) => Number(n)).filter((n) => n > 0).sort((a, b) => a - b).forEach((n) => {
+          const text = plainTafsir(map[n]);
+          if (!text) return;
+          const norm = uniNormMap(text).norm;
+          if (tokens.every((t) => tafsirTermVariants(t).some((x) => norm.indexOf(x) > -1))) hits.push({ ayah: n, text: text });
+        });
+        if (!hits.length) {
+          status.textContent = 'لا توجد نتائج لـ «' + q + '» في ' + bookName + ' داخل سورة ' + sname + '.';
           return;
         }
-        holder.innerHTML = '';
-        text.split(/\n{2,}/).forEach((part) => {
-          if (!part.trim()) return;
-          const p = document.createElement('p');
-          p.className = 'tafsir-para';
-          p.textContent = part.trim();
-          holder.appendChild(p);
-        });
+        results.dataset.surah = String(surah);
+        const shown = hits.slice(0, 40);
+        status.textContent = 'عدد النتائج: ' + arNum(hits.length) + ' في ' + bookName + ' — سورة ' + sname + (hits.length > shown.length ? ' (أول ' + arNum(shown.length) + ' نتيجة)' : '');
+        results.innerHTML = shown.map((h) => {
+          const snip = uniSnippet(h.text, [terms], 220);
+          return '<button type="button" class="tafsir-hit" data-tafsir-hit="' + h.ayah + '">' +
+            '<span class="tafsir-hit-ref">سورة ' + esc(sname) + ' — الآية ' + arNum(h.ayah) + '</span>' +
+            '<span class="tafsir-hit-snip">' + snip + '</span></button>';
+        }).join('');
       })
       .catch(() => {
-        if (req !== state.tafsirRequest) return;
-        holder.innerHTML =
-          '<p class="tafsir-empty">تعذر تحميل التفسير. تأكد من اتصال الإنترنت ثم أعد المحاولة.</p>' +
-          '<button class="btn btn-ghost" type="button" id="tafsirRetry">إعادة المحاولة</button>';
+        if (seq !== tafsirSearchSeq) return;
+        status.textContent = 'تعذر تحميل التفسير للبحث فيه — تحقق من الاتصال بالإنترنت ثم أعد المحاولة.';
       });
   }
 
@@ -6935,7 +7089,10 @@
     const s = clamp(Number(surah) || 1, 1, 114);
     const count = (window.QURAN_TEXT[s - 1] || []).length || 1;
     const a = clamp(Number(ayah) || 1, 1, count);
+    const prevView = state.tafsirView;
     state.tafsirView = { surah: s, ayah: a };
+    const searchResults = $('#tafsirSearchResults');
+    if (searchResults && searchResults.dataset.surah && (!prevView || prevView.surah !== s)) clearTafsirSearchState('');
     renderTafsirFavButton();
     const notePanel = $('#tafsirNotePanel');
     if (notePanel) {
@@ -7032,7 +7189,86 @@
       select.addEventListener('change', () => {
         state.tafsir = select.value;
         persistSetting('tafsir', state.tafsir);
-        loadTafsirText();
+        const kept = compareSlugs();
+        if (kept.length !== (state.tafsirCompare || []).length) {
+          state.tafsirCompare = kept;
+          saveTafsirCompare();
+        }
+        fillTafsirCompareSelect();
+        renderTafsirCompareChips();
+        renderTafsirView();
+        const panel = $('#tafsirSearchPanel');
+        const qInput = $('#tafsirSearchInput');
+        if (panel && !panel.hidden && qInput && qInput.value.trim()) runTafsirSearch();
+        else clearTafsirSearchState('');
+      });
+    }
+    const cmpSelect = $('#tafsirCompare');
+    const cmpAdd = $('#tafsirCompareAdd');
+    if (cmpAdd) {
+      cmpAdd.addEventListener('click', () => {
+        const slug = cmpSelect ? cmpSelect.value : '';
+        if (!slug || !tafsirBySlug(slug) || slug === state.tafsir) {
+          toast('اختر كتاب تفسير مختلفًا لإضافته للمقارنة');
+          return;
+        }
+        const cur = compareSlugs();
+        if (cur.indexOf(slug) > -1) return;
+        if (cur.length >= 3) {
+          toast('الحد الأقصى ٤ كتب في المقارنة معًا');
+          return;
+        }
+        state.tafsirCompare = cur.concat(slug);
+        saveTafsirCompare();
+        fillTafsirCompareSelect();
+        renderTafsirCompareChips();
+        renderTafsirView();
+        toast('أُضيف ' + (tafsirBySlug(slug).name || '') + ' للمقارنة');
+      });
+    }
+    const cmpChips = $('#tafsirCompareChips');
+    if (cmpChips) {
+      cmpChips.addEventListener('click', (e) => {
+        const x = e.target.closest('[data-compare-remove]');
+        if (!x) return;
+        const slug = x.dataset.compareRemove;
+        state.tafsirCompare = compareSlugs().filter((s) => s !== slug);
+        saveTafsirCompare();
+        fillTafsirCompareSelect();
+        renderTafsirCompareChips();
+        renderTafsirView();
+        toast('أُزيل ' + ((tafsirBySlug(slug) || {}).name || '') + ' من المقارنة');
+      });
+    }
+    const tfSearchBtn = $('#tafsirSearchBtn');
+    const tfSearchPanel = $('#tafsirSearchPanel');
+    const tfSearchInput = $('#tafsirSearchInput');
+    if (tfSearchBtn && tfSearchPanel) {
+      tfSearchBtn.addEventListener('click', () => {
+        const willShow = tfSearchPanel.hidden;
+        tfSearchPanel.hidden = !willShow;
+        tfSearchBtn.setAttribute('aria-expanded', willShow ? 'true' : 'false');
+        if (willShow && tfSearchInput) setTimeout(() => { try { tfSearchInput.focus(); } catch (e) { /* تجاهل */ } }, 40);
+      });
+    }
+    const tfSearchGo = $('#tafsirSearchGo');
+    if (tfSearchGo) tfSearchGo.addEventListener('click', runTafsirSearch);
+    if (tfSearchInput) {
+      tfSearchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          runTafsirSearch();
+        }
+      });
+    }
+    const tfSearchResults = $('#tafsirSearchResults');
+    if (tfSearchResults) {
+      tfSearchResults.addEventListener('click', (e) => {
+        const hit = e.target.closest('[data-tafsir-hit]');
+        if (!hit) return;
+        const v = state.tafsirView;
+        if (!v) return;
+        openTafsir(v.surah, Number(hit.dataset.tafsirHit));
       });
     }
     const prev = $('#tafsirPrev');
@@ -7048,7 +7284,7 @@
     const body = $('#tafsirBody');
     if (body) {
       body.addEventListener('click', (e) => {
-        if (e.target.closest('#tafsirRetry')) loadTafsirText();
+        if (e.target.closest('#tafsirRetry, [data-tafsir-retry]')) loadTafsirText();
       });
     }
     const tfBm = $('#tafsirBookmarkBtn');
