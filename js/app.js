@@ -5243,6 +5243,7 @@
     updateRamadanCountdown();
     checkPrayerNotify();
     checkChallengeReminders();
+    checkAccountReminders();
     if (!state.next) {
       ['#homeCountdown', '#prayerCountdown', '#dashCountdown'].forEach((sel) => {
         const el = $(sel);
@@ -7238,6 +7239,671 @@
     renderProfilesList();
     renderGoogleLink();
     syncRender();
+    renderAccountHero();
+    renderAccountOverview();
+    renderAccountFavorites();
+    renderAccountReminders();
+  }
+
+  /* ------------------------- صفحة حسابي: البطاقة والتقدم والمفضلة ------------------------- */
+
+  const ACCT_REM_KEY = 'acctReminders';
+  const ACCT_REM_NOTIFIED_KEY = 'acctRemNotified';
+  const ACCT_FAV_STATE = { tab: 'all', q: '' };
+  let acctRemCheckAt = 0;
+
+  function acctActiveRead() {
+    const p = activeProfile();
+    const lr = (p && p.lastRead) || state.lastRead || Store.get('lastRead', null);
+    if (!lr || !lr.surah) return null;
+    const page = clamp(Number(lr.page) || pageOfAyah(lr.surah, lr.ayah), 1, 604);
+    return { surah: Number(lr.surah), ayah: Number(lr.ayah) || 1, page: page, at: lr.at || 0 };
+  }
+
+  function acctFavTotals() {
+    const quran = quranFav.surahs.size + quranFav.ayat.size;
+    const hadith = sunnahFavs().length;
+    const azkar = azkarFavs().length;
+    return { quran: quran, hadith: hadith, azkar: azkar, all: quran + hadith + azkar };
+  }
+
+  function acctAvatarHtml(url, name) {
+    const safe = safeAvatarUrl(url);
+    return safe
+      ? '<img src="' + esc(safe) + '" alt="" referrerpolicy="no-referrer" />'
+      : esc((String(name || 'ن').trim().charAt(0) || 'ن'));
+  }
+
+  function renderAccountHero() {
+    const nameEl = $('#acctName');
+    if (!nameEl) return;
+    const p = activeProfile();
+    const user = cloudUser();
+    const profile = state.cloudProfile;
+    const name = p ? p.name : user ? cloudDisplayName() : 'زائر نور الإسلام';
+    const url = p ? p.avatar : (user && profile ? profile.avatar_url : '');
+    nameEl.textContent = name;
+    const avatar = $('#acctAvatar');
+    if (avatar) avatar.innerHTML = acctAvatarHtml(url, name);
+    const remove = $('#acctAvatarRemove');
+    if (remove) remove.hidden = !(p && p.avatar);
+    const rename = $('#acctRenameBtn');
+    if (rename) rename.hidden = !p;
+
+    const status = $('#acctStatus');
+    if (status) {
+      const text = p ? (user ? 'محلي + سحابي' : 'حساب محلي') : user ? 'حساب سحابي' : 'بدون حساب';
+      status.textContent = text;
+      status.classList.toggle('is-on', !!p || !!user);
+    }
+    const since = $('#acctSince');
+    if (since) {
+      const stamp = p && p.createdAt ? p.createdAt : user && profile && profile.created_at ? profile.created_at : 0;
+      since.textContent = stamp ? 'عضو منذ ' + formatProfileDate(stamp) : 'جهاز جديد';
+      since.classList.toggle('is-muted', !stamp);
+    }
+    const provider = $('#acctProvider');
+    if (provider) {
+      const viaGoogle = (p && p.provider === 'google') || (user && user.app_metadata && user.app_metadata.provider === 'google');
+      provider.hidden = !viaGoogle;
+      provider.textContent = viaGoogle ? 'Google' : '';
+    }
+    const note = $('#acctHeroNote');
+    if (note) {
+      note.textContent = p
+        ? (user
+          ? 'حسابك المحلي مرتبط بالمزامنة السحابية. بياناتك محفوظة هنا، وتُرفع إلى حسابك السحابي عند المزامنة.'
+          : 'حسابك المحلي محفوظ على هذا الجهاز. يمكنك تفعيل المزامنة السحابية الاختيارية من البطاقة أدناه لنقل تقدمك إلى أجهزتك.')
+        : user
+          ? 'أنت مسجّل الدخول سحابيًا. بياناتك تُزامَن مع حسابك، ويمكنك أيضًا إنشاء حساب محلي لفصل هذا الجهاز.'
+          : 'أنشئ حسابًا محليًا بالأسفل ليُحفظ تقدمك على هذا الجهاز، أو سجّل دخولًا سحابيًا اختياريًا لمزامنة تقدمك بين أجهزتك.';
+    }
+
+    const t = allTotals();
+    const read = acctActiveRead();
+    const pct = read ? clamp(Math.round((read.page / 604) * 100), 1, 100) : 0;
+    const set = (sel, txt) => { const el = $(sel); if (el) el.textContent = txt; };
+    set('#acctReadPct', arNum(pct) + '٪');
+    set('#acctStreak', dayWord(t.readStreak));
+    set('#acctBadges', arNum(achievementList().filter((a) => a.unlocked).length));
+    set('#acctFavCount', arNum(acctFavTotals().all));
+  }
+
+  function acctStat(label, value) {
+    return '<div class="acct-stat"><span class="acct-stat-label">' + esc(label) + '</span><span class="acct-stat-value">' + value + '</span></div>';
+  }
+
+  function renderAccountOverview() {
+    const box = $('#acctOverview');
+    if (!box) return;
+    const t = allTotals();
+    const read = acctActiveRead();
+    const plan = wirdPlan();
+    const w = wirdStats(plan);
+    const rows = [];
+    if (read) {
+      const info = readingMeta(read);
+      const pct = clamp(Math.round((read.page / 604) * 100), 1, 100);
+      rows.push(acctStat('تقدم المصحف', arNum(pct) + '٪ — صفحة ' + arNum(read.page) + ' من ٦٠٤'));
+      rows.push(acctStat('آخر موضع', 'سورة ' + esc(info.surah) + ' — الآية ' + arNum(info.ayah)));
+    } else {
+      rows.push(acctStat('تقدم المصحف', '<span class="muted">لم تبدأ القراءة بعد</span>'));
+    }
+    rows.push(acctStat('خطة الورد والختمة',
+      w.remaining
+        ? 'صفحة ' + arNum(plan.currentPage) + ' • يوميًا ' + arNum(plan.daily) + ' • الإتمام المتوقع ' + new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' }).format(w.finish)
+        : 'اكتملت الختمة على هذه الخطة'));
+    rows.push(acctStat('ورد اليوم', arNum(w.today) + ' / ' + arNum(plan.daily) + ' صفحة • ' + dayWord(w.streak) + ' متواصلة'));
+    const wirdDays = Object.keys(plan.history).filter((d) => Number(plan.history[d]) >= plan.daily).length;
+    rows.push(acctStat('أيام إتمام الورد', arNum(wirdDays) + ' يومًا مكتملًا' + (Object.keys(plan.history).length ? ' من ' + arNum(Object.keys(plan.history).length) + ' يومًا مسجلًا' : '')));
+    const m = azkarCategoryProgress('morning');
+    const e = azkarCategoryProgress('evening');
+    rows.push(acctStat('أذكار الصباح والمساء', 'الصباح ' + arNum(m.done) + '/' + arNum(m.total) + ' • المساء ' + arNum(e.done) + '/' + arNum(e.total)));
+    const sl = sunnahLastRead();
+    rows.push(acctStat('الحديث', sl ? esc(sl.bookName || 'الحديث') + ' — الحديث ' + arNum(sl.n) : 'لم تفتح حديثًا بعد'));
+    const cs = challengeState();
+    const challengesDone = Object.keys(cs.items || {}).filter((id) => cs.items[id] && cs.items[id].completedAt).length;
+    const badges = achievementList().filter((a) => a.unlocked).length;
+    rows.push(acctStat('التحديات والشارات', arNum(challengesDone) + ' تحدٍّ مكتمل • ' + arNum(badges) + ' شارة مفتوحة'));
+    rows.push(acctStat('أيام قراءة مسجلة', arNum(t.days) + ' يومًا • ' + arNum(t.ayahs) + ' آية'));
+    box.innerHTML = rows.join('');
+  }
+
+  function acctFavEntries() {
+    const out = [];
+    Array.from(quranFav.surahs).sort((a, b) => a - b).forEach((n) => {
+      const meta = SURAH_META[n - 1];
+      if (!meta) return;
+      out.push({ type: 'surah', sub: 'quran', id: String(n), label: 'سورة ' + meta.name, kind: 'القرآن', icon: 'i-book' });
+    });
+    Array.from(quranFav.ayat).forEach((ref) => {
+      const parts = String(ref).split(':');
+      const s = Number(parts[0]);
+      const a = Number(parts[1]);
+      const meta = SURAH_META[s - 1];
+      if (!meta) return;
+      out.push({ type: 'ayah', sub: 'quran', id: ref, label: 'سورة ' + meta.name + ' — الآية ' + arNum(a), kind: 'آية محفوظة', icon: 'i-heart' });
+    });
+    sunnahFavs().forEach((x) => {
+      out.push({ type: 'hadith', sub: 'hadith', id: x.ref, label: (x.bookName || x.book || 'الحديث') + ' — الحديث ' + arNum(x.n), kind: 'حديث', icon: 'i-star' });
+    });
+    azkarFavs().forEach((key) => {
+      const parts = key.split(':');
+      const cat = AZKAR.find((c) => c.id === parts[0]);
+      const item = cat && cat.items[Number(parts[1])];
+      if (!item) return;
+      const text = String(item.text || '').replace(/\s+/g, ' ').trim();
+      out.push({ type: 'azkar', sub: 'azkar', id: key, label: (cat.name ? cat.name + ' — ' : '') + text.slice(0, 70), kind: 'ذكر', icon: 'i-heart' });
+    });
+    return out;
+  }
+
+  function renderAccountFavorites() {
+    const list = $('#acctFavList');
+    if (!list) return;
+    const totals = acctFavTotals();
+    const setCount = (sel, n) => { const el = $(sel); if (el) el.textContent = arNum(n); };
+    setCount('#acctFavCountAll', totals.all);
+    setCount('#acctFavCountQuran', totals.quran);
+    setCount('#acctFavCountHadith', totals.hadith);
+    setCount('#acctFavCountAzkar', totals.azkar);
+    $$('#acctFavTabs [data-acct-fav]').forEach((btn) => {
+      const on = btn.getAttribute('data-acct-fav') === ACCT_FAV_STATE.tab;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    const search = $('#acctFavSearch');
+    if (search && document.activeElement !== search) search.value = ACCT_FAV_STATE.q;
+    const q = ACCT_FAV_STATE.q.trim();
+    const items = acctFavEntries().filter((x) => {
+      if (ACCT_FAV_STATE.tab !== 'all' && x.sub !== ACCT_FAV_STATE.tab) return false;
+      return !q || (x.label + ' ' + x.kind).indexOf(q) > -1;
+    });
+    list.innerHTML = items.map((x) =>
+      '<div class="acct-fav-row">' +
+        '<button class="acct-fav-open" type="button" data-acct-open="' + esc(x.type + '|' + x.id) + '">' +
+          '<svg aria-hidden="true" focusable="false" class="icon"><use href="#' + x.icon + '"></use></svg>' +
+          '<span>' + esc(x.label) + '</span><small>' + esc(x.kind) + '</small>' +
+        '</button>' +
+        '<button class="acct-fav-del" type="button" data-acct-del="' + esc(x.type + '|' + x.id) + '" aria-label="إزالة من المفضلة" title="إزالة من المفضلة">×</button>' +
+      '</div>'
+    ).join('');
+    const empty = $('#acctFavEmpty');
+    if (empty) {
+      empty.hidden = items.length > 0;
+      empty.textContent = totals.all === 0
+        ? 'لا توجد محفوظات بعد — أضف سورة أو آية أو حديثًا أو ذكرًا من صفحاته.'
+        : 'لا توجد نتائج مطابقة في هذا التصنيف.';
+    }
+  }
+
+  function acctOpenFav(type, id) {
+    if (type === 'surah') {
+      location.hash = '#quran';
+      selectSurah(Number(id), { scroll: true });
+      return;
+    }
+    if (type === 'ayah') {
+      const parts = String(id).split(':');
+      location.hash = '#quran';
+      jumpToAyah(Number(parts[0]), Number(parts[1]));
+      return;
+    }
+    if (type === 'hadith') {
+      location.hash = '#sunnah/' + id;
+      return;
+    }
+    if (type === 'azkar') {
+      const parts = String(id).split(':');
+      state.azkarCat = parts[0];
+      state.azkarFilter = 'all';
+      location.hash = '#azkar';
+      setTimeout(() => {
+        const card = document.querySelector('#azkarList .zikr-card[data-key="' + id + '"]');
+        if (card) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 220);
+    }
+  }
+
+  function acctRemoveFav(type, id) {
+    if (type === 'surah') {
+      quranFav.surahs.delete(Number(id));
+      saveQuranFav();
+      renderSurahFavButton();
+    } else if (type === 'ayah') {
+      quranFav.ayat.delete(String(id));
+      saveQuranFav();
+      renderTafsirFavButton();
+    } else if (type === 'hadith') {
+      Store.set('sunnahFavs', sunnahFavs().filter((x) => x.ref !== String(id)));
+    } else if (type === 'azkar') {
+      state.azkarFav = state.azkarFav.filter((k) => k !== String(id));
+      Store.set('azkarFav', state.azkarFav);
+      if (document.querySelector('#azkarList')) renderAzkar();
+    } else {
+      return;
+    }
+    renderAccountHero();
+    renderAccountFavorites();
+    renderCloudProfile();
+    toast('أُزيل من المفضلة');
+  }
+
+  function acctRemDefaults() {
+    return {
+      wird: { on: false, time: '20:00' },
+      morning: { on: false, time: '06:30' },
+      evening: { on: false, time: '18:00' },
+      khatma: { on: false, time: '21:00' }
+    };
+  }
+
+  function acctReminders() {
+    const raw = Store.get(ACCT_REM_KEY, null);
+    const def = acctRemDefaults();
+    const out = {};
+    ['wird', 'morning', 'evening', 'khatma'].forEach((key) => {
+      const v = raw && raw[key] && typeof raw[key] === 'object' ? raw[key] : {};
+      out[key] = {
+        on: v.on === true,
+        time: /^\d{2}:\d{2}$/.test(String(v.time || '')) ? String(v.time) : def[key].time
+      };
+    });
+    return out;
+  }
+
+  function acctRemLabel(key) {
+    return ({ wird: 'الورد اليومي', morning: 'أذكار الصباح', evening: 'أذكار المساء', khatma: 'خطة الختمة' })[key] || 'تذكير';
+  }
+
+  function acctNotifySupported() {
+    return typeof Notification !== 'undefined' && notifySupported();
+  }
+
+  function acctNotify(title, body) {
+    try {
+      const options = { body: body, tag: 'noor-acct-reminder', icon: 'assets/icons/icon-192.png', badge: 'assets/icons/icon-192.png' };
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.ready.then((reg) => reg.showNotification(title, options)).catch(() => {});
+      } else {
+        const n = new Notification(title, options);
+        n.onclick = () => { try { window.focus(); n.close(); } catch (e) {} };
+      }
+    } catch (e) { /* الإشعارات غير متاحة */ }
+  }
+
+  function renderAccountReminders() {
+    const form = $('#acctRemForm');
+    if (!form) return;
+    const prefs = acctReminders();
+    const bind = (key, onSel, timeSel) => {
+      const on = $(onSel);
+      const time = $(timeSel);
+      if (on) on.checked = prefs[key].on;
+      if (time) time.value = prefs[key].time;
+    };
+    bind('wird', '#acctRemWirdOn', '#acctRemWirdTime');
+    bind('morning', '#acctRemMorningOn', '#acctRemMorningTime');
+    bind('evening', '#acctRemEveningOn', '#acctRemEveningTime');
+    bind('khatma', '#acctRemKhatmaOn', '#acctRemKhatmaTime');
+    const perm = $('#acctRemPerm');
+    if (perm) {
+      const granted = acctNotifySupported() && Notification.permission === 'granted';
+      perm.textContent = granted ? 'الإشعارات مفعّلة' : 'تفعيل إشعارات المتصفح';
+      perm.disabled = granted || !acctNotifySupported();
+    }
+    const hint = $('#acctRemHint');
+    if (hint) {
+      if (!acctNotifySupported()) hint.textContent = 'هذا المتصفح لا يدعم إشعارات النظام؛ تُحفظ التذكيرات لكن لن يظهر إشعار حتى تستخدم متصفحًا يدعمها.';
+      else if (Notification.permission === 'denied') hint.textContent = 'إشعارات المتصفح مرفوضة من إعدادات الموقع. يمكنك السماح بها من أيقونة القفل في شريط العنوان.';
+      else if (Notification.permission === 'granted') hint.textContent = 'التذكيرات تعمل والموقع مفتوح أو التطبيق المثبّت؛ تُعرض مرة واحدة يوميًا عند بلوغ الوقت إن لم تُكمل الهدف.';
+      else hint.textContent = 'التذكيرات تحتاج إذن إشعارات المتصفح. اضغط «تفعيل إشعارات المتصفح» وستُطلب منك الموافقة صراحة.';
+    }
+  }
+
+  function checkAccountReminders() {
+    const now = Date.now();
+    if (now - acctRemCheckAt < 20000) return;
+    acctRemCheckAt = now;
+    if (!acctNotifySupported() || Notification.permission !== 'granted') return;
+    const prefs = acctReminders();
+    const active = ['wird', 'morning', 'evening', 'khatma'].filter((k) => prefs[k].on);
+    if (!active.length) return;
+    const today = todayKey();
+    const map = Store.get(ACCT_REM_NOTIFIED_KEY, {}) && typeof Store.get(ACCT_REM_NOTIFIED_KEY, {}) === 'object' ? Store.get(ACCT_REM_NOTIFIED_KEY, {}) : {};
+    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    const plan = wirdPlan();
+    const w = wirdStats(plan);
+    const m = azkarCategoryProgress('morning');
+    const e = azkarCategoryProgress('evening');
+    let changed = false;
+    active.forEach((key) => {
+      const p = prefs[key];
+      if (map[key] === today) return;
+      const tmin = Number(p.time.slice(0, 2)) * 60 + Number(p.time.slice(3, 5));
+      if (nowMin < tmin) return;
+      let body = '';
+      if (key === 'wird' && w.today < plan.daily) body = 'لم تُسجّل ورد اليوم بعد: ' + arNum(plan.daily) + ' صفحة مقترحة.';
+      if (key === 'morning' && m.done < m.total) body = 'بقي من أذكار الصباح ' + arNum(Math.max(0, m.total - m.done)) + ' ذكرًا.';
+      if (key === 'evening' && e.done < e.total) body = 'بقي من أذكار المساء ' + arNum(Math.max(0, e.total - e.done)) + ' ذكرًا.';
+      if (key === 'khatma' && plan.savedAt && w.today < plan.daily) body = 'خطة الختمة: اليوم ' + arNum(w.today) + ' من ' + arNum(plan.daily) + ' صفحة، والإتمام المتوقع بعد ' + arNum(w.daysLeft) + ' يومًا.';
+      map[key] = today;
+      changed = true;
+      if (body) acctNotify('نور الإسلام — ' + acctRemLabel(key), body);
+    });
+    if (changed) Store.set(ACCT_REM_NOTIFIED_KEY, map);
+  }
+
+  function acctBackupKeys() {
+    const skip = { syncSession: true };
+    const out = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const full = localStorage.key(i);
+        if (!full || full.indexOf('noor.') !== 0) continue;
+        const key = full.slice(5);
+        if (skip[key]) continue;
+        out[key] = localStorage.getItem(full);
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function acctBuildBackup() {
+    return {
+      app: 'noor-quran',
+      kind: 'full',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      keys: acctBackupKeys()
+    };
+  }
+
+  function acctDownloadFullBackup(auto) {
+    try {
+      const blob = new Blob([JSON.stringify(acctBuildBackup(), null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'noor-islam-full-backup-' + todayKey() + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      if (!auto) toast('تم تصدير نسخة كاملة من بياناتك');
+      return true;
+    } catch (e) {
+      if (!auto) toast('تعذر تصدير النسخة على هذا المتصفح');
+      return false;
+    }
+  }
+
+  function acctImportFullFile(file) {
+    const msg = $('#acctBackupMsg');
+    if (!file) return;
+    if (msg) msg.textContent = '';
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result));
+        const keys = data && data.kind === 'full' && data.keys && typeof data.keys === 'object' ? data.keys : null;
+        if (!keys) throw new Error('bad');
+        const count = Object.keys(keys).filter((k) => typeof keys[k] === 'string').length;
+        if (!count) throw new Error('empty');
+        if (!window.confirm('سيُستعاد ' + arNum(count) + ' مجموعة بيانات من النسخة فوق بياناتك الحالية. سننزّل نسخة من وضعك الحالي أولًا. هل تريد المتابعة؟')) return;
+        acctDownloadFullBackup(true);
+        let applied = 0;
+        Object.keys(keys).forEach((key) => {
+          if (typeof keys[key] !== 'string' || key === 'syncSession' || key.indexOf('.') > -1) return;
+          try { localStorage.setItem('noor.' + key, keys[key]); applied++; } catch (e) {}
+        });
+        if (msg) msg.textContent = 'تم استيراد ' + arNum(applied) + ' مجموعة بيانات. سنعيد تحميل الصفحة الآن.';
+        toast('اكتمل الاستيراد — إعادة تحميل');
+        setTimeout(() => location.reload(), 900);
+      } catch (e) {
+        if (msg) msg.textContent = 'ملف النسخة غير صالح أو ليس نسخة كاملة من نور الإسلام.';
+      }
+    };
+    reader.onerror = () => { if (msg) msg.textContent = 'تعذر قراءة الملف.'; };
+    reader.readAsText(file);
+  }
+
+  function acctResizeAvatar(file, done) {
+    if (!file) return;
+    if (['image/jpeg', 'image/png', 'image/webp'].indexOf(file.type) === -1) {
+      done('استخدم صورة JPG أو PNG أو WebP.');
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      done('حجم الصورة كبير — استخدم صورة أقل من 4 ميجابايت.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const max = 320;
+          const scale = Math.min(1, max / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          let dataUrl = '';
+          try { dataUrl = canvas.toDataURL('image/webp', 0.85); } catch (e) {}
+          if (!dataUrl || dataUrl.indexOf('data:image/webp') !== 0) dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          if (!dataUrl || dataUrl.length > 400000) {
+            done('تعذر تجهيز الصورة — جرّب صورة أصغر.');
+            return;
+          }
+          done(null, dataUrl);
+        } catch (e) {
+          done('تعذر تجهيز الصورة على هذا المتصفح.');
+        }
+      };
+      img.onerror = () => done('الملف ليس صورة صالحة.');
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => done('تعذر قراءة الملف.');
+    reader.readAsDataURL(file);
+  }
+
+  function renderAcctDevice() {
+    const chip = $('#acctSyncState');
+    if (!chip) return;
+    const text = $('#acctSyncText');
+    const btn = $('#acctSyncNow');
+    const session = syncSession();
+    const online = navigator.onLine;
+    const configured = !!syncConfig();
+    if (session) {
+      chip.classList.remove('is-error');
+      chip.classList.toggle('is-on', online);
+      chip.textContent = online ? 'متصل' : 'دون اتصال';
+      const stamp = Number(Store.get('syncLastAt', 0)) || 0;
+      if (text) {
+        text.textContent = 'مرتبط بالحساب السحابي ' + (session.user.email || '') + ' — ' +
+          (stamp ? 'آخر مزامنة: ' + new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(stamp)) : 'لم تُزامن بعد على هذا الجهاز') +
+          (syncNeedsOwnerDecision ? ' — يوجد تعارض يحتاج قرارك من بطاقة المزامنة أعلاه.' : '');
+      }
+      if (btn) {
+        btn.disabled = !online;
+        btn.textContent = 'مزامنة الآن';
+      }
+    } else {
+      chip.classList.remove('is-on', 'is-error');
+      chip.textContent = 'محلي فقط';
+      if (text) {
+        text.textContent = configured
+          ? 'لا يوجد حساب سحابي مرتبط الآن، وتقدمك محفوظ على هذا الجهاز فقط. سجّل الدخول من بطاقة المزامنة أعلاه لنقل تقدمك بين أجهزتك.'
+          : 'المزامنة السحابية غير مهيأة في هذا الإصدار، وتقدمك محفوظ على هذا الجهاز فقط. النسخ الاحتياطي يعمل دائمًا.';
+      }
+      if (btn) {
+        btn.disabled = !configured;
+        btn.textContent = configured ? 'سجّل الدخول للمزامنة' : 'المزامنة غير مهيأة';
+      }
+    }
+  }
+
+  function initAccountExtras() {
+    const avatarBtn = $('#acctAvatarBtn');
+    const avatarInput = $('#acctAvatarInput');
+    if (avatarBtn && avatarInput) {
+      avatarBtn.addEventListener('click', () => {
+        const p = activeProfile();
+        if (p) { avatarInput.click(); return; }
+        if (cloudUser()) { location.hash = '#profile'; toast('عدّل صورة الحساب السحابي من الملف الشخصي'); return; }
+        const nameInput = $('#createName');
+        if (nameInput) {
+          nameInput.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          nameInput.focus();
+        }
+        toast('أنشئ حسابًا محليًا أولًا لتُحفظ صورتك على هذا الجهاز');
+      });
+      avatarInput.addEventListener('change', () => {
+        const file = avatarInput.files && avatarInput.files[0];
+        avatarInput.value = '';
+        if (!file) return;
+        const msg = $('#acctAvatarMsg');
+        if (msg) msg.textContent = '';
+        acctResizeAvatar(file, (err, dataUrl) => {
+          if (err) {
+            if (msg) msg.textContent = err;
+            return;
+          }
+          updateActiveProfile((p) => { p.avatar = dataUrl; });
+          renderAccount();
+          toast('تم تحديث صورتك على هذا الجهاز');
+        });
+      });
+    }
+    const remove = $('#acctAvatarRemove');
+    if (remove) remove.addEventListener('click', () => {
+      const p = activeProfile();
+      if (!p || !p.avatar) return;
+      if (!window.confirm('إزالة صورتك الشخصية من هذا الجهاز؟')) return;
+      updateActiveProfile((x) => { x.avatar = null; });
+      renderAccount();
+      toast('أُزيلت الصورة');
+    });
+    const rename = $('#acctRenameBtn');
+    if (rename) rename.addEventListener('click', () => {
+      const p = activeProfile();
+      if (!p) return;
+      const next = window.prompt('الاسم الظاهر في حسابك المحلي (حتى 30 حرفًا):', p.name);
+      if (next === null) return;
+      const name = String(next).trim().slice(0, 30);
+      const msg = $('#acctAvatarMsg');
+      if (!name) {
+        if (msg) msg.textContent = 'أدخل اسمًا غير فارغ.';
+        return;
+      }
+      updateActiveProfile((x) => { x.name = name; });
+      if (msg) msg.textContent = '';
+      renderAccount();
+      toast('تم تحديث الاسم');
+    });
+
+    const tabs = $('#acctFavTabs');
+    if (tabs) tabs.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-acct-fav]');
+      if (!btn) return;
+      ACCT_FAV_STATE.tab = btn.getAttribute('data-acct-fav') || 'all';
+      renderAccountFavorites();
+    });
+    const search = $('#acctFavSearch');
+    if (search) search.addEventListener('input', () => {
+      ACCT_FAV_STATE.q = search.value || '';
+      renderAccountFavorites();
+    });
+    const list = $('#acctFavList');
+    if (list) list.addEventListener('click', (e) => {
+      const del = e.target.closest('[data-acct-del]');
+      if (del) {
+        const parts = del.getAttribute('data-acct-del').split('|');
+        acctRemoveFav(parts[0], parts.slice(1).join('|'));
+        return;
+      }
+      const open = e.target.closest('[data-acct-open]');
+      if (open) {
+        const parts = open.getAttribute('data-acct-open').split('|');
+        acctOpenFav(parts[0], parts.slice(1).join('|'));
+      }
+    });
+
+    const remForm = $('#acctRemForm');
+    if (remForm) remForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const read = (onSel, timeSel, def) => {
+        const on = $(onSel);
+        const time = $(timeSel);
+        return { on: !!(on && on.checked), time: time && /^\d{2}:\d{2}$/.test(time.value) ? time.value : def };
+      };
+      const data = {
+        wird: read('#acctRemWirdOn', '#acctRemWirdTime', '20:00'),
+        morning: read('#acctRemMorningOn', '#acctRemMorningTime', '06:30'),
+        evening: read('#acctRemEveningOn', '#acctRemEveningTime', '18:00'),
+        khatma: read('#acctRemKhatmaOn', '#acctRemKhatmaTime', '21:00')
+      };
+      Store.set(ACCT_REM_KEY, data);
+      acctRemCheckAt = 0;
+      checkAccountReminders();
+      const msg = $('#acctRemMsg');
+      const any = ['wird', 'morning', 'evening', 'khatma'].some((k) => data[k].on);
+      if (msg) {
+        msg.textContent = any && (!acctNotifySupported() || Notification.permission !== 'granted')
+          ? 'حُفظت التذكيرات — فعّل إشعارات المتصفح ليصل التذكير فعلًا.'
+          : 'تم حفظ التذكيرات.';
+      }
+      toast('تم حفظ التذكيرات');
+      renderAccountReminders();
+    });
+    const perm = $('#acctRemPerm');
+    if (perm) perm.addEventListener('click', async () => {
+      const msg = $('#acctRemMsg');
+      if (!acctNotifySupported()) {
+        if (msg) msg.textContent = 'هذا المتصفح لا يدعم إشعارات النظام.';
+        return;
+      }
+      try {
+        const res = await Notification.requestPermission();
+        if (msg) msg.textContent = res === 'granted' ? 'تم تفعيل الإشعارات — ستصل التذكيرات في وقتها.' : 'لم يُسمح بالإشعارات. يمكنك السماح بها من إعدادات الموقع.';
+        acctRemCheckAt = 0;
+        checkAccountReminders();
+        renderAccountReminders();
+      } catch (e) {
+        if (msg) msg.textContent = 'تعذر طلب إذن الإشعارات.';
+      }
+    });
+
+    const exportAll = $('#acctExportAll');
+    if (exportAll) exportAll.addEventListener('click', () => acctDownloadFullBackup(false));
+    const exportBeforeDelete = $('#acctExportBeforeDelete');
+    if (exportBeforeDelete) exportBeforeDelete.addEventListener('click', () => acctDownloadFullBackup(false));
+    const settingsBackup = $('#settingsBackupBeforeDelete');
+    if (settingsBackup) settingsBackup.addEventListener('click', () => acctDownloadFullBackup(false));
+    const importAll = $('#acctImportAll');
+    const importFileAll = $('#acctImportFile');
+    if (importAll && importFileAll) {
+      importAll.addEventListener('click', () => importFileAll.click());
+      importFileAll.addEventListener('change', () => {
+        const file = importFileAll.files && importFileAll.files[0];
+        importFileAll.value = '';
+        acctImportFullFile(file);
+      });
+    }
+
+    const syncNow = $('#acctSyncNow');
+    if (syncNow) syncNow.addEventListener('click', () => {
+      if (!syncSession()) {
+        toast(syncConfig() ? 'سجّل الدخول السحابي من بطاقة المزامنة أعلاه' : 'المزامنة السحابية غير مهيأة في هذا الإصدار');
+        return;
+      }
+      syncRun(true);
+    });
+    renderAcctDevice();
   }
 
   function randomSalt() {
@@ -7461,7 +8127,8 @@
   function deleteActiveProfile() {
     const p = activeProfile();
     if (!p) return;
-    if (!window.confirm('حذف حساب «' + p.name + '» نهائيًا من هذا الجهاز؟ لا يمكن التراجع إلا من نسخة احتياطية.')) return;
+    if (!window.confirm('حذف حساب «' + p.name + '» نهائيًا من هذا الجهاز؟ سننزّل نسخة احتياطية كاملة تلقائيًا قبل الحذف.')) return;
+    acctDownloadFullBackup(true);
     saveProfiles(getProfiles().filter((x) => x.id !== p.id));
     Store.set('activeProfile', null);
     location.reload();
@@ -7541,6 +8208,7 @@
       });
     }
 
+    initAccountExtras();
     renderAccount();
     updateResumeUI();
 
@@ -7566,7 +8234,9 @@
   function safeAvatarUrl(url) {
     const u = String(url || '').trim();
     if (/^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\/avatars\//i.test(u)) return u;
-    return /^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//i.test(u) ? u : '';
+    if (/^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//i.test(u)) return u;
+    if (/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u) && u.length <= 400000) return u;
+    return '';
   }
 
   function googleError(message) {
@@ -12917,9 +13587,10 @@
     });
   }
 
-  async function cloudSignOut() {
+  async function cloudSignOut(opts) {
+    const scope = opts && opts.scope === 'global' ? 'global' : 'local';
     try {
-      await cloudCall((c) => c.auth.signOut());
+      await cloudCall((c) => c.auth.signOut({ scope: scope }));
     } catch (e) {
       /* الجلسة قد تكون منتهية بالفعل */
     }
@@ -13692,6 +14363,7 @@
   }
 
   function syncRender() {
+    renderAcctDevice();
     const card = $('#syncCard');
     if (!card) return;
     syncToggleConfigNote();
@@ -14533,7 +15205,14 @@
     const settingsLogout = $('#settingsLogout');
     if (settingsLogout) settingsLogout.addEventListener('click', async () => {
       await cloudSignOut();
-      toast('تم تسجيل الخروج');
+      toast('تم تسجيل الخروج من هذا الجهاز');
+      location.hash = '#account';
+    });
+    const settingsLogoutAll = $('#settingsLogoutAll');
+    if (settingsLogoutAll) settingsLogoutAll.addEventListener('click', async () => {
+      if (!window.confirm('تسجيل الخروج من كل الأجهزة المرتبطة بهذا الحساب؟ ستحتاج إعادة الدخول على كل جهاز.')) return;
+      await cloudSignOut({ scope: 'global' });
+      toast('تم تسجيل الخروج من كل الأجهزة');
       location.hash = '#account';
     });
 
@@ -14543,7 +15222,8 @@
       cloudSetError('#deleteAccountMsg', '');
       const val = String(($('#deleteAccountConfirm') || {}).value || '').trim();
       if (val !== 'حذف') { cloudSetError('#deleteAccountMsg', 'اكتب كلمة «حذف» للتأكيد.'); return; }
-      if (!window.confirm('سيُحذف حسابك وبياناتك من الخادم نهائيًا. هل أنت متأكد؟')) return;
+      if (!window.confirm('سيُحذف حسابك وبياناتك من الخادم نهائيًا. سننزّل نسخة احتياطية كاملة قبل الحذف. هل أنت متأكد؟')) return;
+      acctDownloadFullBackup(true);
       const btn = $('#deleteAccountBtn');
       if (btn) btn.disabled = true;
       try {

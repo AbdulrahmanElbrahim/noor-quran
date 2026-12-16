@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://api.aladhan.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=95" />
+  <link rel="stylesheet" href="css/style.css?v=96" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -1081,8 +1081,54 @@
         <div class="page-head reveal">
           <div>
             <span class="overline">حسابك وتقدمك</span>
-            <h1>حسابي وتقدمي في القراءة</h1>
-            <p>يعمل الموقع كاملًا بدون حساب. ويمكنك إنشاء حساب محلي على الجهاز، أو تسجيل دخول سحابي اختياري ليصل تقدمك نفسه إلى هاتفك وكمبيوترك الآخر، مع دمج تقدم هذا الجهاز في الحساب عند الربط دون فقدانه.</p>
+            <h1>حسابي</h1>
+            <p>كل ما يخصك في مكان واحد: صورتك وحالتك، تقدمك في القراءة والورد والأذكار، مفضلاتك، تحدياتك، تذكيراتك، ونسخك الاحتياطية. الموقع يعمل كاملًا بدون حساب، ويمكنك إنشاء حساب محلي على هذا الجهاز أو تسجيل دخول سحابي اختياري ليصل تقدمك إلى أجهزتك الأخرى دون فقدان بيانات هذا الجهاز.</p>
+          </div>
+          <div class="page-head-actions">
+            <a class="btn btn-ghost" href="#dashboard">لوحة التقدم</a>
+            <a class="btn btn-ghost" href="#challenges">التحديات</a>
+          </div>
+        </div>
+
+        <!-- بطاقة الهوية: الصورة والاسم والحالة -->
+        <div class="acct-hero card reveal" id="acctHero">
+          <div class="acct-hero-main">
+            <div class="acct-avatar-wrap">
+              <span class="profile-avatar acct-avatar" id="acctAvatar" aria-hidden="true">ن</span>
+              <button class="acct-avatar-edit" id="acctAvatarBtn" type="button" title="تغيير الصورة" aria-label="تغيير الصورة الشخصية">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-camera"></use></svg>
+              </button>
+              <input type="file" id="acctAvatarInput" accept="image/jpeg,image/png,image/webp" hidden />
+              <button class="acct-avatar-remove" id="acctAvatarRemove" type="button" title="إزالة الصورة" aria-label="إزالة الصورة الشخصية" hidden>×</button>
+            </div>
+            <div class="acct-id">
+              <span class="overline">مرحبًا بك</span>
+              <h2 id="acctName">—</h2>
+              <div class="acct-chips">
+                <span class="acct-chip is-on" id="acctStatus">بدون حساب</span>
+                <span class="acct-chip" id="acctSince">—</span>
+                <span class="acct-chip" id="acctProvider" hidden></span>
+              </div>
+              <p class="acct-hero-note" id="acctHeroNote">أنشئ حسابًا محليًا بالأسفل ليُحفظ تقدمك على هذا الجهاز، أو سجّل دخولًا سحابيًا اختياريًا لمزامنة تقدمك بين أجهزتك.</p>
+              <button class="text-btn acct-rename-btn" id="acctRenameBtn" type="button" hidden>تعديل الاسم الظاهر</button>
+              <p class="form-error" id="acctAvatarMsg" role="alert"></p>
+            </div>
+            <div class="acct-hero-actions">
+              <a class="btn btn-gold" href="#quran">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book"></use></svg>
+                أكمل القراءة
+              </a>
+              <a class="btn btn-ghost" href="#profile">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-user"></use></svg>
+                الملف الشخصي
+              </a>
+            </div>
+          </div>
+          <div class="acct-quick" id="acctQuick">
+            <div class="acct-quick-item"><span>تقدم المصحف</span><strong id="acctReadPct">٠٪</strong></div>
+            <div class="acct-quick-item"><span>أيام متتالية</span><strong id="acctStreak">٠</strong></div>
+            <div class="acct-quick-item"><span>الشارات المفتوحة</span><strong id="acctBadges">٠</strong></div>
+            <div class="acct-quick-item"><span>عناصر في المفضلة</span><strong id="acctFavCount">٠</strong></div>
           </div>
         </div>
 
@@ -1219,6 +1265,116 @@
           <p class="sync-note" id="syncNote">نُزامن تلقائيًا: آخر موضع في المصحف وآخر صفحة وجزء ووقت القراءة، سور القرآن وآياته المفضلة، آخر حديث وبابه والأحاديث المفضلة، تقدم أذكار الصباح والمساء والأذكار المكتملة والورد اليومي، مع خطة الختمة والصلوات والصيام والزكاة وإعدادات المصحف. لا نزامن سجل الزيارات ولا عناوين IP.</p>
         </div>
 
+        <!-- لوحة الحساب: التقدم والمفضلة والتذكيرات والنسخ -->
+        <div class="acct-grid">
+          <section class="card acct-card reveal" id="acctOverviewCard" aria-label="ملخص تقدمك">
+            <div class="acct-card-head">
+              <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-timer"></use></svg></span>
+              <div>
+                <h2>ملخص تقدمك</h2>
+                <p>أرقام حقيقية من سجلك على هذا الجهاز.</p>
+              </div>
+              <a class="text-btn" href="#dashboard">لوحة التقدم</a>
+            </div>
+            <div class="acct-stat-list" id="acctOverview"></div>
+          </section>
+
+          <section class="card acct-card reveal" id="acctFavCard" aria-label="مفضلاتك">
+            <div class="acct-card-head">
+              <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-heart"></use></svg></span>
+              <div>
+                <h2>المحفوظات والمفضلة</h2>
+                <p>السور والآيات والأحاديث والأذكار المفضلة في مكان واحد.</p>
+              </div>
+            </div>
+            <div class="acct-fav-tabs" id="acctFavTabs" role="tablist" aria-label="تصنيفات المفضلة">
+              <button class="acct-fav-tab is-active" type="button" role="tab" aria-selected="true" data-acct-fav="all">الكل <span id="acctFavCountAll">٠</span></button>
+              <button class="acct-fav-tab" type="button" role="tab" aria-selected="false" data-acct-fav="quran">القرآن <span id="acctFavCountQuran">٠</span></button>
+              <button class="acct-fav-tab" type="button" role="tab" aria-selected="false" data-acct-fav="hadith">الحديث <span id="acctFavCountHadith">٠</span></button>
+              <button class="acct-fav-tab" type="button" role="tab" aria-selected="false" data-acct-fav="azkar">الأذكار <span id="acctFavCountAzkar">٠</span></button>
+            </div>
+            <label class="search-box acct-fav-search">
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-search"></use></svg>
+              <input id="acctFavSearch" type="search" placeholder="ابحث في المحفوظات…" autocomplete="off" aria-label="بحث في المفضلة" />
+            </label>
+            <div class="acct-fav-list" id="acctFavList"></div>
+            <p class="panel-hint" id="acctFavEmpty" hidden>لا توجد عناصر في هذا التصنيف بعد.</p>
+          </section>
+
+          <section class="card acct-card reveal" id="acctRemindersCard" aria-label="الإشعارات والتذكيرات">
+            <div class="acct-card-head">
+              <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-clock"></use></svg></span>
+              <div>
+                <h2>الإشعارات والتذكيرات</h2>
+                <p>اضبط تذكير الورد وأذكار الصباح والمساء وخطط الختمة.</p>
+              </div>
+            </div>
+            <form class="acct-rem-list" id="acctRemForm">
+              <label class="acct-rem-row">
+                <span class="acct-rem-copy"><strong>تذكير الورد اليومي</strong><small>إن لم تسجّل وردك حتى هذا الوقت</small></span>
+                <input class="acct-rem-time" id="acctRemWirdTime" type="time" value="20:00" aria-label="وقت تذكير الورد" />
+                <input class="acct-rem-toggle" id="acctRemWirdOn" type="checkbox" aria-label="تفعيل تذكير الورد" />
+              </label>
+              <label class="acct-rem-row">
+                <span class="acct-rem-copy"><strong>أذكار الصباح</strong><small>تذكير بقراءة أذكار الصباح</small></span>
+                <input class="acct-rem-time" id="acctRemMorningTime" type="time" value="06:30" aria-label="وقت تذكير أذكار الصباح" />
+                <input class="acct-rem-toggle" id="acctRemMorningOn" type="checkbox" aria-label="تفعيل تذكير أذكار الصباح" />
+              </label>
+              <label class="acct-rem-row">
+                <span class="acct-rem-copy"><strong>أذكار المساء</strong><small>تذكير بقراءة أذكار المساء</small></span>
+                <input class="acct-rem-time" id="acctRemEveningTime" type="time" value="18:00" aria-label="وقت تذكير أذكار المساء" />
+                <input class="acct-rem-toggle" id="acctRemEveningOn" type="checkbox" aria-label="تفعيل تذكير أذكار المساء" />
+              </label>
+              <label class="acct-rem-row">
+                <span class="acct-rem-copy"><strong>خطة الختمة</strong><small>تذكير بورد الختمة المحدد في صفحة الورد</small></span>
+                <input class="acct-rem-time" id="acctRemKhatmaTime" type="time" value="21:00" aria-label="وقت تذكير خطة الختمة" />
+                <input class="acct-rem-toggle" id="acctRemKhatmaOn" type="checkbox" aria-label="تفعيل تذكير خطة الختمة" />
+              </label>
+              <div class="acct-rem-actions">
+                <button class="btn btn-gold" id="acctRemSave" type="submit">حفظ التذكيرات</button>
+                <button class="btn btn-ghost" id="acctRemPerm" type="button">تفعيل إشعارات المتصفح</button>
+              </div>
+              <p class="field-hint" id="acctRemHint">التذكيرات تعمل والموقع مفتوح في المتصفح أو التطبيق المثبّت؛ لا نرسل أي بريد ولا نطلب بيانات إضافية.</p>
+              <p class="form-error" id="acctRemMsg" role="status"></p>
+            </form>
+          </section>
+
+          <section class="card acct-card reveal" id="acctBackupCard" aria-label="النسخ الاحتياطي">
+            <div class="acct-card-head">
+              <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-download"></use></svg></span>
+              <div>
+                <h2>النسخ الاحتياطي ونقل البيانات</h2>
+                <p>صدّر كل بياناتك في ملف واحد، أو استعدها على جهاز آخر.</p>
+              </div>
+            </div>
+            <div class="acct-backup-actions">
+              <button class="btn btn-gold" id="acctExportAll" type="button">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-download"></use></svg>
+                تصدير نسخة كاملة
+              </button>
+              <button class="btn btn-ghost" id="acctImportAll" type="button">استيراد نسخة كاملة</button>
+              <input type="file" id="acctImportFile" accept="application/json,.json" hidden />
+            </div>
+            <p class="source-note">تشمل النسخة الكاملة: الحسابات المحلية، تقدم المصحف والورد، المفضلات، الأذكار، الصلوات، التحديات، والخطة. الاستيراد يعيد كتابة البيانات بعد تأكيدك، ويحفظ نسخة من وضعك الحالي أولًا.</p>
+            <p class="form-error" id="acctBackupMsg" role="status"></p>
+          </section>
+        </div>
+
+        <!-- الفرق بين المحلي والسحابي -->
+        <div class="acct-compare card reveal" aria-label="الفرق بين الحساب المحلي والسحابي">
+          <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-info"></use></svg></span>
+          <div class="acct-compare-cols">
+            <div class="acct-compare-col">
+              <h3>الحساب المحلي</h3>
+              <p>اسم (ورمز PIN اختياري) محفوظ داخل هذا المتصفح فقط. لا يُرسل منه شيء للسحابة، ولا يصل إلى أجهزتك الأخرى. مفيد لفصل حسابات أفراد الأسرة على الجهاز نفسه.</p>
+            </div>
+            <div class="acct-compare-col">
+              <h3>الحساب السحابي</h3>
+              <p>تسجيل دخول اختياري بالبريد أو بوسيلة دخول مُفعّلة إلى مشروع Supabase، ليصل تقدمك إلى أجهزتك. لا يظهر أي زر دخول لوسيلة غير مُفعّلة، ولا يُدمج تقدم الجهاز مع حساب آخر دون موافقتك.</p>
+            </div>
+          </div>
+        </div>
+
         <div class="account-grid">
           <div class="account-main card reveal" id="accountActive" hidden>
             <div class="profile-head">
@@ -1305,6 +1461,48 @@
               <input type="file" id="importFile" accept="application/json,.json" hidden />
             </div>
           </aside>
+        </div>
+
+        <div class="acct-grid acct-grid-two">
+          <section class="card acct-card reveal" id="acctDevicesCard" aria-label="الأجهزة والمزامنة">
+            <div class="acct-card-head">
+              <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-monitor"></use></svg></span>
+              <div>
+                <h2>الأجهزة والمزامنة</h2>
+                <p>حالة المزامنة الفعلية على هذا الجهاز.</p>
+              </div>
+              <span class="sync-state" id="acctSyncState">محلي فقط</span>
+            </div>
+            <p class="settings-text" id="acctSyncText">لا يوجد حساب سحابي مرتبط الآن، وتقدمك محفوظ على هذا الجهاز فقط. عند تسجيل الدخول السحابي تظهر حالة الاتصال وآخر مزامنة هنا.</p>
+            <div class="acct-backup-actions">
+              <button class="btn btn-gold" id="acctSyncNow" type="button">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-refresh"></use></svg>
+                مزامنة الآن
+              </button>
+              <a class="btn btn-ghost" href="#settings">إعدادات الحساب</a>
+            </div>
+            <p class="source-note">لا يعرض الموقع قائمة أجهزة مرتبطة حاليًا لأن قاعدة البيانات لا تحتفظ بسجل أجهزة. عند تعارض البيانات بين هذا الجهاز والحساب يطلب الموقع قرارك قبل أي دمج أو استبدال، ولا يُحذف شيء تلقائيًا.</p>
+          </section>
+
+          <section class="card acct-card reveal" id="acctSecurityCard" aria-label="الأمان والخصوصية">
+            <div class="acct-card-head">
+              <span class="feature-icon"><svg aria-hidden="true" focusable="false" class="icon"><use href="#i-shield"></use></svg></span>
+              <div>
+                <h2>الأمان والخصوصية</h2>
+                <p>كيف نحمي بياناتك ونحترم قرارك.</p>
+              </div>
+            </div>
+            <ul class="acct-sec-list">
+              <li>كل مستخدم سحابي يرى بياناته فقط، وفق سياسات الصفوف (RLS) في قاعدة البيانات.</li>
+              <li>الواجهة تستخدم المفتاح العام فقط، ولا يوجد أي مفتاح سري أو صلاحيات إدارية في ملفات الموقع.</li>
+              <li>لا تُخزَّن عناوين IP ولا سجلات التصفح، ولا نعدّاد شخصي للزيارات.</li>
+              <li>حذف الحساب السحابي يتطلب كتابة كلمة التأكيد، ويُحفظ لك تصدير كامل قبل الحذف.</li>
+            </ul>
+            <div class="acct-backup-actions">
+              <a class="btn btn-ghost" href="#settings">إدارة الأمان والحذف</a>
+              <button class="btn btn-ghost" id="acctExportBeforeDelete" type="button">تصدير بياناتي الآن</button>
+            </div>
+          </section>
         </div>
 
         <div class="privacy-note card reveal">
@@ -1515,11 +1713,21 @@
                 <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-logout"></use></svg>
                 تسجيل الخروج
               </button>
+              <button class="btn btn-ghost" id="settingsLogoutAll" type="button">
+                <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-lock"></use></svg>
+                الخروج من كل الأجهزة
+              </button>
             </div>
             <p class="form-error sync-settings-msg" id="settingsSyncMsg" role="status" hidden></p>
             <details class="danger-zone">
               <summary>حذف الحساب نهائيًا</summary>
               <p>اكتب كلمة «حذف» لتأكيد الحذف. سيبقى تقدمك المحلي على هذا الجهاز إن أردت تصديره أولًا من صفحة الحساب.</p>
+              <div class="settings-actions">
+                <button class="btn btn-ghost" id="settingsBackupBeforeDelete" type="button">
+                  <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-download"></use></svg>
+                  نزّل نسخة احتياطية كاملة أولًا
+                </button>
+              </div>
               <form class="cloud-form" id="deleteAccountForm" novalidate>
                 <label class="field">
                   <span>تأكيد الحذف</span>
@@ -3002,7 +3210,7 @@
   <script src="js/data/reciters.js" defer></script>
   <script src="js/data/cities.js" defer></script>
   <script src="js/data/ayahs.js" defer></script>
-  <script src="js/data/azkar.js?v=95" defer></script>
+  <script src="js/data/azkar.js?v=96" defer></script>
   <script src="js/data/duas.js" defer></script>
   <script src="js/data/ruqyah.js" defer></script>
   <script src="js/data/ruqyah-audio.js" defer></script>
@@ -3010,10 +3218,10 @@
   <script src="js/data/tafsirs.js" defer></script>
   <script src="js/data/languages.js" defer></script>
   <script src="js/data/sunnah/catalog.js" defer></script>
-  <script src="js/data/library.js?v=95" defer></script>
+  <script src="js/data/library.js?v=96" defer></script>
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <!-- منطق التطبيق -->
-  <script src="js/app.js?v=95" defer></script>
+  <script src="js/app.js?v=96" defer></script>
 </body>
 </html>
