@@ -8970,6 +8970,12 @@ mark.uni-hl {
   box-shadow: 0 0 0 3px var(--gold-line);
   transition: background 0.3s, box-shadow 0.3s;
 }
+@media (max-width: 480px) {
+  .header-inner { gap: 6px; }
+  .header-actions { gap: 2px; }
+  .header-actions .icon-btn { width: 38px; }
+  .header-actions .btn-caption { font-size: 9px; }
+}
 @media (max-width: 640px) {
   .uni-search-row { flex-direction: column; }
   .uni-search-row .btn { width: 100%; }
