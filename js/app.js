@@ -798,6 +798,17 @@
 
   const PAGES = ['home', 'radio', 'quran', 'sunnah', 'prayer', 'azkar', 'ruqyah', 'tasbih', 'wird', 'dashboard', 'library', 'search', 'quiz', 'zakat', 'ramadan', 'challenges', 'content', 'more', 'account', 'profile', 'settings', 'admin', 'download'];
 
+  let lastAnnouncedPage = '';
+
+  function announcePage(page) {
+    const box = $('#srAnnouncer');
+    if (!box || page === lastAnnouncedPage) return;
+    lastAnnouncedPage = page;
+    const h1 = document.querySelector('.page[data-page="' + page + '"] h1');
+    const label = (h1 && h1.textContent.trim()) || String(titles[page] || titles.home).split('|')[0].trim();
+    box.textContent = 'القسم الحالي: ' + label;
+  }
+
   function showPage(page) {
     if (PAGES.indexOf(page) === -1) page = 'home';
     state.page = page;
@@ -811,6 +822,7 @@
       else a.removeAttribute('aria-current');
     });
     document.title = titles[page] || titles.home;
+    announcePage(page);
     closeMenu();
     window.scrollTo({ top: 0, behavior: 'auto' });
     observeReveals();
@@ -837,7 +849,10 @@
     }
     if (page === 'prayer') ensurePrayer(false);
     if (page === 'radio' && !window.QURAN_TEXT) ensureQuran().catch(() => {});
-    if (page === 'radio') radioAutoplayOnOpen();
+    if (page === 'radio') {
+      if (radioViewDirty || !$('#stationsGrid') || !$('#stationsGrid').children.length) renderRadio();
+      radioAutoplayOnOpen();
+    }
     if (page === 'azkar') {
       const tabs = $('#azkarTabs');
       const box = $('#azkarList');
@@ -849,7 +864,10 @@
         renderAzkar();
       }
     }
-    if (page === 'ruqyah') renderRuqyah();
+    if (page === 'ruqyah') {
+      renderRuqyah();
+      ensureRuqyahRecView();
+    }
     if (page === 'sunnah') {
       initSunnah();
       sunnahHandleRoute();
@@ -861,7 +879,10 @@
     if (page === 'dashboard') renderProgressPage();
     if (page === 'library') renderLibraryPage();
     if (page === 'search') searchOnShow();
-    if (page === 'quiz') renderQuizPage();
+    if (page === 'quiz') {
+      ensureQuizRange();
+      renderQuizPage();
+    }
     if (page === 'zakat') renderZakat(true);
     if (page === 'ramadan') {
       renderRamadan();
@@ -969,6 +990,7 @@
   const RADIO_COUNTRIES = ['مصر', 'السعودية'];
   const stationHealth = new Map();
   let stationsLoadPromise = null;
+  let radioViewDirty = true;
 
   function radioRecentList() {
     const raw = Store.get('radioRecent', []);
@@ -1398,6 +1420,11 @@
   function renderRadio() {
     const grid = $('#stationsGrid');
     if (!grid) return;
+    if (state.page !== 'radio') {
+      radioViewDirty = true;
+      return;
+    }
+    radioViewDirty = false;
     const list = filteredStations();
     grid.innerHTML = list.map(stationCardHTML).join('');
     const empty = $('#radioEmpty');
@@ -3328,8 +3355,8 @@
     }).catch((err) => {
       state.quranPromise = null;
       const box2 = $('#verses');
-      if (box2) box2.innerHTML = '<p class="panel-hint">تعذر تحميل نص المصحف. تأكد من وجود الملف js/data/quran.js ثم أعد تحميل الصفحة.</p>';
-      toast('تعذر تحميل نص المصحف — تحقق من الملفات');
+      if (box2) box2.innerHTML = '<p class="panel-hint">تعذر تحميل نص المصحف — تحقق من اتصالك بالإنترنت ثم أعد المحاولة.</p><button class="btn btn-ghost" type="button" data-quran-retry>إعادة المحاولة</button>';
+      toast('تعذر تحميل نص المصحف — تحقق من اتصالك ثم أعد المحاولة');
       throw err;
     });
     return state.quranPromise;
@@ -4471,7 +4498,13 @@
 
   function initQuran() {
     loadReciter();
-    renderSurahList();
+    const versesRetry = $('#verses');
+    if (versesRetry) {
+      versesRetry.addEventListener('click', (e) => {
+        if (!e.target.closest || !e.target.closest('[data-quran-retry]')) return;
+        ensureQuran().then(renderVerses).catch(() => {});
+      });
+    }
     syncSurahHeader(state.surah);
     prepareSurahAudio(state.surah);
     setQuranFont(state.quranFont);
@@ -6139,7 +6172,6 @@
     renderAzkarSuggest();
     renderAzkarTabs();
     renderAzkarFilters();
-    renderAzkar();
     const tabs = $('#azkarTabs');
     const openCat = (id) => {
       if (!AZKAR.some((c) => c.id === id)) return;
@@ -14623,9 +14655,66 @@
   function initServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
     if (!/^https?:$/.test(location.protocol)) return;
+    let updateNotified = false;
+    const notifyUpdate = () => {
+      if (updateNotified) return;
+      updateNotified = true;
+      toast('يتوفر تحديث جديد للموقع — أعد تحميل الصفحة لتطبيقه', 6000);
+    };
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+        const trackInstalling = (worker) => {
+          if (!worker) return;
+          worker.addEventListener('statechange', () => {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) notifyUpdate();
+          });
+        };
+        reg.addEventListener('updatefound', () => trackInstalling(reg.installing));
+        if (reg.installing) trackInstalling(reg.installing);
+        if (reg.waiting && navigator.serviceWorker.controller) notifyUpdate();
+        window.addEventListener('online', () => {
+          reg.update().catch(() => {});
+        });
+      }).catch(() => {});
     });
+  }
+
+  /* ------------------------- حماية الأخطاء العامة ------------------------- */
+
+  window.__noorErrors = [];
+  let lastErrorToastAt = 0;
+
+  function recordAppError(source, err) {
+    try {
+      const message = (err && err.message) ? err.message : String(err || '');
+      window.__noorErrors.push({ source: source, message: message, at: Date.now() });
+      if (window.__noorErrors.length > 20) window.__noorErrors.shift();
+      const now = Date.now();
+      if (now - lastErrorToastAt > 30000) {
+        lastErrorToastAt = now;
+        toast('حدث خطأ غير متوقع — إذا استمرت المشكلة فحدّث الصفحة أو أعد فتحها', 5000);
+      }
+    } catch (e) {
+      /* تجاهل */
+    }
+  }
+
+  function initErrorGuards() {
+    window.addEventListener('error', (e) => {
+      if (e && e.target && e.target !== window && e.target.tagName) return;
+      recordAppError('error', (e && (e.error || e.message)) || 'error');
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      recordAppError('promise', (e && e.reason) || 'rejection');
+    });
+  }
+
+  function runInit(name, fn) {
+    try {
+      fn();
+    } catch (e) {
+      recordAppError('init:' + name, e);
+    }
   }
 
   /* ------------------------- لغة الموقع ------------------------- */
@@ -16260,8 +16349,15 @@
     renderQuizBestChips();
   }
 
-  function initQuiz() {
+  let quizRangeReady = false;
+
+  function ensureQuizRange() {
+    if (quizRangeReady) return;
+    quizRangeReady = true;
     initQuizRange();
+  }
+
+  function initQuiz() {
     const modes = $('#quizModes');
     if (modes) {
       modes.addEventListener('click', (e) => {
@@ -16729,9 +16825,16 @@
     ruqyahRecSyncUI();
   }
 
-  function initRuqyahRec() {
+  let ruqyahRecViewReady = false;
+
+  function ensureRuqyahRecView() {
+    if (ruqyahRecViewReady) return;
+    ruqyahRecViewReady = true;
     renderRuqyahRecChips();
     renderRuqyahRec();
+  }
+
+  function initRuqyahRec() {
     const chips = $('#ruqyahRecChips');
     if (chips) {
       chips.addEventListener('click', (e) => {
@@ -17997,47 +18100,48 @@
   }
 
   function init() {
-    consumeSyncAuthHash();
-    initTheme();
-    initSeason();
-    initMenu();
-    initRouter();
-    initRadio();
-    initPlayer();
-    initQuran();
-    initTafsir();
-    initPrayer();
-    initSound();
-    initAzkar();
-    initChallenges();
-    initRuqyah();
-    initRuqyahRec();
-    initQuiz();
-    initReciterPickers();
-    loadTasbihState();
-    renderTasbih();
-    initHome();
-    initDaily();
-    initDashboard();
-    initLibrary();
-    initSearch();
-    initAccount();
-    initSync();
-    initCloudUI();
-    initLanguage();
-    initInstall();
-    initTrack();
-    initVisitorStats();
-    initAdminPanel();
-    initAdminTools();
-    initContentPage();
-    initAnalytics();
-    initRadioSync();
-    initOfflineMode();
-    initKeyboard();
-    initServiceWorker();
+    initErrorGuards();
+    runInit('syncAuth', consumeSyncAuthHash);
+    runInit('theme', initTheme);
+    runInit('season', initSeason);
+    runInit('menu', initMenu);
+    runInit('router', initRouter);
+    runInit('radio', initRadio);
+    runInit('player', initPlayer);
+    runInit('quran', initQuran);
+    runInit('tafsir', initTafsir);
+    runInit('prayer', initPrayer);
+    runInit('sound', initSound);
+    runInit('azkar', initAzkar);
+    runInit('challenges', initChallenges);
+    runInit('ruqyah', initRuqyah);
+    runInit('ruqyahRec', initRuqyahRec);
+    runInit('quiz', initQuiz);
+    runInit('reciterPickers', initReciterPickers);
+    runInit('tasbihState', loadTasbihState);
+    runInit('tasbih', renderTasbih);
+    runInit('home', initHome);
+    runInit('daily', initDaily);
+    runInit('dashboard', initDashboard);
+    runInit('library', initLibrary);
+    runInit('search', initSearch);
+    runInit('account', initAccount);
+    runInit('sync', initSync);
+    runInit('cloudUI', initCloudUI);
+    runInit('language', initLanguage);
+    runInit('install', initInstall);
+    runInit('track', initTrack);
+    runInit('visitorStats', initVisitorStats);
+    runInit('adminPanel', initAdminPanel);
+    runInit('adminTools', initAdminTools);
+    runInit('contentPage', initContentPage);
+    runInit('analytics', initAnalytics);
+    runInit('radioSync', initRadioSync);
+    runInit('offlineMode', initOfflineMode);
+    runInit('keyboard', initKeyboard);
+    runInit('serviceWorker', initServiceWorker);
     observeReveals();
-    router();
+    runInit('route', router);
     setInterval(updateTimers, 1000);
     setTimeout(() => {
       if (state.page === 'quran' && !window.QURAN_TEXT) ensureQuran().then(renderVerses).catch(() => {});

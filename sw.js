@@ -1,7 +1,7 @@
 /* عامل الخدمة — يخزّن ملفات الموقع للعمل دون إنترنت.
    البث المباشر ومواقيت الصلاة تحتاج إنترنت دائمًا. */
 
-const CACHE = 'noor-quran-v93';
+const CACHE = 'noor-quran-v94';
 const CORE = [
   './',
   './index.html',
@@ -32,8 +32,14 @@ const CORE = [
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-512.png',
   './assets/fonts/cairo-arabic.woff2',
-  './assets/fonts/amiri-quran-arabic.woff2'
+  './assets/fonts/amiri-quran-arabic.woff2',
+  './assets/fonts/uthmanic-hafs.otf',
+  './assets/fonts/noto-naskh-arabic.woff2'
 ];
+
+self.addEventListener('message', (event) => {
+  if (event && event.data === 'SKIP_WAITING') self.skipWaiting();
+});
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -125,7 +131,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(req).then((cached) => {
+    caches.match(req, { ignoreSearch: true }).then((cached) => {
       const network = fetch(req)
         .then((res) => {
           if (res && res.ok) {

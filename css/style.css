@@ -92,6 +92,7 @@
   --text-strong: #0c1c16;
   --muted: #54665d;
   --muted-2: #4d5e55;
+  --danger: #a32b2b;
   --gold: #a97f2b;
   --gold-strong: #8b651d;
   --gold-text: #7f5c19;
@@ -410,7 +411,7 @@ img, svg {
   position: absolute;
   inset-inline-start: 18px;
   top: 10px;
-  font-family: 'Amiri Quran', 'Noto Naskh Arabic', serif;
+  font-family: 'Noto Naskh Arabic', 'Traditional Arabic', serif;
   font-size: 86px;
   line-height: 1;
   color: var(--gold-text);
@@ -5291,7 +5292,7 @@ html.font-hafs .ayah-num:focus-visible {
 }
 .dash-tools {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   gap: 9px;
   margin: 4px 0 20px;
 }
@@ -6744,7 +6745,7 @@ kbd {
   position: relative;
 }
 [data-tip]::after {
-  content: attr(data-tip);
+  content: none;
   position: absolute;
   left: 50%;
   top: calc(100% + 8px);
@@ -6768,6 +6769,7 @@ kbd {
 }
 [data-tip]:hover::after,
 [data-tip]:focus-visible::after {
+  content: attr(data-tip);
   opacity: 1;
   visibility: visible;
   transform: translate(-50%, 0);
@@ -9539,5 +9541,59 @@ mark.uni-hl {
   }
   .geo-status {
     flex-basis: 100%;
+  }
+}
+
+/* ---------- v94: تجربة المستخدم، التباين، الأداء ---------- */
+.section-head-tools {
+  margin: 26px 0 14px;
+}
+.section-head-tools h2 {
+  font-size: clamp(20px, 2.2vw, 26px);
+}
+.dash-tools {
+  margin-top: 0;
+}
+.home-radio-section {
+  display: block;
+}
+#srAnnouncer {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+#verses [data-quran-retry] {
+  margin-top: 12px;
+}
+@media (max-width: 640px) {
+  .section-head-tools {
+    margin-top: 20px;
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --muted: #e6efe9;
+    --muted-2: #d6e2dc;
+  }
+  [data-theme="light"],
+  [data-theme="sepia"],
+  [data-theme="eid"] {
+    --muted: #1f2e27;
+    --muted-2: #1f2e27;
+  }
+  :focus-visible {
+    outline-width: 3px;
+  }
+  .tool-link,
+  .more-card,
+  .card {
+    border-color: var(--muted);
   }
 }
